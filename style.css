@@ -292,3 +292,6 @@ body.panel-open .backdrop { opacity: 1; }
 .tbtn.small { width: 56px; height: 56px; font-size: 1.25rem; grid-column: auto; justify-self: center; }
 .crosshair { position: fixed; left: 50%; top: 42%; width: 18px; height: 18px; margin: -9px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.5); pointer-events: none; }
 body.is-touch #runBtn, body.is-touch #camBtn { display: none; }
+
+.account { font-size: .8rem; font-weight: 800; background: #fff; color: #1f1f1f; border: 2px solid #4285f4; }
+.account.in { background: #e8f0fe; }

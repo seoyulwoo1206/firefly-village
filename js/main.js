@@ -8,6 +8,7 @@ import { heightAt, createTerrain, createGrass, createWater, createSky, POND, CAV
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js';
+import { cloud } from './cloud.js';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v2';
@@ -73,7 +74,8 @@ function loadSave() {
   } catch { return null; }
 }
 const save = loadSave() ?? freshSave();
-const persist = () => store.set(SAVE_KEY, JSON.stringify(save));
+let cloudDirty = false;
+const persist = () => { save.savedAt = Date.now(); store.set(SAVE_KEY, JSON.stringify(save)); cloudDirty = true; };
 
 let apiKey = store.get(KEY_KEY) ?? '';
 let model = store.get(MODEL_KEY) ?? 'claude-opus-5-5';
@@ -1758,6 +1760,46 @@ renderHotbar();
 renderQuests();
 updateHud();
 window.addEventListener('beforeunload', persist);
+// 구글 로그인 + 클라우드 저장
+async function pushCloud() {
+  if (!cloud.user || !cloudDirty) return;
+  cloudDirty = false;
+  try { await cloud.save(save); } catch (e) { console.warn('cloud save', e); cloudDirty = true; }
+}
+setInterval(pushCloud, 30000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pushCloud(); });
+function renderAccount() {
+  const b = $('accountBtn');
+  b.classList.toggle('hidden', !cloud.enabled);
+  b.classList.toggle('in', Boolean(cloud.user));
+  b.textContent = cloud.user ? `☁️ ${(cloud.user.displayName || '나').split(' ')[0]}` : '🔑 구글 로그인';
+}
+$('accountBtn').addEventListener('click', async () => {
+  try {
+    if (cloud.user) {
+      await pushCloud();
+      await cloud.signOut();
+      toast('로그아웃했어요. 이제 이 기기에만 저장돼요.');
+    } else await cloud.signIn();
+  } catch (e) { console.error(e); toast('⚠️ 로그인에 실패했어요. 잠시 후 다시 해 주세요.'); }
+});
+cloud.init(async (user) => {
+  renderAccount();
+  if (!user) return;
+  try {
+    const remote = await cloud.load();
+    if (remote?.v === 2 && (remote.savedAt ?? 0) > (save.savedAt ?? 0) + 2000) {
+      store.set(SAVE_KEY, JSON.stringify(remote));
+      toast('☁️ 클라우드 저장을 불러오는 중...');
+      setTimeout(() => location.reload(), 800);
+      return;
+    }
+    persist();
+    await pushCloud();
+    toast(`☁️ ${user.displayName ?? ''} 님, 마을이 클라우드에 저장돼요!`);
+  } catch (e) { console.error(e); toast('⚠️ 클라우드 저장을 불러오지 못했어요.'); }
+}).catch((e) => console.error('cloud init', e));
+renderAccount();
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 $('loading').style.opacity = '0';
 setTimeout(() => $('loading').remove(), 600);

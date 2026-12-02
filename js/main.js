@@ -76,7 +76,8 @@ function loadSave() {
 }
 const save = loadSave() ?? freshSave();
 let cloudDirty = false;
-const persist = () => { save.savedAt = Date.now(); store.set(SAVE_KEY, JSON.stringify(save)); cloudDirty = true; };
+let reloading = false;
+const persist = () => { if (reloading) return; save.savedAt = Date.now(); store.set(SAVE_KEY, JSON.stringify(save)); cloudDirty = true; };
 
 let apiKey = store.get(KEY_KEY) ?? '';
 let model = store.get(MODEL_KEY) ?? 'claude-opus-5-5';
@@ -1110,7 +1111,7 @@ let ghost = null;
 window.addEventListener('keydown', (e) => {
   sfx.unlock();
   if (typing()) { if (e.key === 'Escape') document.activeElement.blur(); return; }
-  if ($('settings').open) return;
+  if ($('settings').open || $('loginDlg').open) return;
   const k = e.key.toLowerCase();
   if (minigame.active) { if ([' ', 'e', 'f', 'enter'].includes(k) || /^[1-9]$/.test(k)) { e.preventDefault(); if (!e.repeat) minigame.key(k); } return; }
   if (!$('help').classList.contains('hidden')) { if (['enter', ' ', 'escape', 'h'].includes(k)) { e.preventDefault(); closeHelp(); } return; }
@@ -2714,44 +2715,73 @@ renderQuests();
 updateHud();
 checkQuestDone();
 window.addEventListener('beforeunload', persist);
-// 구글 로그인 + 클라우드 저장
+// 닉네임 로그인 + 클라우드 저장 (Back4App)
 async function pushCloud() {
   if (!cloud.user || !cloudDirty) return;
   cloudDirty = false;
   try { await cloud.save(save); } catch (e) { console.warn('cloud save', e); cloudDirty = true; }
 }
 setInterval(pushCloud, 30000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) pushCloud(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); pushCloud(); } });
 function renderAccount() {
   const b = $('accountBtn');
   b.classList.toggle('hidden', !cloud.enabled);
   b.classList.toggle('in', Boolean(cloud.user));
-  b.textContent = cloud.user ? `☁️ ${(cloud.user.displayName || '나').split(' ')[0]}` : '🔑 구글 로그인';
+  b.textContent = cloud.user ? `☁️ ${cloud.user.displayName}` : '🔑 로그인';
 }
 $('accountBtn').addEventListener('click', async () => {
-  try {
-    if (cloud.user) {
-      await pushCloud();
-      await cloud.signOut();
-      renderAccount();
-      toast('로그아웃했어요. 이제 이 기기에만 저장돼요.');
-    } else { persist(); cloud.signIn(); }
-  } catch (e) { console.error(e); toast('⚠️ 로그인에 실패했어요. 잠시 후 다시 해 주세요.'); }
+  if (cloud.user) {
+    persist();
+    await pushCloud();
+    await cloud.signOut();
+    renderAccount();
+    toast('로그아웃했어요. 이제 이 기기에만 저장돼요.');
+    return;
+  }
+  $('loginMsg').textContent = '';
+  $('loginDlg').showModal();
 });
+async function doLogin(isNew) {
+  const nick = $('loginNick').value; const pw = $('loginPw').value;
+  const msg = $('loginMsg');
+  msg.textContent = '잠깐만요...';
+  $('signInBtn').disabled = true; $('signUpBtn').disabled = true;
+  try {
+    persist();
+    if (isNew) await cloud.signUp(nick, pw); else await cloud.signIn(nick, pw);
+    $('loginPw').value = '';
+    $('loginDlg').close();
+  } catch (e) {
+    msg.textContent = `⚠️ ${e.message}`;
+  } finally {
+    $('signInBtn').disabled = false; $('signUpBtn').disabled = false;
+  }
+}
+$('loginForm').addEventListener('submit', (e) => { e.preventDefault(); doLogin(false); });
+$('signUpBtn').addEventListener('click', () => { if ($('loginForm').reportValidity()) doLogin(true); });
+$('loginCancel').addEventListener('click', () => $('loginDlg').close());
+let cloudChecked = false;
 cloud.init(async (user) => {
   renderAccount();
-  $('accountBtn').title = user ? '눌러서 로그아웃' : '구글 로그인';
+  if (cloudChecked && !user) return;
+  cloudChecked = true;
+  $('accountBtn').title = user ? '눌러서 로그아웃' : '닉네임으로 로그인';
   if (!user) return;
   try {
     const remote = await cloud.load();
-    if (remote?.v === 3 && (remote.savedAt ?? 0) > (save.savedAt ?? 0) + 2000) {
+    const score = (x) => (x.level ?? 1) * 10000 + (x.quest?.idx ?? 0) * 100 + (x.day ?? 1);
+    const remoteBetter = remote?.v === 3 && (score(remote) > score(save) || (score(remote) === score(save) && (remote.savedAt ?? 0) > (save.savedAt ?? 0) + 2000));
+    if (remoteBetter) {
+      reloading = true;
       store.set(SAVE_KEY, JSON.stringify(remote));
       toast('☁️ 클라우드 저장을 불러오는 중...');
       setTimeout(() => location.reload(), 800);
       return;
     }
-    if (remote?.v === 2 && !save.savedAt) { // 예전 마을 저장만 클라우드에 있을 때: 도시 저장으로 옮긴다
+    // 예전 마을 저장만 클라우드에 있고 이 기기는 막 시작한 상태일 때: 도시 저장으로 옮긴다
+    if (remote?.v === 2 && !save.migrated && save.level <= 1 && save.quest.idx === 0) {
       const moved = migrateV2(remote); moved.savedAt = Date.now();
+      reloading = true;
       store.set(SAVE_KEY, JSON.stringify(moved));
       toast('☁️ 예전 마을 저장을 도시로 옮기는 중...');
       setTimeout(() => location.reload(), 800);
@@ -2759,11 +2789,10 @@ cloud.init(async (user) => {
     }
     persist();
     await pushCloud();
-    toast(`☁️ ${user.displayName ?? ''} 님, 도시 생활이 클라우드에 저장돼요!`);
+    toast(`☁️ ${user.displayName} 님, 도시 생활이 클라우드에 저장돼요!`);
   } catch (e) { console.error(e); toast('⚠️ 클라우드 저장을 불러오지 못했어요.'); }
 }).catch((e) => console.error('cloud init', e));
 renderAccount();
-document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 $('loading').style.opacity = '0';
 setTimeout(() => $('loading').remove(), 600);
 if (save.migrated) { delete save.migrated; setTimeout(() => banner('🏙️ 마을이 도시로 자랐어요!', '레벨·가방·도구는 그대로, 지었던 건물은 재료로 돌려드렸어요'), 1200); persist(); }

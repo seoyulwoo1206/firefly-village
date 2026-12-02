@@ -1,8 +1,10 @@
 import * as THREE from '../vendor/three.mjs';
 import {
-  makeHumanoid, animateHumanoid, makeAnimal, makeMonster, animateMonster,
+  makeHumanoid, animateHumanoid, makeAnimal,
   makeTree, makeRock, makeCrystal, makeLabel, box, mat,
 } from './models.js';
+import { makeMonster, animateMonster } from './monsters.js';
+import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 
@@ -46,19 +48,39 @@ const persist = () => store.set(SAVE_KEY, JSON.stringify(save));
 
 let apiKey = store.get(KEY_KEY) ?? '';
 let model = store.get(MODEL_KEY) ?? 'claude-opus-5-5';
+const HQ_KEY = 'fv_hq';
+let hq = store.get(HQ_KEY) !== '0';
 
 // ---------------- 렌더러/장면 ----------------
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(hq ? Math.min(window.devicePixelRatio, 2) : 1);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog('#bfe3f2', 40, 120);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+
+// 고화질: 주변 반사(환경맵)와 빛 번짐(블룸)
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.97);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+function applyQuality() {
+  scene.environment = hq ? envMap : null;
+  renderer.shadowMap.enabled = true;
+  sun.shadow.mapSize.set(hq ? 2048 : 1024, hq ? 2048 : 1024);
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  renderer.setPixelRatio(hq ? Math.min(window.devicePixelRatio, 2) : 1);
+  resize();
+}
 
 const hemi = new THREE.HemisphereLight('#dff2ff', '#5a7a4a', 0.9);
 scene.add(hemi);
@@ -76,6 +98,8 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  composer.setSize(w, h);
+  composer.setPixelRatio(renderer.getPixelRatio());
 }
 window.addEventListener('resize', resize);
 resize();
@@ -266,19 +290,22 @@ function buildDungeon() {
   // 몬스터
   const kinds = ['slime', 'slime', 'slime', 'bat', 'bat', 'spider', 'spider', 'slime', 'bat', 'spider'];
   kinds.forEach((k) => spawnMonster(k, rng));
+  spawnMonster('golem', rng, [0, -26]);
 }
 
-function spawnMonster(kind, rng = Math.random) {
+function spawnMonster(kind, rng = Math.random, at = null) {
   const m = makeMonster(kind);
   let x; let z;
-  do { x = (rng() - 0.5) * DUN_HALF * 1.7; z = (rng() - 0.5) * DUN_HALF * 1.7 - 6; } while (Math.hypot(x - EXIT.x, z - EXIT.z) < 14);
+  if (at) [x, z] = at;
+  else do { x = (rng() - 0.5) * DUN_HALF * 1.7; z = (rng() - 0.5) * DUN_HALF * 1.7 - 6; } while (Math.hypot(x - EXIT.x, z - EXIT.z) < 14);
   m.position.set(x, 0, z);
   m.userData.home = new THREE.Vector3(x, 0, z);
   m.userData.wander = Math.random() * 6;
   m.userData.hitCd = 0;
   m.userData.flash = 0;
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.12), new THREE.MeshBasicMaterial({ color: '#ff5a5a', depthTest: false }));
-  bar.position.y = kind === 'bat' ? 0.8 : 2.1; bar.renderOrder = 11; bar.visible = false;
+  bar.position.y = kind === 'bat' ? 0.8 : kind === 'golem' ? 5 : 2.1;
+  if (kind === 'golem') bar.scale.set(2, 1.5, 1); bar.renderOrder = 11; bar.visible = false;
   m.add(bar); m.userData.bar = bar;
   dungeon.add(m);
   monsters.push(m);
@@ -307,13 +334,15 @@ function teleport(area, x, z) {
   const ox = area === 'dungeon' ? DUNGEON_X : 0;
   player.position.set(ox + x, 0, z);
   P.target = null;
+  P.snapCam = true;
   village.visible = area === 'village';
   dungeon.visible = area === 'dungeon';
   setText('hArea', area === 'village' ? '반딧불 마을' : '이끼 동굴');
   if (area === 'dungeon') {
     // 들어갈 때마다 수정과 몬스터를 다시 채운다
     nodes.filter((n) => n.area === 'dungeon' && !n.alive).forEach(reviveNode);
-    while (monsters.length < 10) spawnMonster(['slime', 'bat', 'spider'][Math.floor(Math.random() * 3)]);
+    while (monsters.filter((m) => m.userData.kind !== 'golem').length < 10) spawnMonster(['slime', 'bat', 'spider'][Math.floor(Math.random() * 3)]);
+    if (!monsters.some((m) => m.userData.kind === 'golem')) spawnMonster('golem', Math.random, [0, -26]);
   }
 }
 
@@ -643,13 +672,14 @@ const LOOT = {
   slime: () => { const q = 1 + Math.floor(Math.random() * 2); addItem('이끼', q); save.coins += 2; return `이끼 +${q}, ✨+2`; },
   bat: () => { save.coins += 3; return '✨+3'; },
   spider: () => { addItem('고대 목재', 1); save.coins += 6; return '고대 목재 +1, ✨+6'; },
+  golem: () => { addItem('빛나는 수정', 3); addItem('돌', 6); addItem('고대 목재', 2); save.coins += 30; return '빛나는 수정 +3, 돌 +6, 고대 목재 +2, ✨+30'; },
 };
-const MON_NAME = { slime: '슬라임', bat: '동굴박쥐', spider: '돌거미' };
+const MON_NAME = { slime: '슬라임', bat: '동굴박쥐', spider: '돌거미', golem: '이끼 골렘' };
 function killMonster(m) {
   dungeon.remove(m);
   monsters.splice(monsters.indexOf(m), 1);
   toast(`${MON_NAME[m.userData.kind]}을(를) 물리쳤어요! ${LOOT[m.userData.kind]()}`);
-  setTimeout(() => { if (monsters.length < 10) spawnMonster(m.userData.kind); }, 30000);
+  if (m.userData.kind !== 'golem') setTimeout(() => { if (monsters.length < 11) spawnMonster(m.userData.kind); }, 30000);
 }
 
 function hurt(dmg) {
@@ -900,11 +930,13 @@ $('settingsBtn').addEventListener('click', () => {
   $('keyInput').value = apiKey;
   $('rememberKey').checked = Boolean(store.get(KEY_KEY));
   $('modelSelect').value = model;
+  $('hqCheck').checked = hq;
   $('settings').showModal();
 });
 $('saveSettingsBtn').addEventListener('click', () => {
   apiKey = $('keyInput').value.trim();
   model = $('modelSelect').value;
+  if ($('hqCheck').checked !== hq) { hq = $('hqCheck').checked; store.set(HQ_KEY, hq ? '1' : '0'); applyQuality(); }
   store.set(MODEL_KEY, model);
   if (apiKey && $('rememberKey').checked) store.set(KEY_KEY, apiKey); else store.del(KEY_KEY);
   renderBadge();
@@ -1028,6 +1060,7 @@ function step(dt) {
     scene.fog.near = 40; scene.fog.far = 120;
     sun.intensity = 2.4 * (1 - night) + 0.15;
     hemi.intensity = 0.9 * (1 - night) + 0.25;
+    scene.environmentIntensity = 0.15 * (1 - night) + 0.05;
     sun.color.set(save.clock > 0.55 && save.clock < 0.75 ? '#ffc08a' : '#fff4dc');
     torch.intensity = night * 1.2;
     fireflies.material.opacity = night;
@@ -1046,6 +1079,7 @@ function step(dt) {
     scene.fog.color.set('#0d0c12'); scene.fog.near = 12; scene.fog.far = 55;
     sun.intensity = 0.25; hemi.intensity = 0.55;
     torch.intensity = 5;
+    scene.environmentIntensity = 0.1;
   }
   torch.position.set(player.position.x, 3, player.position.z);
 
@@ -1056,11 +1090,11 @@ function step(dt) {
   tmp.set(cx, cy, cz);
   if (P.area === 'dungeon') {
     // 동굴 벽 밖으로 카메라가 나가지 않게
-    const lim = DUN_HALF - 1;
+    const lim = DUN_HALF - 7;
     tmp.x = DUNGEON_X + Math.max(-lim, Math.min(lim, tmp.x - DUNGEON_X));
     tmp.z = Math.max(-lim, Math.min(lim, tmp.z));
   }
-  camera.position.lerp(tmp, Math.min(1, dt * 8));
+  if (P.snapCam) { camera.position.copy(tmp); P.snapCam = false; } else camera.position.lerp(tmp, Math.min(1, dt * 8));
   camera.lookAt(player.position.x, player.position.y + 2, player.position.z);
   sun.position.set(player.position.x + 25, 40, player.position.z + 15);
   sun.target.position.copy(player.position);
@@ -1075,7 +1109,7 @@ function step(dt) {
 function loop() {
   timer.update(); const dt = Math.min(0.05, timer.getDelta());
   step(dt);
-  renderer.render(scene, camera);
+  if (hq) composer.render(); else renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 
@@ -1086,6 +1120,7 @@ save.buildings.forEach(addBuildingMesh);
 teleport('village', 0, 8);
 cam.yaw = Math.PI; // 처음엔 마을 광장을 바라보게
 P.facing = Math.PI;
+applyQuality();
 renderBadge();
 renderInventory();
 updateHud();
@@ -1097,5 +1132,5 @@ if (save.day === 1 && save.buildings.length === 0) {
   setTimeout(() => toast('반딧불 마을에 온 걸 환영해요! 머리 위에 ❗가 뜬 이웃에게 말을 걸어 봐요.'), 800);
   setTimeout(() => toast('나무를 베고(E) 돌을 캐서 B로 집을 지어 봐요.'), 4200);
 }
-window.__game = { save, player, P, teleport, monsters, npcs, placed }; // 테스트·디버깅용
+window.__game = { save, player, P, cam, teleport, monsters, npcs, placed }; // 테스트·디버깅용
 loop();

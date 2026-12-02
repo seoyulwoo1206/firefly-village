@@ -61,4 +61,12 @@ export const sfx = {
   sleep() { [784, 659, 523].forEach((f, i) => tone(f, 0.5, 'sine', 0.08, 0, i * 0.25)); },
   kill() { tone(400, 0.3, 'square', 0.07, -300); noise(0.2, 0.2, 1000, 0.05); },
   step() { noise(0.03, 0.04, 600); },
+  bell() { tone(1568, 0.5, 'sine', 0.08); tone(2093, 0.6, 'sine', 0.05, 0, 0.14); },
+  door() { tone(880, 0.12, 'sine', 0.07); tone(1175, 0.2, 'sine', 0.07, 0, 0.1); },
+  dash() { noise(0.18, 0.18, 1800); tone(240, 0.15, 'triangle', 0.06, 300); },
+  magic() { tone(1200, 0.2, 'sine', 0.08, 900); tone(600, 0.25, 'triangle', 0.05, 600, 0.03); },
+  spin() { noise(0.3, 0.2, 2200); tone(300, 0.3, 'sawtooth', 0.05, 400); },
+  shoot() { tone(500, 0.2, 'square', 0.04, -300); },
+  chest() { [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.1, 0, i * 0.07)); },
+  fail() { tone(300, 0.2, 'sawtooth', 0.07, -120); tone(200, 0.3, 'sawtooth', 0.07, -80, 0.15); },
 };

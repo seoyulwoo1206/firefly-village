@@ -99,13 +99,14 @@ function makeEye(size, iris = '#1a1a1a', glow = null) {
 }
 
 // ---------- 몬스터들 ----------
-function makeSlime() {
+function makeSlime(pal = {}) {
   const g = new THREE.Group();
   const geo = new THREE.SphereGeometry(1, 40, 28);
   const base = geo.attributes.position.array.slice();
   const body = mesh(geo, new THREE.MeshPhysicalMaterial({
-    color: '#59d98a', roughness: 0.08, transmission: 0.6, thickness: 1.4, ior: 1.35,
-    clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.4, attenuationColor: '#1f8a4c', attenuationDistance: 1.2,
+    color: pal.color ?? '#59d98a', roughness: 0.08, transmission: 0.6, thickness: 1.4, ior: 1.35,
+    clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.4, attenuationColor: pal.atten ?? '#1f8a4c', attenuationDistance: 1.2,
+    emissive: pal.emissive ?? '#000000', emissiveIntensity: pal.emissive ? 0.35 : 0,
   }));
   body.position.y = 0.75; g.add(body);
   // 몸 안에 떠 있는 것들 (삼킨 돌멩이, 뼈 조각)
@@ -115,8 +116,14 @@ function makeSlime() {
     bit.position.set((Math.random() - 0.5) * 0.9, 0.5 + Math.random() * 0.5, (Math.random() - 0.5) * 0.9);
     g.add(bit); insides.push(bit);
   }
-  const core = mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: '#c6ff7a', emissive: '#7dff4a', emissiveIntensity: 1.6 }), false);
+  const core = mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: pal.core ?? '#c6ff7a', emissive: pal.coreGlow ?? '#7dff4a', emissiveIntensity: 1.6 }), false);
   core.position.y = 0.7; g.add(core);
+  if (pal.crown) {
+    const crown = new THREE.Group();
+    const band = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#ffd23f', metalness: 0.8, roughness: 0.25, side: THREE.DoubleSide })); crown.add(band);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const sp = mesh(new THREE.ConeGeometry(0.09, 0.26, 4), band.material); sp.position.set(Math.cos(a) * 0.42, 0.2, Math.sin(a) * 0.42); crown.add(sp); }
+    crown.position.y = 1.5; g.add(crown);
+  }
   for (const x of [-0.32, 0.32]) { const e = makeEye(0.14); e.position.set(x, 1.0, 0.78); g.add(e); }
   g.userData = { kind: 'slime', hp: 3, speed: 2.2, dmg: 8, radius: 0.9, body, base, insides, core };
   return g;
@@ -128,21 +135,22 @@ function legSegment(len, r0, r1, material) {
   return mesh(geo, material);
 }
 
-function makeSpider() {
+function makeSpider(pal = {}) {
   const g = new THREE.Group();
-  const shell = skinMat('spider', '#5b4a3c', '#1d1612', { spots: 1, roughness: 0.45, bumpScale: 5 });
-  const hairy = skinMat('spiderleg', '#3d3129', '#120e0b', { roughness: 0.9, bumpScale: 6 });
+  const k = pal.key ?? '';
+  const shell = skinMat(`spider${k}`, pal.base ?? '#5b4a3c', pal.dark ?? '#1d1612', { spots: 1, roughness: 0.45, bumpScale: 5 });
+  const hairy = skinMat(`spiderleg${k}`, pal.leg ?? '#3d3129', pal.dark ?? '#120e0b', { roughness: 0.9, bumpScale: 6 });
   const abdomen = mesh(displace(new THREE.SphereGeometry(0.85, 36, 24), 0.08, 2.5, 3), shell);
   abdomen.scale.set(1, 0.85, 1.3); abdomen.position.set(0, 1.05, -0.75); g.add(abdomen);
   // 등의 무늬 (붉은 모래시계)
-  const mark = mesh(new THREE.ConeGeometry(0.18, 0.45, 3), new THREE.MeshStandardMaterial({ color: '#b3261e', emissive: '#5a0d08', roughness: 0.4 }), false);
+  const mark = mesh(new THREE.ConeGeometry(0.18, 0.45, 3), new THREE.MeshStandardMaterial({ color: pal.mark ?? '#b3261e', emissive: pal.mark ?? '#5a0d08', emissiveIntensity: pal.mark ? 1.2 : 1, roughness: 0.4 }), false);
   mark.position.set(0, 1.72, -0.75); mark.rotation.x = -Math.PI / 2; mark.scale.z = 0.2; g.add(mark);
   const thorax = mesh(displace(new THREE.SphereGeometry(0.5, 28, 18), 0.05, 3, 5), shell);
   thorax.scale.set(1, 0.75, 1.1); thorax.position.set(0, 0.95, 0.35); g.add(thorax);
   // 눈 8개
   const eyes = [[-0.12, 1.12, 0.82, 0.08], [0.12, 1.12, 0.82, 0.08], [-0.26, 1.08, 0.74, 0.05], [0.26, 1.08, 0.74, 0.05],
     [-0.07, 1.22, 0.76, 0.045], [0.07, 1.22, 0.76, 0.045], [-0.2, 1.2, 0.68, 0.04], [0.2, 1.2, 0.68, 0.04]];
-  for (const [x, y, z, s] of eyes) { const e = makeEye(s, '#300', '#ff2200'); e.position.set(x, y, z); g.add(e); }
+  for (const [x, y, z, s] of eyes) { const e = makeEye(s, '#300', pal.eye ?? '#ff2200'); e.position.set(x, y, z); g.add(e); }
   // 송곳니
   for (const x of [-0.1, 0.1]) {
     const f = mesh(new THREE.ConeGeometry(0.05, 0.3, 6), new THREE.MeshPhysicalMaterial({ color: '#e8dccb', roughness: 0.2, clearcoat: 1 }));
@@ -176,21 +184,21 @@ function makeSpider() {
   return g;
 }
 
-function makeBat() {
+function makeBat(pal = {}) {
   const g = new THREE.Group();
-  const fur = skinMat('batfur', '#4a3a45', '#1b1219', { roughness: 1, bumpScale: 8 });
+  const fur = skinMat(`batfur${pal.key ?? ''}`, pal.base ?? '#4a3a45', pal.dark ?? '#1b1219', { roughness: 1, bumpScale: 8 });
   const body = mesh(displace(new THREE.SphereGeometry(0.32, 24, 16), 0.03, 6, 9), fur);
   body.scale.set(1, 1.2, 1); g.add(body);
   const head = mesh(displace(new THREE.SphereGeometry(0.22, 20, 14), 0.02, 8, 2), fur);
   head.position.set(0, 0.32, 0.12); g.add(head);
   for (const s of [-1, 1]) {
     const ear = mesh(new THREE.ConeGeometry(0.08, 0.28, 8), fur); ear.position.set(s * 0.12, 0.55, 0.08); ear.rotation.z = -s * 0.3; g.add(ear);
-    const e = makeEye(0.045, '#2a1800', '#ffb000'); e.position.set(s * 0.08, 0.36, 0.3); g.add(e);
+    const e = makeEye(0.045, '#2a1800', pal.eye ?? '#ffb000'); e.position.set(s * 0.08, 0.36, 0.3); g.add(e);
   }
   const fangMat = new THREE.MeshPhysicalMaterial({ color: '#f2ead8', roughness: 0.2, clearcoat: 1 });
   for (const s of [-1, 1]) { const f = mesh(new THREE.ConeGeometry(0.018, 0.08, 5), fangMat, false); f.position.set(s * 0.04, 0.22, 0.3); f.rotation.x = Math.PI; g.add(f); }
   // 날개: 뼈대 + 반투명 막
-  const membrane = new THREE.MeshStandardMaterial({ color: '#5a3b4d', roughness: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.92, emissive: '#200810', emissiveIntensity: 0.4 });
+  const membrane = new THREE.MeshStandardMaterial({ color: pal.wing ?? '#5a3b4d', roughness: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.92, emissive: pal.wingGlow ?? '#200810', emissiveIntensity: pal.wingGlow ? 0.9 : 0.4 });
   const boneMat = new THREE.MeshStandardMaterial({ color: '#2b1d26', roughness: 0.7 });
   const wings = [];
   for (const s of [-1, 1]) {
@@ -212,11 +220,13 @@ function makeBat() {
   return g;
 }
 
-function makeGolem() {
+function makeGolem(pal = {}) {
   const g = new THREE.Group();
-  const rock = skinMat('golem', '#7a756c', '#2f2c28', { roughness: 0.95, bumpScale: 10 });
-  const moss = skinMat('moss', '#5d9a45', '#24461b', { roughness: 1, bumpScale: 6 });
-  const glow = new THREE.MeshStandardMaterial({ color: '#9ff0ff', emissive: '#38d0ff', emissiveIntensity: 2.2 });
+  const k = pal.key ?? '';
+  const rock = skinMat(`golem${k}`, pal.rock ?? '#7a756c', pal.rockDark ?? '#2f2c28', { roughness: 0.95, bumpScale: 10 });
+  const moss = skinMat(`moss${k}`, pal.moss ?? '#5d9a45', pal.mossDark ?? '#24461b', { roughness: 1, bumpScale: 6 });
+  if (pal.mossGlow) { moss.emissive = new THREE.Color(pal.mossGlow); moss.emissiveIntensity = 0.9; }
+  const glow = new THREE.MeshStandardMaterial({ color: pal.glowC ?? '#9ff0ff', emissive: pal.glow ?? '#38d0ff', emissiveIntensity: 2.2 });
   const chunk = (r, x, y, z, sx = 1, sy = 1, sz = 1, m = rock, seed = 0) => {
     const c = mesh(displace(new THREE.IcosahedronGeometry(r, 3), r * 0.18, 1.8 / r, seed), m);
     c.position.set(x, y, z); c.scale.set(sx, sy, sz); g.add(c); return c;
@@ -239,14 +249,96 @@ function makeGolem() {
     const leg = mesh(displace(new THREE.IcosahedronGeometry(0.55, 3), 0.08, 3, s + 9), rock); leg.position.y = -0.8; leg.scale.y = 1.5; hip.add(leg);
     legs.push(hip);
   }
-  const light = new THREE.PointLight('#38d0ff', 2, 8); light.position.set(0, 3, 1.5); g.add(light);
+  const light = new THREE.PointLight(pal.glow ?? '#38d0ff', 2, 8); light.position.set(0, 3, 1.5); g.add(light);
   g.userData = { kind: 'golem', hp: 14, speed: 1.6, dmg: 25, radius: 1.8, arms, legs, torso, head };
   return g;
 }
 
-export function makeMonster(kind) {
-  const g = kind === 'slime' ? makeSlime() : kind === 'spider' ? makeSpider() : kind === 'bat' ? makeBat() : makeGolem();
-  g.userData.maxHp = g.userData.hp;
+function makeShroom(pal = {}) {
+  const g = new THREE.Group();
+  const stemM = new THREE.MeshStandardMaterial({ color: pal.stem ?? '#f1e6cf', roughness: 0.8 });
+  const stem = mesh(new THREE.CylinderGeometry(0.45, 0.6, 1.1, 16), stemM); stem.position.y = 0.6; g.add(stem);
+  const capM = new THREE.MeshStandardMaterial({ color: pal.cap ?? '#d9443a', roughness: 0.5, emissive: pal.capGlow ?? '#000000', emissiveIntensity: pal.capGlow ? 0.7 : 0 });
+  const cap = new THREE.Group(); cap.position.y = 1.15; g.add(cap);
+  const dome = mesh(new THREE.SphereGeometry(1.05, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), capM); dome.scale.y = 0.75; cap.add(dome);
+  const under = mesh(new THREE.CylinderGeometry(1.05, 0.5, 0.18, 24), new THREE.MeshStandardMaterial({ color: '#e9d2b0', roughness: 0.9 })); under.position.y = -0.06; cap.add(under);
+  const dotM = new THREE.MeshStandardMaterial({ color: pal.dot ?? '#ffffff', emissive: pal.dot ?? '#000000', emissiveIntensity: pal.dot ? 1.2 : 0 });
+  for (let i = 0; i < 7; i++) { const a = i * 0.9; const b = 0.35 + (i % 3) * 0.3; const d = mesh(new THREE.SphereGeometry(0.14, 8, 6), dotM, false); d.scale.y = 0.4; d.position.set(Math.sin(b) * Math.cos(a) * 1.02, Math.cos(b) * 0.78, Math.sin(b) * Math.sin(a) * 1.02); cap.add(d); }
+  for (const x of [-0.2, 0.2]) { const e = makeEye(0.09, '#1a1a1a', pal.eye ?? null); e.position.set(x, 0.75, 0.5); g.add(e); }
+  const feet = [];
+  for (const x of [-0.3, 0.3]) { const f = mesh(new THREE.SphereGeometry(0.22, 10, 8), stemM); f.scale.set(1, 0.6, 1.3); f.position.set(x, 0.12, 0.1); g.add(f); feet.push(f); }
+  g.userData = { kind: 'shroom', radius: 1.0, cap, feet };
+  return g;
+}
+
+function makeBeetle(pal = {}) {
+  const g = new THREE.Group();
+  const shellM = new THREE.MeshPhysicalMaterial({ color: pal.shell ?? '#1f6a6a', roughness: 0.25, metalness: 0.6, clearcoat: 1 });
+  const darkM = new THREE.MeshStandardMaterial({ color: '#14181c', roughness: 0.5 });
+  const body = new THREE.Group(); body.position.y = 0.75; g.add(body);
+  const shell = mesh(new THREE.SphereGeometry(0.9, 24, 16), shellM); shell.scale.set(1, 0.72, 1.35); body.add(shell);
+  const seam = mesh(new THREE.BoxGeometry(0.04, 0.5, 2.2), darkM, false); seam.position.y = 0.42; body.add(seam);
+  const head = mesh(new THREE.SphereGeometry(0.5, 16, 12), darkM); head.scale.set(1.1, 0.8, 1); head.position.set(0, -0.1, 1.2); body.add(head);
+  const horn = mesh(new THREE.ConeGeometry(0.16, 1.2, 8), new THREE.MeshStandardMaterial({ color: pal.horn ?? '#e9d9a0', roughness: 0.3, emissive: pal.hornGlow ?? '#000000', emissiveIntensity: pal.hornGlow ? 1 : 0 }));
+  horn.position.set(0, 0.25, 1.75); horn.rotation.x = 1.0; body.add(horn);
+  for (const x of [-0.25, 0.25]) { const e = makeEye(0.08, '#300', '#ff5a1a'); e.position.set(x, 0.05, 1.6); body.add(e); }
+  const legs = [];
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const hip = new THREE.Group(); hip.position.set(sx * 0.7, 0.55, 0.7 - i * 0.7); hip.rotation.z = sx * -0.9;
+    const leg = legSegment(0.8, 0.07, 0.04, darkM); leg.rotation.z = sx * 2.2; hip.add(leg);
+    g.add(hip); legs.push({ hip, phase: (i + (sx > 0 ? 0 : 1)) % 2 ? 0 : Math.PI, sx });
+  }
+  g.userData = { kind: 'beetle', radius: 1.1, legs, body };
+  return g;
+}
+
+function makeWisp(pal = {}) {
+  const g = new THREE.Group();
+  const c = pal.color ?? '#b98cff';
+  const coreM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: c, emissiveIntensity: 2.4 });
+  const core = mesh(new THREE.SphereGeometry(0.42, 18, 14), coreM, false); g.add(core);
+  const halo = mesh(new THREE.SphereGeometry(0.75, 18, 14), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }), false); g.add(halo);
+  const tail = mesh(new THREE.ConeGeometry(0.4, 1.1, 12), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }), false);
+  tail.position.y = 0.7; g.add(tail);
+  for (const x of [-0.15, 0.15]) { const e = mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#1a1026' }), false); e.scale.y = 1.5; e.position.set(x, 0.05, 0.38); g.add(e); }
+  const orbit = [];
+  for (let i = 0; i < 3; i++) { const o = mesh(new THREE.SphereGeometry(0.12, 8, 6), coreM, false); g.add(o); orbit.push(o); }
+  if (pal.crown) { const ring = mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 24), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb000', emissiveIntensity: 1.2 }), false); ring.rotation.x = Math.PI / 2; ring.position.y = 0.6; g.add(ring); }
+  const light = new THREE.PointLight(c, 1.6, 7); g.add(light);
+  g.userData = { kind: 'wisp', radius: 0.7, fly: true, orbit, tail, halo };
+  return g;
+}
+
+const PALETTES = {
+  'slime:toxic': { color: '#a8e04a', atten: '#3a6a10', core: '#e0a0ff', coreGlow: '#b04aff' },
+  'slime:fire': { color: '#ff8a3a', atten: '#a02a00', core: '#fff07a', coreGlow: '#ffb000', emissive: '#ff4a00' },
+  'slime:ice': { color: '#a8e6ff', atten: '#2a6aa8', core: '#ffffff', coreGlow: '#7fd8ff' },
+  'slime:king': { crown: true, scale: 2.6 },
+  'spider:ember': { key: 'E', base: '#7a3a2a', dark: '#2a0d08', leg: '#4a1f14', mark: '#ff7a2a', eye: '#ffb000' },
+  'spider:ice': { key: 'I', base: '#a8cfe8', dark: '#3a5a7a', leg: '#6a8aa8', mark: '#dff6ff', eye: '#7fd8ff' },
+  'spider:shadow': { key: 'S', base: '#3a2f4a', dark: '#0d0a14', leg: '#241c33', mark: '#c9a0ff', eye: '#c9a0ff' },
+  'spider:queen': { key: 'I', base: '#a8cfe8', dark: '#3a5a7a', leg: '#6a8aa8', mark: '#dff6ff', eye: '#7fd8ff', scale: 2.1 },
+  'spider:mini': { key: 'I', base: '#a8cfe8', dark: '#3a5a7a', leg: '#6a8aa8', mark: '#dff6ff', eye: '#7fd8ff', scale: 0.55 },
+  'bat:fire': { key: 'F', base: '#8a3a2a', dark: '#2a0d08', eye: '#ffd000', wing: '#a8402a', wingGlow: '#ff4a00' },
+  'bat:ice': { key: 'I', base: '#8aa8c4', dark: '#2a3a5a', eye: '#7fd8ff', wing: '#a8cfe8', wingGlow: '#2a6aa8' },
+  'bat:shadow': { key: 'S', base: '#3a2f4a', dark: '#0d0a14', eye: '#c9a0ff', wing: '#2a2038', wingGlow: '#3a1a5a' },
+  'golem:magma': { key: 'M', rock: '#4a3a36', rockDark: '#141010', moss: '#ff8a3a', mossDark: '#a02a00', mossGlow: '#ff4a00', glowC: '#ffd27a', glow: '#ff5a1a' },
+  'shroom:shadow': { cap: '#4a2f7a', capGlow: '#6a3aa0', dot: '#c9a0ff', stem: '#cfc4e0', eye: '#c9a0ff' },
+  'wisp:ice': { color: '#7fd8ff' },
+  'wisp:keeper': { color: '#ffd27a', crown: true, scale: 2.4 },
+};
+
+// spec: 'slime' 또는 'slime:fire' 처럼 종류:변종
+export function makeMonster(spec) {
+  const kind = spec.split(':')[0];
+  const pal = PALETTES[spec] ?? {};
+  const make = { slime: makeSlime, spider: makeSpider, bat: makeBat, golem: makeGolem, shroom: makeShroom, beetle: makeBeetle, wisp: makeWisp }[kind] ?? makeSlime;
+  const g = make(pal);
+  const sc = pal.scale ?? 1;
+  g.scale.setScalar(sc);
+  g.userData.spec = spec; g.userData.kind = kind; g.userData.sc = sc;
+  g.userData.radius *= sc;
+  g.userData.barY = ({ bat: 0.9, golem: 5.2, wisp: 1.3, shroom: 2.4, beetle: 2.0 }[kind] ?? 2.2);
   return g;
 }
 
@@ -284,6 +376,24 @@ export function animateMonster(m, t, moving) {
     u.wings[0].rotation.z = -f * 0.9; u.wings[1].rotation.z = f * 0.9;
     u.wings[0].rotation.y = 0.2; u.wings[1].rotation.y = -0.2;
     m.position.y = 2.2 + Math.sin(t * 3) * 0.4 + f * 0.08;
+    if (u.state === 'windup') m.position.y = 1.5;
+  } else if (u.kind === 'shroom') {
+    const w = moving ? Math.sin(t * 7) : 0;
+    m.rotation.z = w * 0.12;
+    u.cap.rotation.z = Math.sin(t * 2.2) * 0.06 - w * 0.08;
+    u.cap.scale.y = 1 + Math.sin(t * 3) * 0.04;
+    u.feet[0].position.z = 0.1 + w * 0.2; u.feet[1].position.z = 0.1 - w * 0.2;
+    m.position.y = moving ? Math.abs(w) * 0.08 : 0;
+  } else if (u.kind === 'beetle') {
+    const sp = moving ? (u.state === 'dash' ? 30 : 14) : 2; const amp = moving ? 1 : 0.1;
+    u.legs.forEach((l) => { l.hip.rotation.y = Math.sin(t * sp + l.phase) * 0.5 * amp; });
+    u.body.rotation.x = u.state === 'dash' ? 0.25 : u.state === 'windup' ? -0.2 : 0;
+    m.position.y = 0;
+  } else if (u.kind === 'wisp') {
+    m.position.y = 1.7 * (u.sc ?? 1) + Math.sin(t * 2.4) * 0.3;
+    u.orbit.forEach((o, i) => { const a = t * 2.6 + i * 2.1; o.position.set(Math.cos(a) * 0.85, Math.sin(a * 1.3) * 0.3, Math.sin(a) * 0.85); });
+    u.tail.scale.y = 1 + Math.sin(t * 9) * 0.15;
+    u.halo.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
   } else if (u.kind === 'golem') {
     const s = moving ? Math.sin(t * 3) : 0;
     u.legs[0].rotation.x = s * 0.4; u.legs[1].rotation.x = -s * 0.4;

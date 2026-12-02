@@ -32,7 +32,7 @@
   <!-- 미니맵 + 메뉴 -->
   <div class="top-right">
     <div class="menu-row">
-      <button id="accountBtn" class="icon-btn account hidden" type="button" title="구글 로그인">🔑 로그인</button>
+      <button id="accountBtn" class="icon-btn account hidden" type="button" title="로그인">🔑 로그인</button>
       <span id="modeBadge" class="badge">체험 모드</span>
       <button id="muteBtn" class="icon-btn" type="button" title="소리">🔊</button>
       <button id="settingsBtn" class="icon-btn" type="button" title="설정">⚙️</button>
@@ -153,6 +153,21 @@
     <p class="hint">폰에서는 왼쪽 조이스틱으로 걷고, 오른쪽 버튼으로 점프·공격·상호작용, 🏃 달리기, 🔒 화면 고정을 해요. 화면을 끌면 카메라가 돌아가요.</p>
     <button id="helpClose" type="button">시작하기!</button>
   </div>
+
+  <dialog id="loginDlg">
+    <form id="loginForm" class="settings-form">
+      <h2>🔑 반딧불 마을 로그인</h2>
+      <p class="hint">닉네임으로 로그인하면 마을이 클라우드에 저장돼서, 폰이랑 컴퓨터에서 이어서 할 수 있어요. 구글 계정은 필요 없어요.</p>
+      <label class="field"><span>닉네임 (2~10자)</span><input id="loginNick" type="text" maxlength="10" autocomplete="username" required></label>
+      <label class="field"><span>비밀번호 (8자 이상)</span><input id="loginPw" type="password" minlength="8" autocomplete="current-password" required></label>
+      <p id="loginMsg" class="hint"></p>
+      <div class="row">
+        <button id="loginCancel" type="button" class="ghost">닫기</button>
+        <button id="signUpBtn" type="button" class="ghost">처음이에요 (가입)</button>
+        <button id="signInBtn" type="submit">로그인</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="settings">
     <form method="dialog" class="settings-form">

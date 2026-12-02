@@ -1,0 +1,64 @@
+// 효과음: 파일 없이 Web Audio로 직접 만든다.
+let ctx = null;
+let muted = false;
+try { muted = localStorage.getItem('fv_mute') === '1'; } catch { /* 무시 */ }
+
+function ac() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function tone(freq, dur, type = 'sine', vol = 0.15, slide = 0, delay = 0) {
+  const a = ac(); if (!a || muted) return;
+  const t = a.currentTime + delay;
+  const o = a.createOscillator(); const g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+function noise(dur, vol = 0.2, filterFreq = 1200, delay = 0) {
+  const a = ac(); if (!a || muted) return;
+  const t = a.currentTime + delay;
+  const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filterFreq;
+  const g = a.createGain(); g.gain.value = vol;
+  src.connect(f).connect(g).connect(a.destination);
+  src.start(t);
+}
+
+export const sfx = {
+  get muted() { return muted; },
+  setMuted(v) { muted = v; try { localStorage.setItem('fv_mute', v ? '1' : '0'); } catch { /* 무시 */ } },
+  unlock() { ac(); },
+  chop() { noise(0.12, 0.35, 900); tone(180, 0.1, 'triangle', 0.12, -60); },
+  mine() { noise(0.08, 0.3, 3000); tone(900, 0.08, 'square', 0.05, -200); },
+  crystal() { tone(1320, 0.25, 'sine', 0.1); tone(1980, 0.3, 'sine', 0.06, 0, 0.05); },
+  swing() { noise(0.12, 0.12, 2500); },
+  hit() { noise(0.1, 0.4, 1500); tone(140, 0.12, 'square', 0.1, -80); },
+  hurt() { tone(220, 0.25, 'sawtooth', 0.12, -120); },
+  jump() { tone(320, 0.15, 'triangle', 0.1, 260); },
+  land() { noise(0.06, 0.15, 500); },
+  coin() { tone(988, 0.08, 'square', 0.06); tone(1319, 0.18, 'square', 0.06, 0, 0.07); },
+  pickup() { tone(660, 0.08, 'triangle', 0.1); tone(880, 0.1, 'triangle', 0.1, 0, 0.06); },
+  build() { [0, 0.1, 0.2].forEach((d) => noise(0.07, 0.3, 800, d)); tone(523, 0.3, 'triangle', 0.1, 0, 0.3); tone(784, 0.4, 'triangle', 0.1, 0, 0.4); },
+  levelUp() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, 0, i * 0.09)); },
+  quest() { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.3, 'sine', 0.1, 0, i * 0.08)); },
+  talk() { tone(500 + Math.random() * 200, 0.06, 'sine', 0.06); },
+  splash() { noise(0.3, 0.25, 700); },
+  sleep() { [784, 659, 523].forEach((f, i) => tone(f, 0.5, 'sine', 0.08, 0, i * 0.25)); },
+  kill() { tone(400, 0.3, 'square', 0.07, -300); noise(0.2, 0.2, 1000, 0.05); },
+  step() { noise(0.03, 0.04, 600); },
+};

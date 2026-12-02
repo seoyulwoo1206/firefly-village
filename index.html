@@ -8,48 +8,83 @@
 </head>
 <body>
   <canvas id="scene"></canvas>
+  <div id="fade" class="fade"></div>
 
-  <div id="hud" class="hud">
-    <div class="hud-row"><strong id="hDay">1일차</strong> · <span id="hTime">아침</span> · <span id="hArea">반딧불 마을</span></div>
-    <div class="hud-row bar"><span>❤️</span><div class="meter"><div id="mHp" class="fill hp"></div></div><span id="hHp">100</span></div>
-    <div class="hud-row bar"><span>⚡</span><div class="meter"><div id="mEn" class="fill en"></div></div><span id="hEn">100</span></div>
-    <div class="hud-row">✨ 별조각 <strong id="hCoins">0</strong></div>
-  </div>
-
-  <div class="top-right">
-    <span id="modeBadge" class="badge">체험 모드</span>
-    <button id="settingsBtn" class="icon-btn" type="button" title="설정">⚙️</button>
-  </div>
-
-  <div id="toasts" class="toasts" aria-live="polite"></div>
-  <div id="prompt" class="prompt hidden"></div>
-  <div id="buildHint" class="build-hint hidden">
-    <span>R 회전 · 클릭 또는 설치 버튼으로 짓기 · Esc 취소</span>
-    <div class="row">
-      <button id="rotateBtn" type="button" class="ghost">↻ 회전</button>
-      <button id="cancelBuildBtn" type="button" class="ghost">취소</button>
-      <button id="placeBtn" type="button">설치</button>
+  <!-- 상태 -->
+  <div id="hud" class="hud card">
+    <div class="hud-top">
+      <div class="lv" title="레벨"><small>Lv</small><b id="hLv">1</b></div>
+      <div class="hud-bars">
+        <div class="bar-row"><span class="ic">❤️</span><div class="meter"><div id="mHp" class="fill hp"></div><span id="hHp" class="meter-text">100/100</span></div></div>
+        <div class="bar-row"><span class="ic">⚡</span><div class="meter"><div id="mEn" class="fill en"></div><span id="hEn" class="meter-text">100</span></div></div>
+        <div class="bar-row xp"><span class="ic">⭐</span><div class="meter thin"><div id="mXp" class="fill xpf"></div></div></div>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <span id="hTimeIcon">☀️</span> <b id="hDay">1일차</b> <span id="hTime">아침</span>
+      <span class="coins">✨ <b id="hCoins">0</b></span>
     </div>
   </div>
 
-  <div class="actions">
-    <button id="interactBtn" type="button" class="act" disabled>E<small>상호작용</small></button>
-    <button id="attackBtn" type="button" class="act">⚔️<small>공격</small></button>
-    <button id="buildBtn" type="button" class="act">🔨<small>짓기 B</small></button>
-    <button id="invBtn" type="button" class="act">🎒<small>가방 I</small></button>
-    <button id="sleepBtn" type="button" class="act">🌙<small>잠자기</small></button>
+  <!-- 미니맵 + 메뉴 -->
+  <div class="top-right">
+    <div class="menu-row">
+      <span id="modeBadge" class="badge">체험 모드</span>
+      <button id="muteBtn" class="icon-btn" type="button" title="소리">🔊</button>
+      <button id="settingsBtn" class="icon-btn" type="button" title="설정">⚙️</button>
+    </div>
+    <div class="map-wrap card"><canvas id="minimap" width="300" height="300"></canvas><span id="mapLabel" class="map-label">반딧불 마을</span></div>
+    <div id="quests" class="quests card">
+      <div class="q-head">📜 퀘스트</div>
+      <div id="qMain" class="q-main"></div>
+      <div id="qSide" class="q-side"></div>
+    </div>
   </div>
 
-  <div class="help" id="help">WASD/방향키 이동 · 땅 클릭으로 이동 · 드래그로 화면 회전 · 휠로 확대 · E 상호작용 · Space 공격</div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="banner" class="banner hidden"></div>
+  <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="promptText"></span></div>
 
+  <div id="buildHint" class="build-hint card hidden">
+    <span>Q·R 회전 · 클릭이나 Enter로 짓기 · Esc 취소</span>
+    <div class="row">
+      <button id="rotateBtn" type="button" class="ghost">↻ 회전</button>
+      <button id="cancelBuildBtn" type="button" class="ghost">취소</button>
+      <button id="placeBtn" type="button">여기에 짓기</button>
+    </div>
+  </div>
+
+  <!-- 아래쪽: 단축 버튼 + 아이템 칸 -->
+  <div class="bottom">
+    <div class="quick">
+      <button id="buildBtn" type="button" class="qbtn">🔨<kbd>B</kbd></button>
+      <button id="invBtn" type="button" class="qbtn">🎒<kbd>I</kbd></button>
+      <button id="sleepBtn" type="button" class="qbtn">🌙<kbd>Z</kbd></button>
+      <button id="helpBtn" type="button" class="qbtn">❔<kbd>H</kbd></button>
+    </div>
+    <div id="hotbar" class="hotbar"></div>
+  </div>
+
+  <!-- 폰 조작 -->
+  <div id="touchUI" class="touch hidden">
+    <div id="joy" class="joy"><div id="knob" class="knob"></div></div>
+    <div class="tbtns">
+      <button id="tInteract" class="tbtn small" type="button">✋</button>
+      <button id="tAttack" class="tbtn" type="button">⚔️</button>
+      <button id="tJump" class="tbtn" type="button">⤴</button>
+    </div>
+  </div>
+
+  <!-- 가방 -->
   <aside id="invPanel" class="panel side-panel hidden">
     <div class="panel-head"><h2>🎒 가방</h2><button class="x" data-close="invPanel" type="button">✕</button></div>
-    <ul id="invList" class="list"></ul>
-    <p class="hint">물고기를 누르면 먹어서 기운을 채워요.</p>
-    <h3>📜 이웃 부탁</h3>
-    <ul id="questList" class="list"></ul>
+    <div id="invGrid" class="inv-grid"></div>
+    <p class="hint">🐟 물고기와 🧪 물약은 눌러서 먹을 수 있어요.</p>
+    <h3>🛠️ 내 도구</h3>
+    <div id="toolInfo" class="tool-info"></div>
   </aside>
 
+  <!-- 짓기 -->
   <aside id="buildPanel" class="panel side-panel hidden">
     <div class="panel-head"><h2>🔨 무엇을 지을까?</h2><button class="x" data-close="buildPanel" type="button">✕</button></div>
     <ul id="buildList" class="build-list"></ul>
@@ -58,20 +93,57 @@
       <input id="designInput" type="text" maxlength="120" placeholder="예: 지붕에 풍차가 달린 빵집">
       <button id="designBtn" type="submit">설계</button>
     </form>
-    <p class="hint" id="designStatus"></p>
+    <p class="hint" id="designStatus">말로 설명하면 Claude가 3D 설계도를 그려 줘요.</p>
   </aside>
 
-  <section id="dialog" class="panel dialog hidden" aria-live="polite">
-    <div class="panel-head"><h2 id="dName">이웃</h2><button class="x" id="dClose" type="button">✕</button></div>
-    <p id="dLine" class="d-line"></p>
-    <p id="dQuest" class="d-quest hidden"></p>
-    <div id="dChoices" class="d-choices"></div>
-    <form id="dForm" class="inline-form">
-      <input id="dInput" type="text" maxlength="150" placeholder="하고 싶은 말을 자유롭게 써 봐요">
-      <button type="submit">말하기</button>
-    </form>
-    <button id="sellBtn" type="button" class="ghost hidden">🐟 물고기 전부 팔기</button>
+  <!-- 상점 -->
+  <aside id="shopPanel" class="panel side-panel hidden">
+    <div class="panel-head"><h2>🛒 토토네 상점</h2><button class="x" data-close="shopPanel" type="button">✕</button></div>
+    <h3>사기</h3>
+    <ul id="buyList" class="shop-list"></ul>
+    <h3>팔기</h3>
+    <ul id="sellList" class="shop-list"></ul>
+  </aside>
+
+  <!-- 대화 -->
+  <section id="dialog" class="dialog hidden" aria-live="polite">
+    <div class="d-portrait" id="dPortrait">🦔</div>
+    <div class="d-body">
+      <div class="d-name"><b id="dName">이웃</b> <span id="dHearts" class="hearts"></span></div>
+      <p id="dLine" class="d-line"></p>
+      <p id="dQuest" class="d-quest hidden"></p>
+      <div id="dChoices" class="d-choices"></div>
+      <form id="dForm" class="inline-form hidden">
+        <input id="dInput" type="text" maxlength="120" placeholder="하고 싶은 말을 써요">
+        <button type="submit">말하기</button>
+      </form>
+      <div class="d-foot">
+        <button id="dTypeBtn" type="button" class="chip">✏️ 직접 말하기</button>
+        <button id="dGiftBtn" type="button" class="chip">🎁 선물하기</button>
+        <button id="dShopBtn" type="button" class="chip hidden">🛒 상점</button>
+        <button id="dClose" type="button" class="chip">닫기 <kbd>Esc</kbd></button>
+      </div>
+    </div>
   </section>
+
+  <!-- 조작법 -->
+  <div id="help" class="help-card card hidden">
+    <h2>🌙 반딧불 마을 조작법</h2>
+    <div class="help-grid">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</div>
+      <div><kbd>Space</kbd> 점프</div>
+      <div><kbd>Shift</kbd> 달리기</div>
+      <div>🖱️ 드래그 카메라 돌리기</div>
+      <div>🖱️ 클릭 · <kbd>F</kbd> 공격·채집</div>
+      <div>🖱️ 휠 확대/축소</div>
+      <div><kbd>E</kbd> 말 걸기·낚시·들어가기</div>
+      <div><kbd>B</kbd> 짓기 · <kbd>I</kbd> 가방</div>
+      <div><kbd>Z</kbd> 잠자기</div>
+      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 대화 고르기</div>
+    </div>
+    <p class="hint">폰에서는 왼쪽 조이스틱으로 걷고, 오른쪽 버튼으로 점프·공격·상호작용해요. 화면을 끌면 카메라가 돌아가요.</p>
+    <button id="helpClose" type="button">시작하기!</button>
+  </div>
 
   <dialog id="settings">
     <form method="dialog" class="settings-form">
@@ -91,7 +163,7 @@
           <option value="claude-haiku-5-5">Claude Haiku 5.5 (가장 저렴)</option>
         </select>
       </label>
-      <label class="check"><input id="hqCheck" type="checkbox"> 고화질 (빛 번짐·반사, 느리면 끄기)</label>
+      <label class="check"><input id="hqCheck" type="checkbox"> 고화질 (빛 번짐·반사·풀, 느리면 끄기)</label>
       <div class="row">
         <button id="clearKeyBtn" type="button" class="ghost">키 지우기</button>
         <button id="newGameBtn" type="button" class="danger">새 게임</button>
@@ -100,7 +172,7 @@
     </form>
   </dialog>
 
-  <div id="loading" class="loading">반딧불 마을을 불러오는 중...</div>
+  <div id="loading" class="loading"><div>🌙</div><p>반딧불 마을을 불러오는 중...</p></div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

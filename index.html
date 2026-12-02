@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>반딧불 마을</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud" class="hud">
+    <div class="hud-row"><strong id="hDay">1일차</strong> · <span id="hTime">아침</span> · <span id="hArea">반딧불 마을</span></div>
+    <div class="hud-row bar"><span>❤️</span><div class="meter"><div id="mHp" class="fill hp"></div></div><span id="hHp">100</span></div>
+    <div class="hud-row bar"><span>⚡</span><div class="meter"><div id="mEn" class="fill en"></div></div><span id="hEn">100</span></div>
+    <div class="hud-row">✨ 별조각 <strong id="hCoins">0</strong></div>
+  </div>
+
+  <div class="top-right">
+    <span id="modeBadge" class="badge">체험 모드</span>
+    <button id="settingsBtn" class="icon-btn" type="button" title="설정">⚙️</button>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="prompt" class="prompt hidden"></div>
+  <div id="buildHint" class="build-hint hidden">
+    <span>R 회전 · 클릭 또는 설치 버튼으로 짓기 · Esc 취소</span>
+    <div class="row">
+      <button id="rotateBtn" type="button" class="ghost">↻ 회전</button>
+      <button id="cancelBuildBtn" type="button" class="ghost">취소</button>
+      <button id="placeBtn" type="button">설치</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="interactBtn" type="button" class="act" disabled>E<small>상호작용</small></button>
+    <button id="attackBtn" type="button" class="act">⚔️<small>공격</small></button>
+    <button id="buildBtn" type="button" class="act">🔨<small>짓기 B</small></button>
+    <button id="invBtn" type="button" class="act">🎒<small>가방 I</small></button>
+    <button id="sleepBtn" type="button" class="act">🌙<small>잠자기</small></button>
+  </div>
+
+  <div class="help" id="help">WASD/방향키 이동 · 땅 클릭으로 이동 · 드래그로 화면 회전 · 휠로 확대 · E 상호작용 · Space 공격</div>
+
+  <aside id="invPanel" class="panel side-panel hidden">
+    <div class="panel-head"><h2>🎒 가방</h2><button class="x" data-close="invPanel" type="button">✕</button></div>
+    <ul id="invList" class="list"></ul>
+    <p class="hint">물고기를 누르면 먹어서 기운을 채워요.</p>
+    <h3>📜 이웃 부탁</h3>
+    <ul id="questList" class="list"></ul>
+  </aside>
+
+  <aside id="buildPanel" class="panel side-panel hidden">
+    <div class="panel-head"><h2>🔨 무엇을 지을까?</h2><button class="x" data-close="buildPanel" type="button">✕</button></div>
+    <ul id="buildList" class="build-list"></ul>
+    <h3>✏️ Claude에게 설계 부탁하기</h3>
+    <form id="designForm" class="inline-form">
+      <input id="designInput" type="text" maxlength="120" placeholder="예: 지붕에 풍차가 달린 빵집">
+      <button id="designBtn" type="submit">설계</button>
+    </form>
+    <p class="hint" id="designStatus"></p>
+  </aside>
+
+  <section id="dialog" class="panel dialog hidden" aria-live="polite">
+    <div class="panel-head"><h2 id="dName">이웃</h2><button class="x" id="dClose" type="button">✕</button></div>
+    <p id="dLine" class="d-line"></p>
+    <p id="dQuest" class="d-quest hidden"></p>
+    <div id="dChoices" class="d-choices"></div>
+    <form id="dForm" class="inline-form">
+      <input id="dInput" type="text" maxlength="150" placeholder="하고 싶은 말을 자유롭게 써 봐요">
+      <button type="submit">말하기</button>
+    </form>
+    <button id="sellBtn" type="button" class="ghost hidden">🐟 물고기 전부 팔기</button>
+  </section>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings-form">
+      <h2>설정</h2>
+      <label class="field">
+        <span>Claude API 키</span>
+        <input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off">
+      </label>
+      <label class="check"><input id="rememberKey" type="checkbox"> 이 브라우저에 키 기억하기</label>
+      <p class="hint">키는 이 브라우저 안에만 있고, Anthropic API 말고 다른 곳으로는 보내지 않아요. 키가 없으면 체험 모드(미리 짜둔 대사)로 돌아가요.</p>
+      <label class="field">
+        <span>모델</span>
+        <select id="modelSelect">
+          <option value="claude-fable-5-2">Claude Fable 5.2 (최고 성능, 가장 비쌈)</option>
+          <option value="claude-opus-5-5">Claude Opus 5.5 (기본, 성능과 가격 균형)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (빠르고 저렴)</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 (가장 저렴)</option>
+        </select>
+      </label>
+      <div class="row">
+        <button id="clearKeyBtn" type="button" class="ghost">키 지우기</button>
+        <button id="newGameBtn" type="button" class="danger">새 게임</button>
+        <button id="saveSettingsBtn" value="save" type="submit">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="loading" class="loading">반딧불 마을을 불러오는 중...</div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

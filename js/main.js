@@ -465,16 +465,45 @@ function updateFx(dt) {
     const k = Math.max(0, f.life / f.max);
     if (f.vel) { f.vel.y -= f.grav * dt; f.obj.position.addScaledVector(f.vel, dt); }
     if (f.ring) { const s = (1 - k) * f.ring * 2 + 0.2; f.obj.scale.set(s, s, s); }
-    if (!f.shared) f.obj.material.opacity = f.sprite ? Math.min(1, k * 2) : k;
+    if (f.spin) { f.obj.rotation.y -= f.spin * dt; f.mat.opacity = k * 0.9; }
+    else if (f.grow) { f.obj.scale.setScalar(1 + (1 - k) * f.grow); f.obj.material.opacity = k; }
+    else if (!f.shared) f.obj.material.opacity = f.sprite ? Math.min(1, k * 2) : k;
     else f.obj.scale.setScalar(Math.max(0.05, k));
     if (f.life <= 0) {
       scene.remove(f.obj);
-      if (!f.shared) { f.obj.material.map?.dispose(); f.obj.material.dispose(); if (f.ring) f.obj.geometry.dispose(); }
+      if (f.spin) f.mat.dispose();
+      else if (!f.shared) { f.obj.material.map?.dispose(); f.obj.material.dispose(); if (f.ring || f.grow) f.obj.geometry.dispose(); }
       fx.splice(i, 1);
     }
   }
 }
 let shake = 0;
+let hitStop = 0;
+let camLock = false;
+let autoRun = false;
+const targetMark = makeLabel(isTouch ? '✋' : 'E', '#2a1a00', '#ffd23f');
+targetMark.scale.set(1.3, 0.33, 1); targetMark.renderOrder = 12; targetMark.visible = false;
+scene.add(targetMark);
+// 칼 궤적 (반달 모양)
+const slashGeo = new THREE.RingGeometry(1.2, 2.5, 32, 1, -1.2, 2.4);
+function slashFx(color = '#ffffff', big = false) {
+  const m = new THREE.Mesh(slashGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  const holder = new THREE.Group();
+  holder.position.copy(player.position).add(new THREE.Vector3(0, 1.3, 0));
+  holder.rotation.y = P.facing + Math.PI / 2;
+  holder.add(m);
+  if (big) holder.scale.setScalar(1.3);
+  scene.add(holder);
+  fx.push({ obj: holder, mat: m.material, life: 0.22, max: 0.22, spin: 9 });
+}
+function sparkFx(pos, color) {
+  burst(pos, '#ffffff', 6, 8);
+  burst(pos, color, 10, 6);
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff6c0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.position.copy(pos); scene.add(s);
+  fx.push({ obj: s, life: 0.15, max: 0.15, grow: 3 });
+}
 
 // ================= UI 도우미 =================
 function setText(id, t) { const el = $(id); if (el.textContent !== String(t)) el.textContent = t; }
@@ -694,6 +723,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'b') togglePanel('buildPanel');
   else if (k === 'i' || k === 'tab') { e.preventDefault(); togglePanel('invPanel'); }
   else if (k === 'z') trySleep();
+  else if (k === 'c') toggleCamLock();
   else if (k === 'h') $('help').classList.remove('hidden');
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? -1 : 1);
   else if (k === 'enter' && ghost) placeGhost();
@@ -725,6 +755,7 @@ canvas.addEventListener('pointermove', (e) => {
     pinch0 = d;
     return;
   }
+  if (document.pointerLockElement === canvas) return;
   const sens = e.pointerType === 'touch' ? 0.008 : 0.0065;
   cam.yaw -= dx * sens;
   cam.pitch = Math.min(1.2, Math.max(0.05, cam.pitch + dy * sens * 0.6));
@@ -741,6 +772,29 @@ function endPointer(e) {
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch0 = 0; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+function setCamLock(on) {
+  camLock = on;
+  $('camBtn').classList.toggle('on', on); $('tCam').classList.toggle('on', on);
+  $('camBadge').classList.toggle('hidden', !on);
+  $('crosshair').classList.toggle('hidden', !on || isTouch);
+  $('camBadge').textContent = isTouch ? '🔒 화면 고정' : '🔒 화면 고정 (C로 풀기)';
+}
+function toggleCamLock() {
+  if (isTouch) { setCamLock(!camLock); return; }
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  else { try { const r = canvas.requestPointerLock(); if (r?.catch) r.catch(() => setCamLock(true)); } catch { setCamLock(true); } setCamLock(true); }
+}
+document.addEventListener('pointerlockchange', () => setCamLock(document.pointerLockElement === canvas));
+document.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  cam.yaw -= e.movementX * 0.0035;
+  cam.pitch = Math.min(1.2, Math.max(0.05, cam.pitch + e.movementY * 0.0025));
+});
+function setAutoRun(on) { autoRun = on; $('runBtn').classList.toggle('on', on); $('tRun').classList.toggle('on', on); }
+$('runBtn').addEventListener('click', () => setAutoRun(!autoRun));
+$('camBtn').addEventListener('click', toggleCamLock);
+$('tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); setAutoRun(!autoRun); });
+$('tCam').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamLock(); });
 canvas.addEventListener('wheel', (e) => { cam.dist = Math.min(26, Math.max(5, cam.dist + e.deltaY * 0.01)); }, { passive: true });
 
 // ================= 입력 (폰) =================
@@ -811,24 +865,24 @@ function nearestInteractable() {
   let best = null; let bestD = Infinity;
   const consider = (d, obj) => { if (d < bestD) { bestD = d; best = obj; } };
   if (P.area === 'village') {
-    for (const n of npcs) { const d = Math.hypot(n.pos[0] - x, n.pos[1] - z); if (d < 3.6) consider(d - 0.8, { kind: 'npc', npc: n, label: `${n.name}와 대화` }); }
+    for (const n of npcs) { const d = Math.hypot(n.pos[0] - x, n.pos[1] - z); if (d < 5) consider(d - 1.2, { kind: 'npc', npc: n, label: `${n.name}와 대화` }); }
     const dp = Math.hypot(x - POND.x, z - POND.z) - POND.r;
-    if (dp < 2.2) consider(dp + 0.5, { kind: 'fish', label: '🎣 낚시하기' });
+    if (dp < 3.5) consider(dp + 0.5, { kind: 'fish', label: '🎣 낚시하기' });
     const dc = Math.hypot(x - CAVE.x, z - CAVE.z);
-    if (dc < 6) consider(dc - 2, { kind: 'cave', label: '🕳️ 동굴로 들어가기' });
+    if (dc < 8) consider(dc - 2, { kind: 'cave', label: '🕳️ 동굴로 들어가기' });
     for (const b of placed) {
       if (!b.bp.sleep) continue;
       const d = Math.hypot(b.rec.x - x, b.rec.z - z) - b.col.r;
-      if (d < 1.8) consider(d + 0.3, { kind: 'bed', label: `🌙 ${b.bp.name}에서 자기` });
+      if (d < 2.6) consider(d + 0.3, { kind: 'bed', label: `🌙 ${b.bp.name}에서 자기` });
     }
   } else {
     const de = Math.hypot(x - EXIT.x, z - EXIT.z);
-    if (de < 4) consider(de, { kind: 'exit', label: '↩ 마을로 돌아가기' });
+    if (de < 5.5) consider(de, { kind: 'exit', label: '↩ 마을로 돌아가기' });
   }
   for (const n of nodes) {
     if (!n.alive || n.area !== P.area) continue;
     const d = Math.hypot(n.x - x, n.z - z) - n.col.r;
-    if (d < 1.7) consider(d, { kind: 'node', node: n, label: n.type === 'tree' ? '🪓 나무 베기' : n.type === 'rock' ? '⛏️ 돌 캐기' : '💎 수정 캐기' });
+    if (d < 2.6) consider(d, { kind: 'node', node: n, label: n.type === 'tree' ? '🪓 나무 베기' : n.type === 'rock' ? '⛏️ 돌 캐기' : '💎 수정 캐기' });
   }
   return best;
 }
@@ -850,7 +904,8 @@ function faceTowards(x, z) { const p = lp(); P.facing = Math.atan2(x - p.x, z - 
 function hitNode(n) {
   if (P.attackCd > 0 || !n.alive) return;
   if (save.energy < 2) { toast('⚡ 기운이 없어요. 물고기를 먹거나 Z(🌙)로 잠을 자요.'); return; }
-  P.attackCd = 0.35;
+  P.attackCd = 0.5;
+  P.work = n;
   faceTowards(n.x, n.z);
   player.userData.swing = 1;
   save.energy = Math.max(0, save.energy - 1.5);
@@ -860,8 +915,10 @@ function hitNode(n) {
   if (n.type === 'tree') { sfx.chop(); burst(hitPos, '#8b5a2b', 6, 3); burst(hitPos.clone().add(new THREE.Vector3(0, 2, 0)), '#5aad55', 6, 2); }
   else if (n.type === 'rock') { sfx.mine(); burst(hitPos, '#bbbbbb', 8, 4); }
   else { sfx.crystal(); burst(hitPos, '#8fd8ff', 10, 4); }
-  shake = 0.08;
+  sparkFx(hitPos, n.type === 'tree' ? '#ffcf7a' : n.type === 'rock' ? '#ffffff' : '#8fd8ff');
+  shake = 0.1;
   if (n.hp > 0) return;
+  P.work = null;
   n.alive = false; n.mesh.visible = false;
   n.respawn = n.type === 'tree' ? 50 : n.type === 'rock' ? 70 : Infinity;
   if (n.type === 'tree') {
@@ -924,9 +981,10 @@ function attack() {
   if (P.attackCd > 0 || P.busy || dialogNpc) return;
   if (currentTarget?.kind === 'node') { hitNode(currentTarget.node); return; }
   P.attackCd = 0.42;
+  P.work = null;
   player.userData.swing = 1;
   sfx.swing();
-  if (P.area !== 'dungeon') return;
+  if (P.area !== 'dungeon') { slashFx(['#ffffff', '#cfe6ff', '#ffe68a'][Math.min(2, save.tools.sword)]); return; }
   let closest = null; let cd = 4;
   for (const m of monsters) {
     const d = Math.hypot(m.position.x + DUNGEON_X - player.position.x, m.position.z - player.position.z) - m.userData.radius * 0.5;
@@ -935,6 +993,7 @@ function attack() {
   if (closest) P.facing = Math.atan2(closest.position.x + DUNGEON_X - player.position.x, closest.position.z - player.position.z);
   const fwd = new THREE.Vector3(Math.sin(P.facing), 0, Math.cos(P.facing));
   const dmg = 1 + save.tools.sword;
+  slashFx(['#ffffff', '#cfe6ff', '#7fe0ff'][Math.min(2, save.tools.sword)], save.tools.sword >= 2);
   for (const m of [...monsters]) {
     const to = new THREE.Vector3(m.position.x + DUNGEON_X - player.position.x, 0, m.position.z - player.position.z);
     const d = to.length();
@@ -948,7 +1007,9 @@ function attack() {
     const hp = new THREE.Vector3(m.position.x + DUNGEON_X, (u.kind === 'bat' ? m.position.y : 1.2), m.position.z);
     floatText(hp.clone().add(new THREE.Vector3(0, 1.4, 0)), `-${dmg}`, '#ff8a7a');
     burst(hp, u.kind === 'slime' ? '#59d98a' : u.kind === 'golem' ? '#9a948a' : '#5a4060', 8, 5);
-    sfx.hit(); shake = 0.15;
+    sparkFx(hp, '#ffe68a');
+    m.scale.set(1.25, 0.8, 1.25); u.squash = 0.15;
+    sfx.hit(); shake = 0.22; hitStop = 0.07;
     if (u.hp <= 0) killMonster(m);
   }
 }
@@ -1426,20 +1487,23 @@ function step(dt) {
     if (joy.x || joy.y) { mx = -joy.x; mz = -joy.y; }
   }
   const mag = Math.min(1, Math.hypot(mx, mz));
-  const run = keys.has('shift') || (isTouch && mag > 0.92);
+  const run = keys.has('shift') || autoRun || (isTouch && mag > 0.92);
   const speed = (run ? 10.5 : 7) * mag;
   let moving = 0;
   if (mag > 0.08) {
     const fx = Math.sin(cam.yaw); const fz = Math.cos(cam.yaw);
     const dx = fx * mz + fz * mx; const dz = fz * mz - fx * mx;
     const len = Math.hypot(dx, dz);
-    P.facing = Math.atan2(dx, dz);
+    P.facing = camLock ? cam.yaw : Math.atan2(dx, dz);
     player.position.x += (dx / len) * speed * dt;
     player.position.z += (dz / len) * speed * dt;
     moving = speed;
   }
+  if (camLock && !P.work && !P.busy) P.facing = cam.yaw;
+  if (mag > 0.08) P.work = null;
   resolveCollisions(player.position);
   const { x: lx, z: lz } = lp();
+  const lx0 = lx; const lz0 = lz;
   const g = groundAt(lx, lz);
   P.vy -= 30 * dt;
   player.position.y += P.vy * dt;
@@ -1452,6 +1516,19 @@ function step(dt) {
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.rotation.y += diff * Math.min(1, dt * 14);
   animateHumanoid(player, moving, dt, !P.onGround);
+  // 일하는 자세: 채집 중엔 계속 휘두르고 몸을 숙인다
+  if (P.work) {
+    const w = P.work;
+    const d = Math.hypot(w.x - lx0, w.z - lz0) - w.col.r;
+    if (!w.alive || d > 2.8 || dialogNpc) P.work = null;
+    else if (P.attackCd <= 0) hitNode(w);
+  }
+  const ub = player.userData.body;
+  if (ub) {
+    const lean = P.work ? 0.15 + Math.sin(elapsed * 12) * 0.03 : P.busy ? 0.12 : 0;
+    ub.rotation.x += (lean - ub.rotation.x) * Math.min(1, dt * 10);
+    if (P.busy && !P.work) { player.userData.armR.rotation.x = -1.3 + Math.sin(elapsed * 6) * 0.08; player.userData.armL.rotation.x = -1.2; }
+  }
   if (moving && P.onGround) { P.stepT += dt * speed; if (P.stepT > 2.6) { P.stepT = 0; sfx.step(); } }
 
   // 상호작용 안내
@@ -1461,6 +1538,17 @@ function step(dt) {
     const lbl = currentTarget.kind === 'node' ? `${currentTarget.label} (${isTouch ? '⚔️' : '클릭'})` : currentTarget.label;
     setText('promptText', lbl);
   } else $('prompt').classList.add('hidden');
+  // 머리 위 E 표시
+  const t = currentTarget;
+  targetMark.visible = Boolean(t && !ghost && !dialogNpc);
+  if (targetMark.visible) {
+    const ox = P.area === 'dungeon' ? DUNGEON_X : 0;
+    if (t.kind === 'node') targetMark.position.set(t.node.x + ox, t.node.y + (t.node.type === 'tree' ? 5.2 : 2.6), t.node.z);
+    else if (t.kind === 'npc') targetMark.position.set(t.npc.mesh.position.x, t.npc.mesh.position.y + 4.3, t.npc.mesh.position.z);
+    else targetMark.position.set(player.position.x, player.position.y + 3.7, player.position.z);
+    targetMark.position.y += Math.sin(elapsed * 6) * 0.12;
+  }
+  document.body.classList.toggle('panel-open', PANELS.some((id) => !$(id).classList.contains('hidden')));
   if (dialogNpc && Math.hypot(dialogNpc.pos[0] - lx, dialogNpc.pos[1] - lz) > 6) closeDialog();
 
   // 채집물
@@ -1547,6 +1635,7 @@ function step(dt) {
       if (u.state === 'windup') m.rotation.y = Math.atan2(dx, dz);
       else if (mvx || mvz) m.rotation.y = Math.atan2(mvx, mvz);
       animateMonster(m, elapsed + m.id, Boolean(mvx || mvz));
+      if (u.squash > 0) { u.squash -= dt; if (u.squash <= 0 && u.state !== 'windup') m.scale.setScalar(1); }
       // 빨간 번쩍 = 공격 예고, 흰 번쩍 = 맞음
       if (u.flash > 0) u.flash -= dt;
       const warn = u.state === 'windup' && Math.sin(elapsed * 30) > 0;
@@ -1649,7 +1738,8 @@ function step(dt) {
 
 function loop() {
   timer.update();
-  const dt = Math.min(0.05, timer.getDelta());
+  let dt = Math.min(0.05, timer.getDelta());
+  if (hitStop > 0) { hitStop -= dt; dt *= 0.08; }
   step(dt);
   if (hq) composer.render(); else renderer.render(scene, camera);
   requestAnimationFrame(loop);

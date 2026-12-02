@@ -9,6 +9,9 @@
 <body>
   <canvas id="scene"></canvas>
   <div id="fade" class="fade"></div>
+  <div class="backdrop"></div>
+  <div id="crosshair" class="crosshair hidden"></div>
+  <div id="camBadge" class="cam-badge hidden">🔒 화면 고정 (C로 풀기)</div>
 
   <!-- 상태 -->
   <div id="hud" class="hud card">
@@ -60,6 +63,8 @@
       <button id="buildBtn" type="button" class="qbtn">🔨<kbd>B</kbd></button>
       <button id="invBtn" type="button" class="qbtn">🎒<kbd>I</kbd></button>
       <button id="sleepBtn" type="button" class="qbtn">🌙<kbd>Z</kbd></button>
+      <button id="runBtn" type="button" class="qbtn" title="달리기 켜고 끄기">🏃<kbd>Shift</kbd></button>
+      <button id="camBtn" type="button" class="qbtn" title="화면 고정">🔒<kbd>C</kbd></button>
       <button id="helpBtn" type="button" class="qbtn">❔<kbd>H</kbd></button>
     </div>
     <div id="hotbar" class="hotbar"></div>
@@ -69,7 +74,9 @@
   <div id="touchUI" class="touch hidden">
     <div id="joy" class="joy"><div id="knob" class="knob"></div></div>
     <div class="tbtns">
+      <button id="tCam" class="tbtn small" type="button">🔒</button>
       <button id="tInteract" class="tbtn small" type="button">✋</button>
+      <button id="tRun" class="tbtn small" type="button">🏃</button>
       <button id="tAttack" class="tbtn" type="button">⚔️</button>
       <button id="tJump" class="tbtn" type="button">⤴</button>
     </div>
@@ -132,16 +139,17 @@
     <div class="help-grid">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</div>
       <div><kbd>Space</kbd> 점프</div>
-      <div><kbd>Shift</kbd> 달리기</div>
+      <div><kbd>Shift</kbd> 달리기 (🏃 버튼은 켜두기)</div>
+      <div><kbd>C</kbd> 화면 고정 (마우스로 바로 시점 돌리기)</div>
       <div>🖱️ 드래그 카메라 돌리기</div>
-      <div>🖱️ 클릭 · <kbd>F</kbd> 공격·채집</div>
+      <div>🖱️ 클릭 · <kbd>F</kbd> 공격·채집 (한 번 누르면 계속 캐요)</div>
       <div>🖱️ 휠 확대/축소</div>
       <div><kbd>E</kbd> 말 걸기·낚시·들어가기</div>
       <div><kbd>B</kbd> 짓기 · <kbd>I</kbd> 가방</div>
       <div><kbd>Z</kbd> 잠자기</div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 대화 고르기</div>
     </div>
-    <p class="hint">폰에서는 왼쪽 조이스틱으로 걷고, 오른쪽 버튼으로 점프·공격·상호작용해요. 화면을 끌면 카메라가 돌아가요.</p>
+    <p class="hint">폰에서는 왼쪽 조이스틱으로 걷고, 오른쪽 버튼으로 점프·공격·상호작용, 🏃 달리기, 🔒 화면 고정을 해요. 화면을 끌면 카메라가 돌아가요.</p>
     <button id="helpClose" type="button">시작하기!</button>
   </div>
 

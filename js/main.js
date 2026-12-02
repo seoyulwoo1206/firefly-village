@@ -1779,12 +1779,14 @@ $('accountBtn').addEventListener('click', async () => {
     if (cloud.user) {
       await pushCloud();
       await cloud.signOut();
+      renderAccount();
       toast('로그아웃했어요. 이제 이 기기에만 저장돼요.');
-    } else await cloud.signIn();
+    } else { persist(); cloud.signIn(); }
   } catch (e) { console.error(e); toast('⚠️ 로그인에 실패했어요. 잠시 후 다시 해 주세요.'); }
 });
 cloud.init(async (user) => {
   renderAccount();
+  $('accountBtn').title = user ? '눌러서 로그아웃' : '구글 로그인';
   if (!user) return;
   try {
     const remote = await cloud.load();

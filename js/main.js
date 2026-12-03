@@ -1,19 +1,19 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, applyOutfit, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js';
+import { makeHumanoid, animateHumanoid, setToolLook, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js';
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach,
 } from './world.js';
-import { BUILDINGS, PLACES, SPOTS, buildCity } from './city.js';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
 import { buildDungeon } from './dungeons.js';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
-  MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS,
+  MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
 } from './data.js';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
@@ -42,6 +42,7 @@ function freshSave() {
     inventory: { 나무: 2, 도토리빵: 1 },
     tools: { axe: 0, sword: 0, armor: 0, rod: 0 },
     stats: newStats(), bank: 0, outfit: 'default', outfits: ['default'], skills: [],
+    wear: { hat: null, face: null, neck: null, back: null, top: null, bottom: null, hair: null }, closet: [],
     buffs: {}, met: [], registered: false, rank: 0,
     bounty: { day: 0, list: [] }, dun: {}, daily: { day: 0, cook: 0, deliver: 0 }, crate: null,
     buildings: [], custom: [], parkour: { best: 0, clears: 0 }, seen: [],
@@ -66,7 +67,8 @@ function migrateV2(o) {
 }
 function normalize(s) {
   const base = freshSave();
-  const out = { ...base, ...s, tools: { ...base.tools, ...s.tools }, quest: { ...base.quest, ...s.quest }, npcs: { ...base.npcs, ...s.npcs }, bounty: { ...base.bounty, ...s.bounty }, daily: { ...base.daily, ...s.daily } };
+  const out = { ...base, ...s, tools: { ...base.tools, ...s.tools }, quest: { ...base.quest, ...s.quest }, npcs: { ...base.npcs, ...s.npcs }, bounty: { ...base.bounty, ...s.bounty }, daily: { ...base.daily, ...s.daily }, wear: { ...base.wear, ...s.wear } };
+  if (!Array.isArray(out.closet)) out.closet = [];
   out.stats = newStats();
   for (const k of Object.keys(out.stats)) if (s.stats?.[k]) out.stats[k] = { lv: Math.max(1, s.stats[k].lv | 0), xp: Number(s.stats[k].xp) || 0 };
   return out;
@@ -429,6 +431,71 @@ function makeBeacon(color, label) {
 const beacon = makeBeacon('#ffd23f', '❗'); // 퀘스트 목적지
 const pinBeacon = makeBeacon('#4ab8ff', '📍'); // 내가 지도에서 고른 곳
 
+// ---- 길 안내 화살표: 고른 곳까지 도로를 따라 바닥에 흐르는 화살표 ----
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// 가까우면 곧장, 멀면 도로망을 따라가는 길을 점 목록으로
+function planRoute(ax, az, bx, bz) {
+  const direct = Math.hypot(bx - ax, bz - az);
+  const straight = [[ax, az], [bx, bz]];
+  if (direct < 14 || (!inCity(ax, az, 8) && !inCity(bx, bz, 8) && direct < 70)) return straight;
+  const pts = [[ax, az], ...findPath(ax, az, bx, bz)];
+  // 바로 옆 도로 한가운데로 꺾는 첫 점은 건너뛴다
+  if (pts.length > 2 && Math.hypot(pts[1][0] - ax, pts[1][1] - az) < 5) pts.splice(1, 1);
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return len > direct * 2.4 + 25 ? straight : pts;
+}
+const ROUTE_N = 14; const ROUTE_GAP = 2.6;
+const route = { pts: [], t: 9, arrows: [], dir: 0 };
+{
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0.62); sh.lineTo(0.62, -0.1); sh.lineTo(0.62, -0.52); sh.lineTo(0, 0.2); sh.lineTo(-0.62, -0.52); sh.lineTo(-0.62, -0.1); sh.closePath();
+  const geo = new THREE.ShapeGeometry(sh); geo.rotateX(Math.PI / 2); // 바닥에 눕히고 앞(+z)을 가리키게
+  for (let i = 0; i < ROUTE_N; i++) {
+    const a = new THREE.Group();
+    const edge = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+    edge.scale.setScalar(1.34); edge.position.set(0, -0.015, -0.035); a.add(edge);
+    const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#1f8fff', transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }));
+    a.add(fill);
+    a.renderOrder = 3; edge.renderOrder = 3; fill.renderOrder = 4;
+    a.visible = false; village.add(a);
+    route.arrows.push({ g: a, edge, fill });
+  }
+}
+function hideRoute() { for (const a of route.arrows) a.g.visible = false; }
+function updateRoute(dt, lx, lz) {
+  if (!pin) { hideRoute(); return; }
+  route.t += dt;
+  if (route.t > 0.35) { route.t = 0; route.pts = planRoute(lx, lz, pin.x, pin.z); }
+  const pts = route.pts; if (pts.length < 2) { hideRoute(); return; }
+  pts[0] = [lx, lz];
+  let total = 0; const seg = [];
+  for (let i = 1; i < pts.length; i++) { const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(L); total += L; }
+  const at = (d) => { // 길 위에서 d 미터 앞의 점과 방향
+    let i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; }
+    const L = seg[i] || 1; const t = clamp(d / L, 0, 1);
+    return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t, Math.atan2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])];
+  };
+  const flow = (elapsed * 3.2) % ROUTE_GAP; const start = P.ride === 'car' ? 3.4 : 1.8;
+  const far = start + ROUTE_GAP * (ROUTE_N - 1);
+  for (let i = 0; i < ROUTE_N; i++) {
+    const a = route.arrows[i]; const d = start + i * ROUTE_GAP + flow;
+    if (d > total - 1.6) { a.g.visible = false; continue; }
+    const [x, z, yaw] = at(d);
+    a.g.visible = true;
+    a.g.position.set(x, Math.max(heightAt(x, z), SEA_Y) + 0.2, z);
+    a.g.rotation.y = yaw;
+    const fade = clamp((d - start) / 1.6, 0, 1) * clamp((far + ROUTE_GAP - d) / (ROUTE_GAP * 4), 0, 1);
+    a.fill.material.opacity = fade; a.edge.material.opacity = fade * 0.95;
+    a.g.scale.setScalar((P.ride === 'car' ? 1.6 : 1.2) * (1 + 0.1 * Math.sin(elapsed * 6 - i * 0.9)));
+  }
+  // 화면 위 안내 칩의 화살표: 다음 길목 쪽을 가리킨다 (화면 기준)
+  const [nx, nz] = at(Math.min(total, 7));
+  const vx = nx - lx; const vz = nz - lz; const ca = cam.yaw + Math.PI;
+  const rx = vx * Math.cos(ca) - vz * Math.sin(ca); const ry = vx * Math.sin(ca) + vz * Math.cos(ca);
+  route.dir = Math.atan2(rx, -ry);
+  $('pinArrow').style.transform = `rotate(${route.dir.toFixed(2)}rad)`;
+}
+
 // ================= 이펙트 =================
 const fx = [];
 const partGeo = new THREE.SphereGeometry(0.08, 6, 4);
@@ -529,6 +596,8 @@ function addItem(name, qty, quiet = false) {
     if (!save.seen.includes(name)) { save.seen.push(name); if (!quiet) toast(`${ICON[name] ?? '📦'} ${name}: ${itemInfo(name).lines[0]}`); }
     if (!quiet) floatText(above(), `${ICON[name] ?? '📦'} +${qty}`, '#fff3a0');
     questEvent('gather', name, qty);
+    // 이웃이 부탁한 물건을 방금 다 모았으면 알려 준다
+    if (residents) for (const n of residents.list) { const q = save.npcs[n.id].quest; if (q && q.item === name && save.inventory[name] >= q.qty && save.inventory[name] - qty < q.qty) toast(`✅ ${n.name}의 부탁 물건을 다 모았어요! 가져다주러 가요.`); }
   }
   renderHotbar();
   renderQuests();
@@ -661,7 +730,7 @@ function togglePanel(id, show) {
     if (id === 'invPanel') renderInventory();
     if (id === 'placePanel') renderPlace();
     if (id === 'statPanel') renderStats();
-    if (id === 'mapPanel') { $('mapSearch').value = ''; renderFinder(); drawBigMap(); }
+    if (id === 'mapPanel') { $('mapSearch').value = ''; renderFinder(); if (mapView.zoom > 1 && P.area === 'city') { const p = lp(); mapView.cx = p.x; mapView.cz = p.z; } drawBigMap(); requestAnimationFrame(drawBigMap); }
   }
 }
 const panelOpen = (id) => !$(id).classList.contains('hidden');
@@ -710,6 +779,11 @@ function renderStats() {
   rb.append(el('b', null, `🏅 ${RANKS[save.rank].name}`), document.createTextNode(nr ? `성장 점수 ${tot} / ${nr.need} → 다음 칭호 "${nr.name}"${tot >= nr.need ? ' (시청에서 받을 수 있어요!)' : ''}` : `성장 점수 ${tot} · 최고 칭호예요!`));
   if (nr) { const bar = el('div', 'sbar'); const f = el('div'); f.style.width = `${Math.min(1, tot / nr.need) * 100}%`; bar.appendChild(f); rb.appendChild(bar); }
   body.appendChild(rb);
+  const wd = el('details', 'ward-fold'); wd.open = ward.open ?? false;
+  wd.appendChild(el('summary', null, '👗 옷장 · 갈아입기'));
+  wd.addEventListener('toggle', () => { if (ward.open !== wd.open) { ward.open = wd.open; renderStats(); } });
+  if (wd.open) wd.appendChild(wardrobeUI(false, renderStats));
+  body.appendChild(wd);
   for (const [k, S] of Object.entries(STATS)) {
     const s = save.stats[k]; const bonus = outfitOf().bonus[k] ?? 0;
     const row = el('div', 'stat-row');
@@ -747,7 +821,7 @@ function questProgress(q) {
   if (q.type === 'build' && placed.length) return q.need;
   if (q.type === 'buildCustom' && placed.some((b) => b.rec.id.startsWith('custom'))) return q.need;
   if (q.type === 'learn') return save.skills.length;
-  if (q.type === 'outfit') return save.outfits.length - 1;
+  if (q.type === 'outfit') return save.outfits.length - 1 + save.closet.filter((id) => !WEAR_BY_ID[id]?.earn).length;
   if (q.type === 'kill' && BOSS_OF[q.target] && save.dun[BOSS_OF[q.target]]?.cleared) return q.need;
   return save.quest.prog;
 }
@@ -800,10 +874,19 @@ function renderQuests() {
     if (q.goal) main.appendChild(el('div', 'q-goal', '노란 빛기둥을 따라가요 ➜'));
   } else main.appendChild(el('b', null, '자유 모드 🌙'));
   const side = $('qSide'); side.replaceChildren();
-  for (const n of residents.list) {
+  const todo = residents.list.filter((n) => save.npcs[n.id].quest);
+  if (todo.length) {
+    side.appendChild(el('div', 'q-todo-head', `📋 이웃의 부탁 ${todo.length}`));
+    main.appendChild(el('span', 'q-count', `📋 부탁 ${todo.length}`));
+  }
+  for (const n of todo) {
     const sq = save.npcs[n.id].quest;
-    if (!sq) continue;
-    side.appendChild(el('div', null, `${n.emoji} ${ICON[sq.item] ?? ''}${sq.item} ${Math.min(save.inventory[sq.item] ?? 0, sq.qty)}/${sq.qty} → ✨${sq.reward_coins}`));
+    const haveN = Math.min(save.inventory[sq.item] ?? 0, sq.qty); const ready = haveN >= sq.qty;
+    const b = el('button', `q-todo${ready ? ' ready' : ''}`); b.type = 'button';
+    b.title = '눌러서 길 안내';
+    b.append(el('b', null, `${n.emoji} ${n.name}`), el('span', null, `${ICON[sq.item] ?? ''} ${sq.item} ${haveN}/${sq.qty} → ✨${sq.reward_coins}`), el('small', null, ready ? '✅ 다 모았어요! 가져다주기 ➜' : `${ITEM_SOURCE[sq.item]?.how ?? '여기저기서 구해요'} ➜`));
+    b.addEventListener('click', () => guideTodo(n));
+    side.appendChild(b);
   }
   for (const n of residents.list) {
     const mem = save.npcs[n.id];
@@ -943,6 +1026,135 @@ function skillRow(body, id) {
   }));
 }
 
+// ================= 꾸미기 (옷장) =================
+const WEAR_BY_ID = Object.fromEntries(WEARS.map((w) => [w.id, w]));
+// 저장된 차림(save.wear)을 모델에 입힐 모양으로 바꾼다
+function wearLook() {
+  const w = save.wear; const out = { top: w.top, bottom: w.bottom, hair: w.hair };
+  for (const s of WEAR_SLOTS) { const v = w[s.id]; out[s.id] = v === 'none' ? 'none' : WEAR_BY_ID[v] ? { kind: WEAR_BY_ID[v].kind, color: WEAR_BY_ID[v].color } : null; }
+  return out;
+}
+function dressPlayer() {
+  applyWear(player, outfitOf(), wearLook());
+  if (ward.model) applyWear(ward.model, outfitOf(), wearLook());
+}
+function grantWear(id) {
+  const w = WEAR_BY_ID[id];
+  if (!w || save.closet.includes(id)) return;
+  save.closet.push(id);
+  toast(`🎁 ${w.icon} ${w.name}을(를) 받았어요! 내 성장(P)의 옷장에서 써 봐요.`);
+}
+// 옷장 속 미리보기: 작은 화면에 내 캐릭터를 따로 그린다
+const ward = { tab: 'hat', cv: null, r: null, scene: null, cam: null, model: null, yaw: 0, drag: null, t: 0 };
+function wardCanvas() {
+  if (ward.cv) return ward.cv;
+  const cv = document.createElement('canvas'); cv.className = 'ward-cv'; cv.width = 300; cv.height = 380;
+  ward.cv = cv;
+  try {
+    ward.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    ward.r.setPixelRatio(1); ward.r.setSize(300, 380, false);
+    ward.r.toneMapping = renderer.toneMapping; ward.r.toneMappingExposure = renderer.toneMappingExposure;
+    ward.scene = new THREE.Scene();
+    ward.scene.add(new THREE.HemisphereLight('#ffffff', '#8a7a9a', 2.2));
+    const d = new THREE.DirectionalLight('#fff4dd', 2.4); d.position.set(3, 6, 5); ward.scene.add(d);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.16 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; ward.scene.add(floor);
+    ward.cam = new THREE.PerspectiveCamera(26, 300 / 380, 0.5, 40); ward.cam.position.set(0, 2.15, 9.4); ward.cam.lookAt(0, 1.72, 0);
+    ward.model = makeHumanoid(); ward.model.userData.tool.visible = false; ward.scene.add(ward.model);
+    applyWear(ward.model, outfitOf(), wearLook());
+  } catch (err) { console.warn('옷장 미리보기를 만들지 못했어요', err); ward.r = null; }
+  cv.addEventListener('pointerdown', (e) => { ward.drag = e.clientX; cv.setPointerCapture?.(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (ward.drag === null) return; ward.yaw += (e.clientX - ward.drag) * 0.02; ward.drag = e.clientX; });
+  const end = () => { ward.drag = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  return cv;
+}
+function wardTick(dt) {
+  if (!ward.r || !ward.cv.isConnected || ward.cv.offsetParent === null) return;
+  ward.t += dt;
+  animateHumanoid(ward.model, 0, dt);
+  ward.model.rotation.y = ward.yaw + (ward.drag === null ? Math.sin(ward.t * 0.8) * 0.45 : 0);
+  ward.r.render(ward.scene, ward.cam);
+}
+// shop: true면 실과 바늘(사기 + 입기), false면 내 옷장(가진 것만 입기)
+function wardrobeUI(shop, rerender) {
+  const root = el('div', 'ward');
+  const top = el('div', 'ward-top');
+  const cvBox = el('div', 'ward-view'); cvBox.appendChild(wardCanvas()); cvBox.appendChild(el('small', null, '↔ 끌어서 돌려 보기'));
+  const now = el('div', 'ward-now');
+  now.appendChild(el('b', null, '지금 차림'));
+  now.appendChild(el('span', null, `👕 ${outfitOf().name}`));
+  for (const s of WEAR_SLOTS) { const v = save.wear[s.id]; now.appendChild(el('span', v ? 'on' : null, `${s.icon} ${v === 'none' ? s.none : WEAR_BY_ID[v]?.name ?? s.base}`)); }
+  const reset = el('button', 'ward-reset', '↩ 꾸미기 모두 벗기'); reset.type = 'button';
+  reset.disabled = !Object.values(save.wear).some(Boolean);
+  reset.addEventListener('click', () => { for (const k of Object.keys(save.wear)) save.wear[k] = null; dressPlayer(); sfx.pickup(); persist(); rerender(); });
+  now.appendChild(reset);
+  top.append(cvBox, now); root.appendChild(top);
+  const tabs = el('div', 'ward-tabs');
+  for (const s of [...WEAR_SLOTS, { id: 'dye', name: '염색', icon: '🎨' }]) {
+    const b = el('button', ward.tab === s.id ? 'on' : null, `${s.icon} ${s.name}`); b.type = 'button';
+    b.addEventListener('click', () => { ward.tab = s.id; rerender(); });
+    tabs.appendChild(b);
+  }
+  root.appendChild(tabs);
+  const put = (slot, v, label) => { save.wear[slot] = v; dressPlayer(); sfx.pickup(); if (label) toast(label); persist(); rerender(); };
+  if (ward.tab === 'dye') {
+    for (const D2 of DYES) {
+      const row = el('div', 'dye-row');
+      row.appendChild(el('b', null, `${D2.icon} ${D2.name}`));
+      const sw = el('div', 'dye-sw');
+      const base = el('button', `swatch base${save.wear[D2.id] ? '' : ' on'}`, '세트'); base.type = 'button'; base.title = '옷 세트 색 그대로';
+      base.addEventListener('click', () => put(D2.id, null));
+      sw.appendChild(base);
+      for (const c of D2.colors) {
+        const key = `${D2.id}:${c}`; const own = save.closet.includes(key); const on = save.wear[D2.id] === c;
+        if (!shop && !own) continue;
+        const b = el('button', `swatch${on ? ' on' : ''}${own ? '' : ' lock'}`, own ? (on ? '✔' : '') : `✨${D2.price}`); b.type = 'button';
+        b.style.background = c; b.style.color = ['#ffffff', '#f2e2c0', '#ffd23f', '#e8c36a', '#d8d8e0', '#b8b8c4'].includes(c) ? '#3a2a10' : '#fff';
+        b.disabled = !own && save.coins < D2.price;
+        b.title = own ? D2.name : `${D2.name} · ✨${D2.price}`;
+        b.addEventListener('click', () => {
+          if (!own) { if (save.coins < D2.price) return; pay(D2.price); save.closet.push(key); questEvent('outfit', key); }
+          put(D2.id, c, own ? '' : `🎨 ${D2.name}을 바꿨어요!`);
+          renderHotbar();
+        });
+        sw.appendChild(b);
+      }
+      row.appendChild(sw); root.appendChild(row);
+    }
+    root.appendChild(el('p', 'hint', shop ? '색 하나를 사 두면 옷장에서 언제든 다시 바꿀 수 있어요.' : '새 색은 🧵 실과 바늘에서 살 수 있어요.'));
+  } else {
+    const S = WEAR_SLOTS.find((s) => s.id === ward.tab); const cur = save.wear[S.id];
+    const grid = el('div', 'ward-grid');
+    const card = (icon, name, foot, cls, onClick, disabled = false) => {
+      const b = el('button', `wcard ${cls}`); b.type = 'button';
+      b.append(el('span', 'wi', icon), el('span', 'wn', name), el('span', 'wf', foot));
+      b.disabled = disabled; if (onClick) b.addEventListener('click', onClick);
+      grid.appendChild(b);
+    };
+    card('✨', S.base, cur ? '되돌리기' : '입는 중', cur ? '' : 'on', () => put(S.id, null));
+    if (S.none) card('🚫', S.none, cur === 'none' ? '지금 이 상태' : '벗기', cur === 'none' ? 'on' : '', () => put(S.id, 'none'));
+    for (const w of WEARS) {
+      if (w.slot !== S.id) continue;
+      const own = save.closet.includes(w.id); const on = cur === w.id;
+      if (!own && !shop && !w.earn) continue;
+      if (own) card(w.icon, w.name, on ? '입는 중' : '입기', on ? 'on' : 'own', () => put(S.id, on ? null : w.id));
+      else if (w.earn) card(w.icon, w.name, `🔒 ${w.earn}`, 'lock', null, true);
+      else card(w.icon, w.name, `✨ ${w.price}`, 'buy', () => {
+        if (save.coins < w.price) return;
+        pay(w.price); save.closet.push(w.id); questEvent('outfit', w.id);
+        put(S.id, w.id, `${w.icon} ${w.name}을(를) 샀어요!`); renderHotbar();
+      }, save.coins < w.price);
+    }
+    root.appendChild(grid);
+    if (!shop) {
+      const go = el('button', 'ward-go', '🧵 새 옷과 장신구는 실과 바늘에서 사요 · 📍 길 안내'); go.type = 'button';
+      go.addEventListener('click', () => { const it = finderList().find((i) => i.name === PLACES.tailor.name); if (it) { setPin(it); togglePanel('statPanel', false); } });
+      root.appendChild(go);
+    }
+  }
+  return root;
+}
+
 function renderPlace() {
   const p = PLACES[placeId];
   if (!p) return;
@@ -965,7 +1177,9 @@ function renderPlace() {
     body.appendChild(gearRow(AXES, 'axe', '🪓', (n) => `나무·돌 ${n.power}배 빨리`, 'smith'));
     body.appendChild(el('p', 'hint', '좋은 장비는 던전에서 캔 재료가 필요해요.'));
   } else if (id === 'tailor') {
-    h3('👕 옷 고르기');
+    h3('👗 모자·장신구·염색');
+    body.appendChild(wardrobeUI(true, renderPlace));
+    h3('👕 옷 세트 (능력치가 붙어요)');
     for (const o of OUTFITS) {
       const own = save.outfits.includes(o.id); const on = save.outfit === o.id;
       const bonus = Object.entries(o.bonus).map(([k, v]) => `${STATS[k].name} +${v}`).join(', ') || '기본 옷';
@@ -974,7 +1188,7 @@ function renderPlace() {
         onClick: () => {
           if (on) return;
           if (!own) { if (save.coins < o.price) return; pay(o.price); save.outfits.push(o.id); questEvent('outfit', o.id); toast(`👕 ${o.name}을(를) 샀어요!`); }
-          save.outfit = o.id; applyOutfit(player, o); sfx.pickup();
+          save.outfit = o.id; dressPlayer(); sfx.pickup();
           afterBuy();
         },
       }));
@@ -1168,6 +1382,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(k);
   if (dialogNpc && ['1', '2', '3'].includes(k)) { $('dChoices').children[Number(k) - 1]?.click(); return; }
   if (dialogNpc && k === 'escape') { closeDialog(); return; }
+  if (dialogNpc && k === 'enter') { e.preventDefault(); $('dForm').classList.remove('hidden'); $('dInput').focus(); return; }
   if (e.repeat) return;
   if (k === 'e') interact();
   else if (k === ' ') { e.preventDefault(); jump(); }
@@ -1175,6 +1390,8 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'b') togglePanel('buildPanel');
   else if (k === 'i' || k === 'tab') { e.preventDefault(); togglePanel('invPanel'); }
   else if (k === 'p') togglePanel('statPanel');
+  else if (panelOpen('mapPanel') && (k === '+' || k === '=')) zoomMap(1.6);
+  else if (panelOpen('mapPanel') && (k === '-' || k === '_')) zoomMap(1 / 1.6);
   else if (k === 'm') togglePanel('mapPanel');
   else if (k === 'z') trySleep();
   else if (k === 'c') toggleCamLock();
@@ -1494,6 +1711,7 @@ function finishParkour() {
   sfx.quest();
   banner('🏆 파쿠르 완주!', `${t}초${first ? ' · 첫 완주 보너스!' : best ? ' · 새 기록!' : ` · 최고 ${rec.best}초`}`);
   toast(`🏆 파쿠르를 ${t}초에 완주했어요! ✨+${coins}`);
+  grantWear('bolt');
   persist();
 }
 function updateParkour(dt, lx, lz) {
@@ -1524,6 +1742,12 @@ function finderList() {
   list.push({ cat: '놀 거리', name: '연못 낚시터', emoji: '🎣', x: POND.x, z: POND.z - POND.r - 1.5 });
   list.push({ cat: '놀 거리', name: '바다 부두', emoji: '⚓', x: (PIER.x1 + PIER.x2) / 2, z: 123 });
   list.push({ cat: '놀 거리', name: '내 집터', emoji: '🔨', x: (LOT.x1 + LOT.x2) / 2, z: (LOT.z1 + LOT.z2) / 2 });
+  // 재료 구하는 곳: 그쪽에서 가장 가까운 나무·바위
+  for (const [name, emoji, type, ax, az] of [['속삭임 숲', '🌲', 'tree', -66, 2], ['돌무지 언덕', '🪨', 'rock', 70, 8]]) {
+    let best = null; let bd = Infinity;
+    for (const n of nodes) { if (n.area !== 'city' || n.type !== type) continue; const d = Math.hypot(n.x - ax, n.z - az); if (d < bd) { bd = d; best = n; } }
+    if (best) list.push({ cat: '재료 구하는 곳', name, emoji, x: best.x, z: best.z });
+  }
   list.push({ cat: '탈것', name: '내 차', emoji: '🚗', track: () => car });
   list.push({ cat: '탈것', name: '전차', emoji: '🚋', track: () => city.tram.position });
   for (const [id, g] of Object.entries(GATE_SPOT)) list.push({ cat: '던전', name: DUNGEONS[id].name, emoji: DUNGEONS[id].emoji, x: g.x, z: g.z, sub: `Lv ${DUNGEONS[id].lv}` });
@@ -1534,12 +1758,13 @@ function finderList() {
 function setPin(it) {
   pin = { name: it.name, emoji: it.emoji, x: it.x, z: it.z, track: it.track ?? null };
   sfx.pickup();
-  toast(`📍 ${it.emoji} ${it.name}까지 파란 빛기둥으로 안내할게요.`);
+  route.t = 9;
+  toast(`📍 ${it.emoji} ${it.name}까지 바닥의 파란 화살표를 따라가요.`);
   renderFinder(); drawBigMap();
 }
 function clearPin(msg = '') {
   if (!pin) return;
-  pin = null; pinBeacon.visible = false;
+  pin = null; pinBeacon.visible = false; hideRoute();
   $('pinHud').classList.add('hidden');
   if (msg) toast(msg);
   if (panelOpen('mapPanel')) { renderFinder(); drawBigMap(); }
@@ -1568,7 +1793,7 @@ function updatePin(lx, lz) {
   const d = Math.hypot(pin.x - lx, pin.z - lz);
   if (d < (pin.track ? 3.4 : 4.2)) { sfx.coin(); clearPin(`📍 ${pin.emoji} ${pin.name}에 도착했어요!`); return; }
   $('pinHud').classList.remove('hidden');
-  setText('pinHudText', `📍 ${pin.emoji} ${pin.name} · ${Math.round(d)}m`);
+  setText('pinHudText', `${pin.emoji} ${pin.name} · ${Math.round(d)}m`);
   pinBeacon.visible = d > 5;
   pinBeacon.position.set(pin.x, heightAt(pin.x, pin.z), pin.z);
   const rs = 1 + Math.sin(elapsed * 4) * 0.15; pinBeacon.userData.ring.scale.set(rs, rs, 1);
@@ -1924,6 +2149,7 @@ function killMonster(m) {
   questEvent('kill', u.spec);
   if (u.boss && !arena) {
     save.dun[run.id].cleared = true;
+    grantWear('goggles');
     banner('보스 처치! 🏆', `${u.name}을(를) 물리쳤어요 · ${T.name} 정복!`);
     shake = 0.5;
     for (const o of [...monsters]) if (o.userData.spec === 'spider:mini') { monsters.splice(monsters.indexOf(o), 1); removeMonsterMesh(o); }
@@ -2262,7 +2488,15 @@ function playerSummary() {
     sword: SWORDS[save.tools.sword].name, where: zoneAt(p.x, p.z), inventory: save.inventory,
     dungeons_cleared: Object.entries(save.dun).filter(([, v]) => v.cleared).map(([k]) => DUNGEONS[k].name),
     buildings: placed.map((b) => b.bp.name),
+    main_quest: mainQuestInfo(),
+    neighbor_requests: residents.list.filter((n) => save.npcs[n.id].quest).map((n) => `${n.name}: ${save.npcs[n.id].quest.item} ${save.npcs[n.id].quest.qty}개`),
   };
+}
+function mainQuestInfo() {
+  const q = currentQuest();
+  if (!q) return null;
+  const place = !q.goal ? '' : q.goal.startsWith('gate:') ? DUNGEONS[q.goal.slice(5)].name : PLACES[q.goal]?.name ?? '';
+  return { title: q.title, desc: q.desc, place };
 }
 function addFriend(mem, n) {
   if (n > 0 && Math.random() < (stat('cha') - 1) * 0.08) n += 1; // 매력이 높으면 더 빨리 친해진다
@@ -2275,7 +2509,9 @@ function openDialog(npc) {
   faceTowards(npc.x, npc.z);
   $('dialog').classList.remove('hidden');
   document.body.classList.add('talking');
-  $('dForm').classList.add('hidden');
+  $('dForm').classList.toggle('hidden', isTouch); // PC는 늘 바로 쓸 수 있게
+  askIntent = ''; pendingOffer = null;
+  $('dInput').placeholder = TYPE_HINT;
   setText('dPortrait', npc.emoji);
   setText('dName', `${npc.name} · ${npc.job}`);
   const mem = save.npcs[npc.id];
@@ -2285,13 +2521,13 @@ function openDialog(npc) {
   const first = !save.met.includes(npc.id);
   if (first) { save.met.push(npc.id); gainStat('cha', 3, true); questEvent('meet', npc.id); }
   let opener = first ? '(도시에 막 이사 온 플레이어가 다가와 처음 인사한다)' : '(플레이어가 다가와 말을 건다)';
-  if (mem.quest && has(mem.quest.item, mem.quest.qty)) opener = `(플레이어가 부탁한 ${mem.quest.item} ${mem.quest.qty}개를 가져왔다)`;
+  if (mem.quest && has(mem.quest.item, mem.quest.qty)) opener = `(플레이어가 부탁받은 ${mem.quest.item} ${mem.quest.qty}개를 다 모아서 찾아왔다. 아직 건네지는 않았다)`;
   say(opener, true);
 }
 function closeDialog() {
   if (!dialogNpc) return;
   dialogNpc.talking = false;
-  dialogNpc = null;
+  dialogNpc = null; pendingOffer = null; askIntent = '';
   clearInterval(typeTimer);
   $('dialog').classList.add('hidden');
   document.body.classList.remove('talking');
@@ -2301,6 +2537,62 @@ function closeDialog() {
 }
 $('dClose').addEventListener('click', closeDialog);
 $('dTypeBtn').addEventListener('click', () => { $('dForm').classList.toggle('hidden'); if (!$('dForm').classList.contains('hidden')) $('dInput').focus(); });
+// 빠른 질문: 누르면 주민이 그것부터 답한다
+const TYPE_HINT = '하고 싶은 말을 써요 (예: 은행 어디야? 나무 어디서 구해?)';
+let askIntent = '';
+let pendingOffer = null; // 주민이 방금 한 부탁 (수락하기 전)
+$('dAskQuest').addEventListener('click', () => say('도와줄 거 있어요?', false, 'quest'));
+$('dAskTip').addEventListener('click', () => say('뭘 하면 좋을지 조언해 줘요.', false, 'tip'));
+$('dAskWhere').addEventListener('click', () => {
+  askIntent = 'where';
+  $('dForm').classList.remove('hidden');
+  $('dInput').placeholder = '찾는 곳이나 물건 이름을 써요 (예: 은행, 나무, 낚시)';
+  $('dInput').focus();
+});
+$('dHandBtn').addEventListener('click', handIn);
+// 부탁받은 물건 건네기: 게임이 바로 처리하고, 주민은 고맙다고 답한다
+function handIn() {
+  const npc = dialogNpc;
+  if (!npc || dialogBusy) return;
+  const mem = save.npcs[npc.id]; const q = mem.quest;
+  if (!q || !has(q.item, q.qty)) return;
+  addItem(q.item, -q.qty, true);
+  addCoins(q.reward_coins, npc.mesh.position.clone().add(new THREE.Vector3(0, 3.4, 0)));
+  sfx.quest(); sfx.coin();
+  toast(`✅ ${npc.name}의 부탁 완료! ✨+${q.reward_coins}`);
+  addFriend(mem, 1);
+  gainXp(15); gainStat('cha', 6, true);
+  mem.quest = null;
+  renderHotbar(); renderQuests(); renderDQuest(npc);
+  say(`(플레이어가 부탁받은 ${q.item} ${q.qty}개를 건넸다)`, true, 'handin');
+}
+function acceptOffer() {
+  const npc = dialogNpc; const o = pendingOffer;
+  if (!npc || !o || dialogBusy) return;
+  pendingOffer = null;
+  save.npcs[npc.id].quest = o;
+  sfx.quest();
+  toast(`📋 할 일에 추가했어요: ${npc.name}에게 ${ICON[o.item] ?? ''}${o.item} ${o.qty}개`);
+  renderQuests(); renderDQuest(npc);
+  persist();
+  say('(플레이어가 부탁을 수락했다)', true, 'accept');
+}
+function declineOffer() {
+  if (!dialogNpc || !pendingOffer || dialogBusy) return;
+  pendingOffer = null;
+  renderDQuest(dialogNpc);
+  say('(플레이어가 지금은 어렵다고 부탁을 거절했다)', true, 'decline');
+}
+// 할 일 목록에서 누르면: 다 모았으면 그 주민에게, 아니면 물건 구하는 곳으로 안내
+function guideTodo(n) {
+  const q = save.npcs[n.id].quest;
+  if (!q) return;
+  if (P.area !== 'city') { toast('던전 밖에서 쓸 수 있어요.'); return; }
+  const list = finderList();
+  if (has(q.item, q.qty)) { setPin(list.find((i) => i.name === n.name)); return; }
+  const srcIt = list.find((i) => i.name === ITEM_SOURCE[q.item]?.go);
+  if (srcIt) { setPin(srcIt); toast(`${ICON[q.item] ?? ''} ${q.item}: ${ITEM_SOURCE[q.item].how}`); } else toast(`${ICON[q.item] ?? ''} ${q.item}: ${ITEM_SOURCE[q.item]?.how ?? '여기저기서 구할 수 있어요'}`);
+}
 $('dShopBtn').addEventListener('click', () => { const w = dialogNpc?.work; closeDialog(); if (w) openPlace(w); });
 $('dForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -2308,7 +2600,8 @@ $('dForm').addEventListener('submit', (e) => {
   if (!v) return;
   $('dInput').value = '';
   $('dInput').blur();
-  say(v);
+  const it = askIntent; askIntent = ''; $('dInput').placeholder = TYPE_HINT;
+  say(v, false, it);
 });
 $('dGiftBtn').addEventListener('click', () => {
   if (!dialogNpc || dialogBusy) return;
@@ -2336,7 +2629,7 @@ function typeLine(text) {
   }, 28);
 }
 
-async function say(message, silent = false) {
+async function say(message, silent = false, intent = '') {
   if (!dialogNpc || dialogBusy) return;
   const npc = dialogNpc;
   const mem = save.npcs[npc.id];
@@ -2346,12 +2639,13 @@ async function say(message, silent = false) {
   line.textContent = '💭 ...';
   line.classList.add('thinking');
   $('dChoices').replaceChildren();
+  pendingOffer = null;
   renderDQuest(npc);
   try {
     const res = await npcTalk({
       apiKey, model,
       npc: { name: npc.name, kind: npc.kind, job: npc.job, lines: npc.lines, persona: npc.persona, friendship: mem.friendship, history: mem.history, quest: mem.quest },
-      player: playerSummary(), message,
+      player: playerSummary(), message, intent, places: P.area === 'city' ? finderList().map((i) => i.name) : [],
     });
     if (dialogNpc !== npc) return;
     const text = String(res.line ?? '').slice(0, 200) || '...';
@@ -2366,38 +2660,35 @@ async function say(message, silent = false) {
       if (delta > 0) floatText(npc.mesh.position.clone().add(new THREE.Vector3(0, 3.6, 0)), '♥', '#ff8aa0');
     }
     if (!silent) gainStat('cha', 2, true);
-    if (res.complete_quest && mem.quest && has(mem.quest.item, mem.quest.qty)) {
-      addItem(mem.quest.item, -mem.quest.qty, true);
-      save.coins += mem.quest.reward_coins;
-      sfx.quest(); sfx.coin();
-      toast(`부탁 완료! ✨+${mem.quest.reward_coins}`);
-      addFriend(mem, 1);
-      gainXp(15); gainStat('cha', 6, true);
-      mem.quest = null;
-    } else if (res.quest?.active && !mem.quest && NPC_QUEST_ITEMS.includes(res.quest.item)) {
-      mem.quest = {
+    if (res.quest?.active && !mem.quest && NPC_QUEST_ITEMS.includes(res.quest.item) && !['accept', 'decline', 'handin'].includes(intent)) {
+      // 부탁은 제안이다. 수락해야 할 일 목록에 들어간다
+      pendingOffer = {
         description: String(res.quest.description ?? '').slice(0, 80),
         item: res.quest.item,
         qty: Math.max(1, Math.min(6, Math.round(res.quest.qty) || 1)),
         reward_coins: Math.max(5, Math.min(40, Math.round(res.quest.reward_coins) || 10)),
       };
-      toast('📜 이웃의 부탁을 받았어요!');
+      sfx.pickup();
     }
+    if (res.guide_to && P.area === 'city') { const it = finderList().find((i) => i.name === res.guide_to); if (it && pin?.name !== it.name) setPin(it); }
     const gq = Math.round(res.gift?.qty) || 0;
     if (gq > 0 && NPC_QUEST_ITEMS.includes(res.gift.item)) { addItem(res.gift.item, Math.min(2, gq)); toast(`🎁 ${res.gift.item}을(를) 선물받았어요!`); }
     renderDQuest(npc);
     checkQuestDone();
-    let choices = (Array.isArray(res.choices) ? res.choices : []).map((c) => String(c).slice(0, 30)).filter(Boolean);
-    if (mem.quest && has(mem.quest.item, mem.quest.qty) && !choices.some((c) => c.includes('가져') || c.includes('여기'))) choices.unshift(`${mem.quest.item} 가져왔어요!`);
-    if (!choices.some((c) => /또 올게|안녕|갈게|다음에/.test(c))) choices.push('또 올게요!');
+    let choices = (Array.isArray(res.choices) ? res.choices : []).map((c) => String(c).slice(0, 30)).filter(Boolean).map((c) => ({ text: c }));
+    const isBye = (c) => /또 올게|안녕|갈게|다음에 봐|잘 있어/.test(c);
+    if (pendingOffer) choices = [{ text: '✅ 좋아요, 할게요!', run: acceptOffer }, { text: '🙅 지금은 어려워요', run: declineOffer }, ...choices.filter((c) => isBye(c.text))];
+    else if (mem.quest && has(mem.quest.item, mem.quest.qty)) choices = [{ text: `📦 ${mem.quest.item} 건네주기`, run: handIn }, ...choices.filter((c) => !/가져|여기 있/.test(c.text))];
+    if (!choices.some((c) => isBye(c.text))) choices.push({ text: '또 올게요!' });
     choices = choices.slice(0, 3);
     choices.forEach((c, i) => {
       const b = el('button'); b.type = 'button';
-      b.append(el('kbd', null, i + 1), document.createTextNode(c));
-      const bye = /또 올게|안녕|갈게|다음에/.test(c);
+      if (c.run) b.classList.add('act');
+      b.append(el('kbd', null, i + 1), document.createTextNode(c.text));
       b.addEventListener('click', () => {
-        if (bye) { sfx.talk(); closeDialog(); return; }
-        say(c);
+        if (c.run) { c.run(); return; }
+        if (isBye(c.text)) { sfx.talk(); closeDialog(); return; }
+        say(c.text);
       });
       $('dChoices').appendChild(b);
     });
@@ -2411,11 +2702,15 @@ async function say(message, silent = false) {
   }
 }
 function renderDQuest(npc) {
-  const q = save.npcs[npc.id].quest;
+  const q = save.npcs[npc.id].quest; const o = pendingOffer;
   const e = $('dQuest');
-  if (!q) { e.classList.add('hidden'); return; }
+  e.classList.toggle('offer', Boolean(o));
+  if (!q && !o) { e.classList.add('hidden'); return; }
   e.classList.remove('hidden');
-  e.textContent = `📜 부탁: ${ICON[q.item] ?? ''} ${q.item} ${Math.min(save.inventory[q.item] ?? 0, q.qty)}/${q.qty}개 → 보상 ✨${q.reward_coins}`;
+  const ready = Boolean(q && has(q.item, q.qty));
+  $('dHandBtn').classList.toggle('hidden', !ready);
+  if (o) setText('dQuestText', `📜 부탁: ${ICON[o.item] ?? ''} ${o.item} ${o.qty}개 가져다주기 → 보상 ✨${o.reward_coins} · 수락하면 할 일에 들어가요`);
+  else setText('dQuestText', `📋 할 일: ${ICON[q.item] ?? ''} ${q.item} ${Math.min(save.inventory[q.item] ?? 0, q.qty)}/${q.qty}개 → 보상 ✨${q.reward_coins}${ready ? '' : ` · ${ITEM_SOURCE[q.item]?.how ?? ''}`}`);
 }
 function onGreet(r) {
   const f = save.npcs[r.id].friendship; const h = hourNow();
@@ -2536,51 +2831,107 @@ $('designForm').addEventListener('submit', async (e) => {
 });
 
 // ================= 지도 =================
-const MAP_M = 140; const MAP_PX = 768;
-const mapImg = document.createElement('canvas');
+const MAP_M = 140; const MAP_PX = 1024; const MAP_N = 640;
+const mapImg = document.createElement('canvas'); // 미니맵용 (땅 + 길·건물)
+const terrainImg = document.createElement('canvas'); // 땅 색만 (큰 지도는 길·건물을 그때그때 또렷하게 그린다)
 function buildMapImage() {
   mapImg.width = mapImg.height = MAP_PX;
   const g = mapImg.getContext('2d');
-  const N = 192;
-  const small = document.createElement('canvas'); small.width = small.height = N;
+  // 땅: 높이를 촘촘히 재고, 북서쪽에서 비추는 빛으로 언덕에 음영을 넣는다
+  const N = MAP_N; const step = (MAP_M * 2) / N;
+  const H = new Float32Array((N + 1) * (N + 1));
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H[j * (N + 1) + i] = heightAt(-MAP_M + i * step, -MAP_M + j * step);
+  const small = terrainImg; small.width = small.height = N;
   const sg = small.getContext('2d'); const img = sg.createImageData(N, N);
   const c = new THREE.Color(); const sea = new THREE.Color('#2f8fd6'); const deep = new THREE.Color('#1f6fb8');
+  const lowG = new THREE.Color('#74bd58'); const highG = new THREE.Color('#4f9245'); const rockC = new THREE.Color('#8fa878'); const peak = new THREE.Color('#e4e0d8');
+  const sand = new THREE.Color('#f0dfa8'); const soil = new THREE.Color('#b99a62'); const foam = new THREE.Color('#bfe6f7');
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = -MAP_M + ((i + 0.5) / N) * MAP_M * 2; const z = -MAP_M + ((j + 0.5) / N) * MAP_M * 2;
-    const h = heightAt(x, z);
-    if (h < SEA_Y + 0.05) c.copy(sea).lerp(deep, Math.min(1, (SEA_Y - h) / 2.2));
-    else if (h < 0.35 && isBeach(x, z)) c.set('#ecd9a0');
-    else if (h < 9) c.set('#6fb556').lerp(new THREE.Color('#5a9a4a'), Math.min(1, h / 9));
-    else c.set('#7a9a62').lerp(new THREE.Color('#d8d4cc'), Math.min(1, (h - 9) / 16));
+    const k = j * (N + 1) + i;
+    const h = (H[k] + H[k + 1] + H[k + N + 1] + H[k + N + 2]) / 4;
+    const x = -MAP_M + (i + 0.5) * step; const z = -MAP_M + (j + 0.5) * step;
+    if (h < SEA_Y + 0.05) { c.copy(sea).lerp(deep, Math.min(1, (SEA_Y - h) / 2.2)); if (h > SEA_Y - 0.35) c.lerp(foam, 0.45); }
+    else {
+      if (h < 0.35 && isBeach(x, z)) c.copy(sand);
+      else if (h < 9) c.copy(lowG).lerp(highG, Math.min(1, h / 9));
+      else c.copy(rockC).lerp(peak, Math.min(1, (h - 9) / 16));
+      if (inFarm(x, z)) c.lerp(soil, 0.35);
+      const sh = ((H[k + 1] - H[k]) + (H[k + N + 1] - H[k])) / step; // 남동쪽으로 오르면 밝게
+      c.multiplyScalar(Math.max(0.72, Math.min(1.22, 1 - sh * 0.5)));
+    }
+    c.convertLinearToSRGB();
     const o = (j * N + i) * 4;
-    img.data[o] = c.r * 255; img.data[o + 1] = c.g * 255; img.data[o + 2] = c.b * 255; img.data[o + 3] = 255;
+    img.data[o] = Math.min(255, c.r * 255); img.data[o + 1] = Math.min(255, c.g * 255); img.data[o + 2] = Math.min(255, c.b * 255); img.data[o + 3] = 255;
   }
   sg.putImageData(img, 0, 0);
-  g.imageSmoothingEnabled = true;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(small, 0, 0, MAP_PX, MAP_PX);
   const s = MAP_PX / (MAP_M * 2);
   g.setTransform(s, 0, 0, s, MAP_PX / 2, MAP_PX / 2);
-  // 흙길
-  g.strokeStyle = '#d9c38c'; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
-  for (const t of TRAILS) { g.beginPath(); g.moveTo(t[0][0], t[0][1]); for (const p of t.slice(1)) g.lineTo(p[0], p[1]); g.stroke(); }
-  g.beginPath(); g.moveTo(0, 26); g.lineTo(0, 57); g.stroke();
-  g.beginPath(); g.arc(POND.x, POND.z, POND.r + 4.5, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = '#4aa3df'; g.beginPath(); g.arc(POND.x, POND.z, POND.r, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#a8703f'; g.fillRect(PIER.x1, PIER.z1, PIER.x2 - PIER.x1, PIER.z2 - PIER.z1);
-  // 도시: 도로, 인도 블록, 광장
+  drawMapShapes(g);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+// 길·숲·도시·건물을 미터 좌표 그대로 그린다 (어떤 배율에서도 또렷하게)
+function drawMapShapes(g) {
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const circle = (x, z, r) => { g.beginPath(); g.arc(x, z, r, 0, Math.PI * 2); };
+  // 숲과 바위 (도시 밖)
+  for (const n of nodes) {
+    if (n.area !== 'city') continue;
+    if (n.type === 'tree') { g.fillStyle = 'rgba(20,60,30,.35)'; circle(n.x + 0.5, n.z + 0.6, 1.5); g.fill(); g.fillStyle = '#3f8f45'; circle(n.x, n.z, 1.5); g.fill(); g.fillStyle = '#5fb05a'; circle(n.x - 0.4, n.z - 0.4, 0.8); g.fill(); }
+    else if (n.type === 'rock') { g.fillStyle = 'rgba(30,30,40,.35)'; circle(n.x + 0.4, n.z + 0.5, 1.1); g.fill(); g.fillStyle = '#9a9aa6'; circle(n.x, n.z, 1.1); g.fill(); g.fillStyle = '#c4c4cc'; circle(n.x - 0.3, n.z - 0.3, 0.5); g.fill(); }
+  }
+  // 흙길 (테두리 + 속)
+  const trails = () => {
+    for (const t of TRAILS) { g.beginPath(); g.moveTo(t[0][0], t[0][1]); for (const p of t.slice(1)) g.lineTo(p[0], p[1]); g.stroke(); }
+    g.beginPath(); g.moveTo(0, 26); g.lineTo(0, 57); g.stroke();
+    circle(POND.x, POND.z, POND.r + 4.5); g.stroke();
+  };
+  g.strokeStyle = '#a58a55'; g.lineWidth = 3.8; trails();
+  g.strokeStyle = '#e6d19a'; g.lineWidth = 2.8; trails();
+  // 연못과 부두
+  g.fillStyle = '#d8c58e'; circle(POND.x, POND.z, POND.r + 0.9); g.fill();
+  g.fillStyle = '#4aa3df'; circle(POND.x, POND.z, POND.r); g.fill();
+  g.fillStyle = '#7cc3ee'; circle(POND.x - POND.r * 0.25, POND.z - POND.r * 0.25, POND.r * 0.45); g.fill();
+  g.fillStyle = '#7a4e28'; g.fillRect(PIER.x1 - 0.3, PIER.z1 - 0.3, PIER.x2 - PIER.x1 + 0.6, PIER.z2 - PIER.z1 + 0.6);
+  g.fillStyle = '#b98248'; g.fillRect(PIER.x1, PIER.z1, PIER.x2 - PIER.x1, PIER.z2 - PIER.z1);
+  g.strokeStyle = 'rgba(80,45,20,.5)'; g.lineWidth = 0.18; g.lineCap = 'butt';
+  for (let z = PIER.z1 + 1; z < PIER.z2; z += 1) { g.beginPath(); g.moveTo(PIER.x1, z); g.lineTo(PIER.x2, z); g.stroke(); }
+  // 도시: 도로, 차선, 인도 블록, 광장
+  g.fillStyle = '#5c5a70'; g.fillRect(CITY.x1 - 0.5, CITY.z1 - 0.5, CITY.x2 - CITY.x1 + 1, CITY.z2 - CITY.z1 + 1);
   g.fillStyle = '#77748a'; g.fillRect(CITY.x1, CITY.z1, CITY.x2 - CITY.x1, CITY.z2 - CITY.z1);
-  for (const b of BLOCKS) { g.fillStyle = b.lawn ? '#7fc466' : '#d6cdb8'; g.fillRect(b.x1, b.z1, b.x2 - b.x1, b.z2 - b.z1); }
-  g.fillStyle = '#e9d2a8'; g.beginPath(); g.arc(0, 0, PLAZA_R, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#59b7e8'; g.beginPath(); g.arc(0, 0, 2.4, 0, Math.PI * 2); g.fill();
-  // 건물
-  g.lineWidth = 0.5; g.strokeStyle = 'rgba(0,0,0,.55)';
+  g.strokeStyle = '#f4e9b8'; g.lineWidth = 0.28; g.setLineDash([1.6, 1.6]);
+  for (const x of [-48.25, -24, 24, 48.25]) { g.beginPath(); g.moveTo(x, CITY.z1 + 1); g.lineTo(x, CITY.z2 - 1); g.stroke(); }
+  for (const z of [-26.25, 0, 26.25]) { g.beginPath(); g.moveTo(CITY.x1 + 1, z); g.lineTo(CITY.x2 - 1, z); g.stroke(); }
+  g.setLineDash([]);
+  for (const b of BLOCKS) {
+    g.fillStyle = '#b9b0a0'; g.fillRect(b.x1 - 0.3, b.z1 - 0.3, b.x2 - b.x1 + 0.6, b.z2 - b.z1 + 0.6);
+    g.fillStyle = b.lawn ? '#7fc466' : '#ddd4bf'; g.fillRect(b.x1, b.z1, b.x2 - b.x1, b.z2 - b.z1);
+  }
+  g.fillStyle = '#c9b48a'; circle(0, 0, PLAZA_R + 0.5); g.fill();
+  g.fillStyle = '#ecd6ac'; circle(0, 0, PLAZA_R); g.fill();
+  g.strokeStyle = 'rgba(160,120,70,.5)'; g.lineWidth = 0.25; for (const r of [4.5, 7.5]) { circle(0, 0, r); g.stroke(); }
+  g.fillStyle = '#e8f6ff'; circle(0, 0, 3); g.fill(); g.fillStyle = '#59b7e8'; circle(0, 0, 2.3); g.fill();
+  // 파쿠르 발판
+  for (const p of parkour.platforms) { g.fillStyle = 'rgba(40,30,20,.3)'; circle(p.x + 0.3, p.z + 0.4, Math.max(0.8, (p.r ?? p.hw ?? 1))); g.fill(); g.fillStyle = p.finish ? '#ffd23f' : p.bounce ? '#ff5fa2' : '#ff9f1a'; circle(p.x, p.z, Math.max(0.8, (p.r ?? p.hw ?? 1))); g.fill(); }
+  // 건물: 그림자, 지붕, 용마루
   for (const b of BUILDINGS) {
     const side = b.face === 'E' || b.face === 'W'; const w = side ? b.d : b.w; const d = side ? b.w : b.d;
-    g.fillStyle = b.roof.c; g.fillRect(b.x - w / 2, b.z - d / 2, w, d); g.strokeRect(b.x - w / 2, b.z - d / 2, w, d);
+    g.fillStyle = 'rgba(20,16,36,.35)'; g.fillRect(b.x - w / 2 + 0.7, b.z - d / 2 + 0.8, w, d);
+    g.fillStyle = b.roof.c; g.fillRect(b.x - w / 2, b.z - d / 2, w, d);
+    g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(b.x - w / 2, b.z - d / 2, w, d / 2);
+    g.lineWidth = 0.35; g.strokeStyle = 'rgba(15,12,28,.75)'; g.strokeRect(b.x - w / 2, b.z - d / 2, w, d);
+    if (b.roof.t === 'gable' || b.roof.t === 'hip' || b.roof.t === 'pagoda') {
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.3; g.beginPath();
+      if ((b.roof.dir === 'x') !== side) { g.moveTo(b.x - w / 2 + 0.8, b.z); g.lineTo(b.x + w / 2 - 0.8, b.z); } else { g.moveTo(b.x, b.z - d / 2 + 0.8); g.lineTo(b.x, b.z + d / 2 - 0.8); }
+      g.stroke();
+    } else if (b.roof.t === 'dome') { g.fillStyle = 'rgba(255,255,255,.35)'; circle(b.x, b.z, Math.min(w, d) * 0.3); g.fill(); }
+    // 문 앞 표시
+    const P2 = PLACES[b.id]; if (P2 && !b.home) { g.fillStyle = '#fff6d0'; circle(P2.x, P2.z, 0.55); g.fill(); }
   }
   // 던전 입구
-  for (const gt of Object.values(GATES)) { g.fillStyle = '#7a2ad6'; g.beginPath(); g.arc(gt.x, gt.z, 2.6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#12081e'; g.beginPath(); g.arc(gt.x, gt.z, 1.4, 0, Math.PI * 2); g.fill(); }
-  g.setTransform(1, 0, 0, 1, 0, 0);
+  for (const gt of Object.values(GATES)) { g.fillStyle = '#e7c8ff'; circle(gt.x, gt.z, 3.1); g.fill(); g.fillStyle = '#7a2ad6'; circle(gt.x, gt.z, 2.6); g.fill(); g.fillStyle = '#12081e'; circle(gt.x, gt.z, 1.4); g.fill(); }
+  g.lineCap = 'butt'; g.lineJoin = 'miter';
 }
 
 const mm = $('minimap').getContext('2d');
@@ -2596,7 +2947,7 @@ function drawMinimap() {
   mm.translate(S, S);
   // 카메라가 보는 방향이 위쪽
   mm.rotate(cam.yaw + Math.PI);
-  mm.scale(-scale, scale);
+  mm.scale(scale, scale);
   mm.translate(-px, -pz);
   const goal = P.area === 'city' ? goalPos() : null;
   if (P.area === 'city') {
@@ -2629,7 +2980,7 @@ function drawMinimap() {
   // 지도 밖 목적지는 가장자리 화살표로 (노랑: 퀘스트, 파랑: 내가 고른 곳)
   for (const [tg, color] of [[goal, '#ffd23f'], [P.area === 'city' ? pin : null, '#4ab8ff']]) {
     if (!tg) continue;
-    const vx = -scale * (tg.x - px); const vz = scale * (tg.z - pz); const a = cam.yaw + Math.PI;
+    const vx = scale * (tg.x - px); const vz = scale * (tg.z - pz); const a = cam.yaw + Math.PI;
     const rx = vx * Math.cos(a) - vz * Math.sin(a); const ry = vx * Math.sin(a) + vz * Math.cos(a);
     if (Math.hypot(rx, ry) <= S - 14) continue;
     mm.save(); mm.rotate(Math.atan2(rx, -ry)); mm.translate(0, -(S - 16));
@@ -2642,56 +2993,189 @@ function drawMinimap() {
   mm.beginPath(); mm.moveTo(0, -12); mm.lineTo(8, 9); mm.lineTo(0, 4); mm.lineTo(-8, 9); mm.closePath(); mm.stroke(); mm.fill();
   mm.restore();
 }
-const bm = $('bigmap').getContext('2d');
+// ---- 큰 지도: 휠·두 손가락으로 확대하고 끌어서 옮긴다 ----
+const bmC = $('bigmap'); const bm = bmC.getContext('2d');
+const mapView = { zoom: 1, cx: 0, cz: 0 };
+const MAP_ZMAX = 8;
+function fitBigMap() { // 캔버스 화소 수를 실제 화면 크기 × 화소 밀도에 맞춘다
+  const r = bmC.getBoundingClientRect();
+  if (r.width < 10) return;
+  const px = Math.round(Math.min(1800, Math.max(720, r.width * Math.min(window.devicePixelRatio || 1, 3))));
+  if (bmC.width !== px) bmC.width = bmC.height = px;
+}
+function clampMapView() {
+  mapView.zoom = clamp(mapView.zoom, 1, MAP_ZMAX);
+  const half = MAP_M / mapView.zoom;
+  mapView.cx = clamp(mapView.cx, -MAP_M + half, MAP_M - half);
+  mapView.cz = clamp(mapView.cz, -MAP_M + half, MAP_M - half);
+}
+// 화면의 (fx, fz: 0~1) 자리를 붙잡고 확대·축소
+function zoomMap(factor, fx = 0.5, fz = 0.5) {
+  const span = (MAP_M * 2) / mapView.zoom;
+  const wx = mapView.cx + (fx - 0.5) * span; const wz = mapView.cz + (fz - 0.5) * span;
+  mapView.zoom = clamp(mapView.zoom * factor, 1, MAP_ZMAX);
+  const span2 = (MAP_M * 2) / mapView.zoom;
+  mapView.cx = wx - (fx - 0.5) * span2; mapView.cz = wz - (fz - 0.5) * span2;
+  clampMapView(); drawBigMap();
+}
+function centerMapOnMe() { const p = lp(); if (P.area !== 'city') return; mapView.cx = p.x; mapView.cz = p.z; if (mapView.zoom < 2.5) mapView.zoom = 2.5; clampMapView(); drawBigMap(); }
+function mapWorldAt(clientX, clientY) {
+  const r = bmC.getBoundingClientRect(); const span = (MAP_M * 2) / mapView.zoom;
+  return { x: mapView.cx + ((clientX - r.left) / r.width - 0.5) * span, z: mapView.cz + ((clientY - r.top) / r.height - 0.5) * span };
+}
 function drawBigMap() {
-  const W = 720; const s = W / (MAP_M * 2); const X = (v) => (v + MAP_M) * s;
+  if (!panelOpen('mapPanel')) return;
+  fitBigMap(); clampMapView();
+  const W = bmC.width; const zm = mapView.zoom;
+  const cssW = bmC.getBoundingClientRect().width || 570;
+  const k = (W / (cssW * 1.263)) * clamp(cssW / 570, 0.72, 1); // 글자·표시 크기는 화면에 보이는 크기에 맞춘다
+  const s = (W / (MAP_M * 2)) * zm;
+  const X = (v) => W / 2 + (v - mapView.cx) * s; const Z = (v) => W / 2 + (v - mapView.cz) * s;
+  const seen = (x, z, pad = 20) => X(x) > -pad * k && X(x) < W + pad * k && Z(z) > -pad * k && Z(z) < W + pad * k;
+  bm.setTransform(1, 0, 0, 1, 0, 0);
   bm.clearRect(0, 0, W, W);
-  bm.drawImage(mapImg, 0, 0, W, W);
+  bm.imageSmoothingEnabled = true; bm.imageSmoothingQuality = 'high';
+  const src = MAP_N / zm; const u = MAP_N / (MAP_M * 2);
+  bm.drawImage(terrainImg, (mapView.cx + MAP_M) * u - src / 2, (mapView.cz + MAP_M) * u - src / 2, src, src, 0, 0, W, W);
+  bm.setTransform(s, 0, 0, s, W / 2 - mapView.cx * s, W / 2 - mapView.cz * s);
+  drawMapShapes(bm);
+  bm.setTransform(1, 0, 0, 1, 0, 0);
   bm.textAlign = 'center'; bm.textBaseline = 'middle'; bm.lineJoin = 'round';
-  const text = (t, x, z, size, fill = '#fff') => { bm.font = `900 ${size}px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`; bm.lineWidth = 4; bm.strokeStyle = 'rgba(18,14,30,.85)'; bm.strokeText(t, X(x), X(z)); bm.fillStyle = fill; bm.fillText(t, X(x), X(z)); };
-  for (const b of BUILDINGS) if (!b.home || b.mine) text(b.emoji, b.x, b.z, 15);
-  for (const [name, x, z] of MAP_LABELS) text(name, x, z + (name === '반딧불 광장' ? 5 : 0), name.includes('거리') || name.includes('가') || name.includes('터') || name.includes('광장') ? 11 : 15, '#fff8d8');
-  for (const [id, gt] of Object.entries(GATES)) { const T = DUNGEONS[id]; text(`${T.emoji}${T.name}`, gt.x, gt.z - 6, 12, save.level >= T.lv ? '#e7c8ff' : '#b8a8c8'); text(save.dun[id]?.cleared ? '🏆' : `Lv${T.lv}`, gt.x, gt.z + 6, 11, '#ffd27a'); }
-  for (const b of placed) { bm.fillStyle = '#c0703a'; bm.beginPath(); bm.arc(X(b.rec.x), X(b.rec.z), 4, 0, Math.PI * 2); bm.fill(); }
+  const grow = 1 + Math.min(zm - 1, 3) * 0.14; // 확대하면 글자도 조금 커진다
+  const text = (t, x, z, size, fill = '#fff', dy = 0) => {
+    if (!seen(x, z, 80)) return;
+    bm.font = `900 ${size * k * grow}px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`; bm.lineWidth = 4 * k; bm.strokeStyle = 'rgba(18,14,30,.85)';
+    bm.strokeText(t, X(x), Z(z) + dy * k * grow); bm.fillStyle = fill; bm.fillText(t, X(x), Z(z) + dy * k * grow);
+  };
+  for (const b of BUILDINGS) {
+    if (b.home && !b.mine) { if (zm >= 3) text(b.emoji, b.x, b.z, 13); continue; }
+    text(b.emoji, b.x, b.z, 15, '#fff', zm >= 1.8 ? -7 : 0);
+    if (zm >= 1.8) text(b.name, b.x, b.z, 10.5, '#fff', 9); // 확대하면 가게 이름이 보인다
+  }
+  if (zm >= 1.8) for (const id of ['flower', 'skewer']) { const p = PLACES[id]; text(`${p.emoji} ${p.name}`, p.x, p.z, 10); }
+  for (const [name, x, z] of MAP_LABELS) {
+    const small = name.includes('거리') || name.includes('가') || name.includes('터') || name.includes('광장');
+    if (small && zm >= 1.8 && name === '반딧불 광장') { text(name, x, z + 7.5, 11, '#fff8d8'); continue; }
+    text(name, x, z + (name === '반딧불 광장' ? 5 : 0), small ? 11 : 15, '#fff8d8');
+  }
+  for (const [id, gt] of Object.entries(GATES)) { const T = DUNGEONS[id]; text(`${T.emoji}${T.name}`, gt.x, gt.z, 12, save.level >= T.lv ? '#e7c8ff' : '#b8a8c8', -20); text(save.dun[id]?.cleared ? '🏆' : `Lv${T.lv}`, gt.x, gt.z, 11, '#ffd27a', 20); }
+  for (const b of placed) { bm.fillStyle = '#c0703a'; bm.strokeStyle = '#3a1c0a'; bm.lineWidth = 1.5 * k; bm.beginPath(); bm.arc(X(b.rec.x), Z(b.rec.z), 4 * k * grow, 0, Math.PI * 2); bm.fill(); bm.stroke(); }
   if (crate) text('⭐', crate.x, crate.z, 20);
   text('🏃', parkour.start.x + 8, parkour.start.z + 9, 16);
   text('🚗', car.x, car.z, 14);
   text('🚋', city.tram.position.x, city.tram.position.z, 14);
-  if (P.area !== 'city') { text('던전 탐험 중이에요', 0, -120, 18, '#ffd27a'); return; }
-  for (const n of residents.list) { if (n.state === 'inside') continue; bm.fillStyle = '#fff'; bm.strokeStyle = '#000'; bm.lineWidth = 1; bm.beginPath(); bm.arc(X(n.x), X(n.z), 3, 0, Math.PI * 2); bm.fill(); bm.stroke(); }
+  if (P.area !== 'city') { bm.font = `900 ${18 * k}px sans-serif`; bm.lineWidth = 4 * k; bm.strokeStyle = 'rgba(18,14,30,.85)'; bm.strokeText('던전 탐험 중이에요', W / 2, 30 * k); bm.fillStyle = '#ffd27a'; bm.fillText('던전 탐험 중이에요', W / 2, 30 * k); drawMapScale(W, k, s); return; }
+  for (const n of residents.list) {
+    if (n.state === 'inside' || !seen(n.x, n.z)) continue;
+    bm.fillStyle = save.npcs[n.id].quest ? '#ffd23f' : '#fff'; bm.strokeStyle = '#000'; bm.lineWidth = 1 * k; bm.beginPath(); bm.arc(X(n.x), Z(n.z), 3 * k * grow, 0, Math.PI * 2); bm.fill(); bm.stroke();
+    if (zm >= 2.6) text(`${n.emoji}${n.name}`, n.x, n.z, 9, '#fff', -11); // 많이 확대하면 주민 이름도
+  }
   const goal = goalPos();
-  if (goal) { bm.strokeStyle = '#ffd23f'; bm.lineWidth = 3; bm.beginPath(); bm.arc(X(goal.x), X(goal.z), 10, 0, Math.PI * 2); bm.stroke(); text('❗', goal.x, goal.z, 14, '#ffd23f'); }
+  if (goal) { bm.strokeStyle = '#ffd23f'; bm.lineWidth = 3 * k; bm.beginPath(); bm.arc(X(goal.x), Z(goal.z), 10 * k, 0, Math.PI * 2); bm.stroke(); text('❗', goal.x, goal.z, 14, '#ffd23f'); }
   const p = lp();
-  if (pin) { // 내가 고른 곳: 파란 핀과 점선
+  if (pin) { // 내가 고른 곳: 길을 따라가는 파란 선과 화살표, 그리고 핀
+    const pts = planRoute(p.x, p.z, pin.x, pin.z);
     bm.save();
-    bm.strokeStyle = 'rgba(255,255,255,.95)'; bm.lineWidth = 5; bm.setLineDash([2, 10]); bm.lineCap = 'round';
-    bm.beginPath(); bm.moveTo(X(p.x), X(p.z)); bm.lineTo(X(pin.x), X(pin.z)); bm.stroke();
-    bm.strokeStyle = '#1f7fe0'; bm.lineWidth = 3; bm.stroke();
-    bm.setLineDash([]);
-    bm.translate(X(pin.x), X(pin.z));
+    bm.lineCap = 'round'; bm.lineJoin = 'round';
+    const line = () => { bm.beginPath(); bm.moveTo(X(pts[0][0]), Z(pts[0][1])); for (const q of pts.slice(1)) bm.lineTo(X(q[0]), Z(q[1])); bm.stroke(); };
+    bm.strokeStyle = 'rgba(255,255,255,.95)'; bm.lineWidth = 7 * k; line();
+    bm.strokeStyle = '#1f7fe0'; bm.lineWidth = 4 * k; line();
+    // 길 위의 방향 화살표 (화면에서 일정한 간격)
+    const gap = 26 * k; let carry = gap * 0.6;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = X(pts[i][0]); const az = Z(pts[i][1]); const bx = X(pts[i + 1][0]); const bz = Z(pts[i + 1][1]);
+      const L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue;
+      const ang = Math.atan2(bz - az, bx - ax);
+      let d = carry;
+      for (; d < L; d += gap) {
+        bm.save(); bm.translate(ax + ((bx - ax) * d) / L, az + ((bz - az) * d) / L); bm.rotate(ang);
+        bm.fillStyle = '#fff'; bm.strokeStyle = '#0c3f86'; bm.lineWidth = 1.5 * k;
+        bm.beginPath(); bm.moveTo(6 * k, 0); bm.lineTo(-4 * k, -5.5 * k); bm.lineTo(-1.5 * k, 0); bm.lineTo(-4 * k, 5.5 * k); bm.closePath(); bm.fill(); bm.stroke();
+        bm.restore();
+      }
+      carry = d - L;
+    }
+    bm.translate(X(pin.x), Z(pin.z)); bm.scale(k, k);
     bm.fillStyle = '#1f7fe0'; bm.strokeStyle = '#fff'; bm.lineWidth = 3;
     bm.beginPath(); bm.moveTo(0, 0); bm.bezierCurveTo(-16, -18, -12, -34, 0, -34); bm.bezierCurveTo(12, -34, 16, -18, 0, 0); bm.closePath(); bm.stroke(); bm.fill();
     bm.fillStyle = '#fff'; bm.beginPath(); bm.arc(0, -22, 5, 0, Math.PI * 2); bm.fill();
     bm.restore();
-    text(`${pin.emoji} ${pin.name}`, pin.x, pin.z + 5, 13, '#bfe6ff');
+    text(`${pin.emoji} ${pin.name}`, pin.x, pin.z, 13, '#bfe6ff', 12);
   }
-  bm.save(); bm.translate(X(p.x), X(p.z)); bm.rotate(Math.atan2(Math.sin(P.facing), -Math.cos(P.facing)));
+  bm.save(); bm.translate(X(p.x), Z(p.z)); bm.scale(k, k); bm.rotate(Math.atan2(Math.sin(P.facing), -Math.cos(P.facing)));
   bm.fillStyle = '#ffd23f'; bm.strokeStyle = '#000'; bm.lineWidth = 3;
-  bm.beginPath(); bm.moveTo(0, -12); bm.lineTo(8, 9); bm.lineTo(0, 4); bm.lineTo(-8, 9); bm.closePath(); bm.stroke(); bm.fill();
+  bm.beginPath(); bm.moveTo(0, -13); bm.lineTo(9, 10); bm.lineTo(0, 5); bm.lineTo(-9, 10); bm.closePath(); bm.stroke(); bm.fill();
   bm.restore();
+  drawMapScale(W, k, s);
+}
+// 왼쪽 아래 축척 막대와 배율
+function drawMapScale(W, k, s) {
+  const m = [100, 50, 20, 10, 5].find((v) => v * s < 150 * k) ?? 5;
+  const x0 = 14 * k; const y0 = W - 16 * k; const len = m * s;
+  bm.save();
+  bm.lineCap = 'butt'; bm.strokeStyle = 'rgba(18,14,30,.85)'; bm.lineWidth = 7 * k; bm.beginPath(); bm.moveTo(x0, y0); bm.lineTo(x0 + len, y0); bm.stroke();
+  bm.strokeStyle = '#fff'; bm.lineWidth = 3.5 * k; bm.beginPath(); bm.moveTo(x0 + 2 * k, y0); bm.lineTo(x0 + len - 2 * k, y0); bm.stroke();
+  bm.textAlign = 'left'; bm.textBaseline = 'bottom'; bm.font = `900 ${12 * k}px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+  bm.lineWidth = 4 * k; bm.strokeStyle = 'rgba(18,14,30,.85)'; const label = `${m}m`;
+  bm.strokeText(label, x0, y0 - 6 * k); bm.fillStyle = '#fff'; bm.fillText(label, x0, y0 - 6 * k);
+  bm.restore();
+  setText('mapZoomText', `×${mapView.zoom.toFixed(mapView.zoom < 10 && mapView.zoom % 1 ? 1 : 0)}`);
+  $('mapZoomOut').disabled = mapView.zoom <= 1.001; $('mapZoomIn').disabled = mapView.zoom >= MAP_ZMAX - 0.001;
 }
 // 미니맵을 누르면 큰 지도가 열린다. 큰 지도를 누르면 그곳(가까운 장소가 있으면 그 장소)에 핀을 꽂는다
 document.querySelector('.map-wrap').addEventListener('click', () => { sfx.unlock(); togglePanel('mapPanel'); });
-$('bigmap').addEventListener('click', (e) => {
+function pinAtMap(clientX, clientY) {
   if (P.area !== 'city') { toast('던전 밖에서 쓸 수 있어요.'); return; }
-  const r = $('bigmap').getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * MAP_M * 2 - MAP_M; const z = ((e.clientY - r.top) / r.height) * MAP_M * 2 - MAP_M;
-  let near = null; let nd = 7;
+  const { x, z } = mapWorldAt(clientX, clientY);
+  let near = null; let nd = Math.max(2.5, 7 / Math.sqrt(mapView.zoom));
   for (const it of finderList()) { const d = Math.hypot(it.x - x, it.z - z); if (d < nd) { nd = d; near = it; } }
   if (near) { setPin(near); return; }
   if (heightAt(x, z) < SEA_Y - 0.3) { toast('🌊 거긴 바다예요.'); return; }
   setPin({ name: `${zoneAt(x, z)} 쪽`, emoji: '📌', x, z });
-});
+}
+{
+  // 손가락·마우스: 한 점으로 끌면 옮기기, 두 점이면 벌려서 확대, 짧게 누르면 핀
+  const pts = new Map(); let moved = 0; let pinch = 0; let multi = false;
+  const frac = (e) => { const r = bmC.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; };
+  bmC.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const [fx, fz] = frac(e);
+    const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+    zoomMap(Math.exp(-clamp(dy, -240, 240) * 0.0022), fx, fz);
+  }, { passive: false });
+  bmC.addEventListener('pointerdown', (e) => {
+    bmC.setPointerCapture?.(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { moved = 0; multi = false; } else { multi = true; const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+  });
+  bmC.addEventListener('pointermove', (e) => {
+    const o = pts.get(e.pointerId); if (!o) return;
+    const dx = e.clientX - o.x; const dy = e.clientY - o.y;
+    o.x = e.clientX; o.y = e.clientY;
+    const r = bmC.getBoundingClientRect(); const span = (MAP_M * 2) / mapView.zoom;
+    if (pts.size === 1) {
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 6 && mapView.zoom > 1) { mapView.cx -= (dx / r.width) * span; mapView.cz -= (dy / r.height) * span; bmC.classList.add('drag'); drawBigMap(); }
+    } else if (pts.size === 2) {
+      const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+      mapView.cx -= (dx / 2 / r.width) * span; mapView.cz -= (dy / 2 / r.height) * span;
+      if (pinch > 10 && d > 10) zoomMap(d / pinch, ((a.x + b.x) / 2 - r.left) / r.width, ((a.y + b.y) / 2 - r.top) / r.height);
+      pinch = d;
+    }
+  });
+  const up = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const single = pts.size === 1 && !multi;
+    pts.delete(e.pointerId); bmC.classList.remove('drag');
+    if (e.type === 'pointerup' && single && moved <= 6) pinAtMap(e.clientX, e.clientY);
+  };
+  bmC.addEventListener('pointerup', up); bmC.addEventListener('pointercancel', up);
+  $('mapZoomIn').addEventListener('click', () => zoomMap(1.6));
+  $('mapZoomOut').addEventListener('click', () => zoomMap(1 / 1.6));
+  $('mapZoomMe').addEventListener('click', centerMapOnMe);
+  $('mapZoomAll').addEventListener('click', () => { mapView.zoom = 1; clampMapView(); drawBigMap(); });
+  window.addEventListener('resize', () => { if (panelOpen('mapPanel')) drawBigMap(); });
+}
 $('mapSearch').addEventListener('input', renderFinder);
 $('mapSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('mapList').querySelector('.fchip:not(.off)')?.click(); } });
 $('pinHud').addEventListener('click', () => clearPin('📍 길 안내를 껐어요.'));
@@ -2915,6 +3399,7 @@ function step(dt) {
     car.mesh.userData.lamp.emissiveIntensity = 0.3 + night * 3.2;
     updateParkour(dt, lx, lz);
     updatePin(lx, lz);
+    updateRoute(dt, lx, lz);
     // 별조각
     for (let i = orbs.length - 1; i >= 0; i--) {
       const o = orbs[i];
@@ -3053,6 +3538,7 @@ function loop() {
   if (hitStop > 0) { hitStop -= dt; dt *= 0.08; }
   step(dt);
   if (hq) composer.render(); else renderer.render(scene, camera);
+  wardTick(dt);
   requestAnimationFrame(loop);
 }
 
@@ -3062,7 +3548,7 @@ cityTall = colliders.city.filter((c) => c.h > 2.5);
 buildMapImage();
 save.buildings.forEach(addBuildingMesh);
 applyQuality();
-applyOutfit(player, outfitOf());
+dressPlayer();
 setToolLook(player, save.tools.sword);
 residents.init(hourNow());
 teleport('city', 0, 8, Math.PI);
@@ -3162,7 +3648,8 @@ else setTimeout(() => toast('📜 오른쪽 위 퀘스트와 노란 빛기둥을
 // 테스트용
 window.__game = {
   scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get job() { return job; }, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, keys,
+  get D() { return D; }, get job() { return job; }, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, keys,
+  dressPlayer, grantWear, zoomMap, mapView, route,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
   errors: [],

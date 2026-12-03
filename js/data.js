@@ -131,7 +131,33 @@ export const SELL = {
 export const FISH = ['은빛 송어', '무지개 붕어', '달빛 메기', '통통 새우', '꼬마 문어', '모래 게'];
 export const GIFTABLE = ['꽃다발', '달빛 메기', '꼬마 문어', '무지개 붕어', '빛나는 수정', '꿀 도넛', '도토리빵', '은빛 송어', '통통 새우', '고대 목재', '이끼', '돌', '나무'];
 export const GIFT_POWER = { 꽃다발: 3, '달빛 메기': 2, '꼬마 문어': 2, '무지개 붕어': 2, '빛나는 수정': 2, '꿀 도넛': 2, 도토리빵: 2, '은빛 송어': 2, '통통 새우': 2 };
-export const NPC_QUEST_ITEMS = ['나무', '돌', '빛나는 수정', '고대 목재', '이끼', '은빛 송어', '무지개 붕어', '달빛 메기', '끈적 젤리', '도토리빵', '꼬치'];
+export const NPC_QUEST_ITEMS = ['나무', '돌', '빛나는 수정', '고대 목재', '이끼', '은빛 송어', '무지개 붕어', '달빛 메기', '끈적 젤리', '도토리빵', '꼬치', '꿀 도넛', '꽃다발', '통통 새우'];
+// 물건을 어디서 구하는지 (주민의 안내, 할 일 목록의 힌트). go: 지도에서 안내할 곳 이름
+export const ITEM_SOURCE = {
+  나무: { how: '도시 밖 나무를 베면 나와요', go: '속삭임 숲' },
+  돌: { how: '도시 밖 바위를 캐면 나와요', go: '돌무지 언덕' },
+  '고대 목재': { how: '나무를 베다 보면 가끔 나와요', go: '속삭임 숲' },
+  이끼: { how: '이끼 동굴 몬스터가 떨어뜨려요', go: '이끼 동굴' },
+  '빛나는 수정': { how: '이끼 동굴에서 빛나는 수정을 캐요', go: '이끼 동굴' },
+  '끈적 젤리': { how: '옛 수로(Lv 3) 몬스터가 떨어뜨려요', go: '옛 수로' },
+  '낡은 톱니': { how: '옛 수로에서 캐요', go: '옛 수로' },
+  '불씨 광석': { how: '불씨 광산(Lv 6)에서 캐요', go: '불씨 광산' },
+  '서리 결정': { how: '서리 굴(Lv 9)에서 캐요', go: '서리 굴' },
+  '그림자 천': { how: '그림자 등대(Lv 12) 몬스터가 떨어뜨려요', go: '그림자 등대' },
+  '달빛 조각': { how: '그림자 등대(Lv 12)에서 캐요', go: '그림자 등대' },
+  '은빛 송어': { how: '공원 연못에서 낚시해요', go: '연못 낚시터' },
+  '무지개 붕어': { how: '공원 연못에서 낚시해요', go: '연못 낚시터' },
+  '달빛 메기': { how: '공원 연못에서 낚시해요 (잘 안 잡혀요)', go: '연못 낚시터' },
+  '통통 새우': { how: '남쪽 바다 부두에서 낚시해요', go: '바다 부두' },
+  '꼬마 문어': { how: '남쪽 바다 부두에서 낚시해요', go: '바다 부두' },
+  '모래 게': { how: '남쪽 바다 부두에서 낚시해요', go: '바다 부두' },
+  도토리빵: { how: '포리 빵집에서 ✨5에 사요', go: '포리 빵집' },
+  '꿀 도넛': { how: '포리 빵집에서 ✨8에 사요', go: '포리 빵집' },
+  꼬치: { how: '광장 꽥꽥 꼬치에서 ✨6에 사요', go: '꽥꽥 꼬치' },
+  꽃다발: { how: '광장 나리 꽃수레에서 ✨10에 사요', go: '나리 꽃수레' },
+  '회복 물약': { how: '토토 상회에서 ✨12에 사요', go: '토토 상회' },
+  '귀환 깃털': { how: '토토 상회에서 ✨15에 사요', go: '토토 상회' },
+};
 
 // ================= 자기계발 =================
 export const STATS = {
@@ -176,6 +202,45 @@ export const OUTFITS = [
   { id: 'night', name: '밤하늘 망토', shirt: '#2a2f5a', pants: '#1a1a2a', hat: '#3a2f6a', scarf: '#9fd8ff', band: '#ffd23f', price: 90, bonus: { int: 1 } },
   { id: 'hero', name: '반딧불 영웅복', shirt: '#ffd23f', pants: '#2f3a5a', hat: '#e2533f', scarf: '#7fe0ff', band: '#ffffff', price: 250, bonus: { str: 1, agi: 1, cha: 1 } },
 ];
+// 꾸미기: 옷 세트와 따로, 부위별로 사서 갈아 끼우는 모자·장신구 (겉모습만 바뀐다)
+export const WEAR_SLOTS = [
+  { id: 'hat', name: '모자', icon: '🎩', base: '세트 모자', none: '모자 벗기' },
+  { id: 'face', name: '얼굴', icon: '🕶️', base: '맨얼굴' },
+  { id: 'neck', name: '목', icon: '🧣', base: '세트 목수건', none: '목수건 풀기' },
+  { id: 'back', name: '등', icon: '🎒', base: '모험 배낭', none: '배낭 벗기' },
+];
+export const WEARS = [
+  { id: 'cap_red', slot: 'hat', kind: 'cap', color: '#e63946', name: '빨간 야구 모자', icon: '🧢', price: 25 },
+  { id: 'cap_blue', slot: 'hat', kind: 'cap', color: '#2f6fd6', name: '파란 야구 모자', icon: '🧢', price: 25 },
+  { id: 'beanie_sky', slot: 'hat', kind: 'beanie', color: '#4ab8ff', name: '하늘 방울 모자', icon: '🧶', price: 30 },
+  { id: 'beanie_pink', slot: 'hat', kind: 'beanie', color: '#ff7aa8', name: '분홍 방울 모자', icon: '🧶', price: 30 },
+  { id: 'straw', slot: 'hat', kind: 'straw', name: '밀짚모자', icon: '👒', price: 35 },
+  { id: 'flower', slot: 'hat', kind: 'flower', name: '꽃 화관', icon: '🌸', price: 40 },
+  { id: 'ears', slot: 'hat', kind: 'ears', name: '고양이 귀 머리띠', icon: '🐱', price: 45 },
+  { id: 'phones', slot: 'hat', kind: 'phones', name: '분홍 헤드폰', icon: '🎧', price: 55 },
+  { id: 'crown', slot: 'hat', kind: 'crown', name: '반짝 왕관', icon: '👑', price: 180 },
+  { id: 'bolt', slot: 'hat', kind: 'bolt', name: '번개 머리띠', icon: '⚡', earn: '파쿠르 놀이터를 완주하면 받아요' },
+  { id: 'glasses', slot: 'face', kind: 'glasses', name: '동글 안경', icon: '👓', price: 30 },
+  { id: 'shades', slot: 'face', kind: 'shades', name: '선글라스', icon: '🕶️', price: 45 },
+  { id: 'stache', slot: 'face', kind: 'stache', name: '멋쟁이 콧수염', icon: '🥸', price: 20 },
+  { id: 'goggles', slot: 'face', kind: 'goggles', name: '탐험가 고글', icon: '🥽', earn: '던전을 하나 정복하면 받아요' },
+  { id: 'long_red', slot: 'neck', kind: 'long', color: '#e63946', name: '빨간 긴 목도리', icon: '🧣', price: 30 },
+  { id: 'long_mint', slot: 'neck', kind: 'long', color: '#2fd6a8', name: '민트 긴 목도리', icon: '🧣', price: 30 },
+  { id: 'bow_pink', slot: 'neck', kind: 'bow', color: '#ff5fa2', name: '분홍 나비넥타이', icon: '🎀', price: 25 },
+  { id: 'bow_navy', slot: 'neck', kind: 'bow', color: '#2a3a7a', name: '남색 나비넥타이', icon: '🎀', price: 25 },
+  { id: 'lamp', slot: 'neck', kind: 'lamp', name: '반딧불 목걸이', icon: '💡', price: 80 },
+  { id: 'cape_red', slot: 'back', kind: 'cape', color: '#e63946', name: '빨간 망토', icon: '🦸', price: 70 },
+  { id: 'cape_navy', slot: 'back', kind: 'cape', color: '#2a2f6a', name: '남색 망토', icon: '🦸', price: 70 },
+  { id: 'bear', slot: 'back', kind: 'bear', name: '곰돌이 가방', icon: '🧸', price: 50 },
+  { id: 'wings', slot: 'back', kind: 'wings', name: '반딧불 날개', icon: '🧚', price: 150 },
+];
+// 염색: 색 하나를 사 두면 언제든 다시 바꿀 수 있다
+export const DYES = [
+  { id: 'top', name: '윗옷 색', icon: '👕', price: 8, colors: ['#4f8fd6', '#e63946', '#ff7a3a', '#ffd23f', '#3f8a4a', '#2fa39a', '#7a52cc', '#ff8fc0', '#ffffff', '#2a2a33'] },
+  { id: 'bottom', name: '바지 색', icon: '👖', price: 8, colors: ['#3b3f58', '#2a2a33', '#5a4a2a', '#8a5a34', '#2f4f8a', '#3f6a4a', '#7a2a3a', '#b8b8c4', '#f2e2c0', '#ff8fc0'] },
+  { id: 'hair', name: '머리 색', icon: '💇', price: 12, colors: ['#3d2819', '#16161e', '#8a5a2b', '#e8c36a', '#c9482f', '#ff8fc0', '#4ab8ff', '#7a52cc', '#d8d8e0', '#3fb86a'] },
+];
+
 export const SKILLS = {
   dash: { name: '구르기', icon: '💨', key: 'Q', cd: 1.3, en: 5, desc: '빠르게 굴러 공격을 피해요' },
   spin: { name: '회오리 베기', icon: '🌀', key: 'R', cd: 6, en: 8, at: 'dojo', price: 60, req: { str: 3 }, desc: '주변의 적을 한꺼번에 베요' },

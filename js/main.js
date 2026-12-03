@@ -336,6 +336,7 @@ function teleport(area, x, z, facing = null) {
   if (facing !== null) { P.facing = facing; player.rotation.y = facing; cam.yaw = facing; }
   village.visible = area === 'city';
   dungeon.visible = area === 'dungeon';
+  document.body.classList.toggle('in-dungeon', area === 'dungeon');
   sky.visible = area === 'city';
   $('dunHud').classList.toggle('hidden', area !== 'dungeon');
   if (area === 'city') { $('bossBar').classList.add('hidden'); lastZone = ''; }
@@ -668,40 +669,23 @@ function useItem(name) {
 }
 const invEntries = () => Object.entries(save.inventory).filter(([, q]) => q > 0).sort((a, b) => Number(usable(b[0])) - Number(usable(a[0])));
 
-function renderHotbar() {
-  const hb = $('hotbar');
-  hb.replaceChildren();
-  const entries = invEntries();
-  const slots = isTouch ? 6 : 8;
-  for (let i = 0; i < slots; i++) {
-    const [name, qty] = entries[i] ?? [];
-    const b = el('button', 'slot'); b.type = 'button';
-    if (name) {
-      b.append(document.createTextNode(ICON[name] ?? '📦'));
-      b.appendChild(el('span', 'cnt', qty));
-      const info = itemInfo(name);
-      b.appendChild(el('span', `tag ${TAG_CLASS[info.tag]}`, info.tag));
-      const tip = el('span', 'nm');
-      tip.appendChild(el('b', null, name));
-      for (const l of info.lines) tip.appendChild(el('i', null, l));
-      if (usable(name)) tip.appendChild(el('i', 'go', isTouch ? '눌러서 쓰기' : `눌러서 쓰기 (숫자 ${i + 1})`));
-      b.appendChild(tip);
-      if (usable(name)) { b.classList.add('usable'); b.addEventListener('click', () => useItem(name)); }
-      else b.addEventListener('click', () => toast(`${ICON[name] ?? '📦'} ${name}: ${info.lines[0]}`));
-      if (name === lastPop) b.classList.add('pop');
-    }
-    hb.appendChild(b);
-  }
-  lastPop = null;
+// 아이템 칸은 가방 안으로 옮겼다. 가방이 열려 있으면 내용만 새로 그린다
+function renderHotbar() { if (panelOpen('invPanel')) renderInventory(); }
+// 숫자 키 1~8: 가방의 그 차례 물건 쓰기
+function useSlot(i) {
+  const [name] = invEntries()[i] ?? [];
+  if (!name) return;
+  if (usable(name)) useItem(name); else toast(`${ICON[name] ?? '📦'} ${name}: ${itemInfo(name).lines[0]}`);
 }
-
 function renderInventory() {
   const grid = $('invGrid');
   grid.replaceChildren();
   const entries = invEntries();
   if (!entries.length) grid.appendChild(el('p', 'hint', '비어 있어요. 나무를 베거나 낚시해 봐요!'));
+  let slotNo = 0;
   for (const [name, qty] of entries) {
-    const d = el('div', 'inv-cell');
+    const d = el('div', 'inv-cell'); slotNo += 1;
+    if (!isTouch && slotNo <= 8 && usable(name)) d.appendChild(el('i', 'num', slotNo));
     const info = itemInfo(name);
     d.append(el('span', 'e', ICON[name] ?? '📦'), el('b', null, `${name} × ${qty}`), el('span', `tag ${TAG_CLASS[info.tag]}`, usable(name) ? `눌러서 ${info.tag}` : info.tag), el('small', null, info.lines.join(' · ')));
     if (usable(name)) { d.classList.add('usable'); d.addEventListener('click', () => { useItem(name); renderInventory(); }); }
@@ -875,6 +859,8 @@ function renderQuests() {
   } else main.appendChild(el('b', null, '자유 모드 🌙'));
   const side = $('qSide'); side.replaceChildren();
   const todo = residents.list.filter((n) => save.npcs[n.id].quest);
+  const nReady = todo.filter((n) => has(save.npcs[n.id].quest.item, save.npcs[n.id].quest.qty)).length;
+  setText('qBadge', todo.length ? `${nReady ? '✅' : '📋'}${todo.length}` : '');
   if (todo.length) {
     side.appendChild(el('div', 'q-todo-head', `📋 이웃의 부탁 ${todo.length}`));
     main.appendChild(el('span', 'q-count', `📋 부탁 ${todo.length}`));
@@ -1396,14 +1382,15 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'z') trySleep();
   else if (k === 'c') toggleCamLock();
   else if (k === 'x' && pk.on) endParkour('🏃 파쿠르를 그만뒀어요.');
-  else if (k === 'h') $('help').classList.remove('hidden');
+  else if (k === 'h') openSettings(true);
+  else if (k === 'j') toggleQuests();
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? -1 : 1);
   else if (k === 'q') useSkill('dash');
   else if (k === 'r') useSkill('spin');
   else if (k === 't') useSkill('bolt');
   else if (k === 'enter' && ghost) placeGhost();
   else if (k === 'escape') { if (ghost) cancelGhost(); else PANELS.forEach((p) => $(p).classList.add('hidden')); }
-  else if (/^[1-8]$/.test(k)) $('hotbar').children[Number(k) - 1]?.click();
+  else if (/^[1-8]$/.test(k)) useSlot(Number(k) - 1);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
@@ -1491,12 +1478,7 @@ canvas.addEventListener('wheel', (e) => { cam.dist = Math.min(26, Math.max(5, ca
 if (isTouch) {
   document.body.classList.add('is-touch');
   $('touchUI').classList.remove('hidden');
-  $('help').querySelector('.help-grid').classList.add('hidden');
   $('prompt').querySelector('kbd').textContent = '✋';
-  // 메뉴 버튼(☰)을 눌러야 단축 버튼이 펼쳐진다 (화면을 덜 가리게)
-  $('moreBtn').addEventListener('click', () => { sfx.unlock(); document.body.classList.toggle('quick-open'); });
-  document.querySelector('.quick').addEventListener('click', () => document.body.classList.remove('quick-open'));
-  canvas.addEventListener('pointerdown', () => document.body.classList.remove('quick-open'));
   $('buildHint').querySelector('span').textContent = '↻로 돌리고, 걸어서 옮긴 뒤 "여기에 짓기"';
   const base = $('joy'); const knob = $('knob');
   let jid = null;
@@ -1530,11 +1512,19 @@ function updateSkillBar() {
 }
 
 $('buildBtn').addEventListener('click', () => togglePanel('buildPanel'));
-$('invBtn').addEventListener('click', () => togglePanel('invPanel'));
+$('invBtn').addEventListener('click', () => { sfx.unlock(); togglePanel('invPanel'); });
 $('statBtn').addEventListener('click', () => togglePanel('statPanel'));
 $('mapBtn').addEventListener('click', () => togglePanel('mapPanel'));
-$('sleepBtn').addEventListener('click', () => trySleep());
-$('helpBtn').addEventListener('click', () => $('help').classList.remove('hidden'));
+$('sleepBtn').addEventListener('click', () => { togglePanel('invPanel', false); trySleep(); });
+$('keysBtn').addEventListener('click', () => { togglePanel('invPanel', false); openSettings(true); });
+// 미션 창 접기·펴기 (J)
+const Q_KEY = 'fv_q_closed';
+function toggleQuests(closed = !$('quests').classList.contains('closed')) {
+  $('quests').classList.toggle('closed', closed);
+  $('qArrow').textContent = closed ? '▸' : '▾';
+  store.set(Q_KEY, closed ? '1' : '');
+}
+$('qToggle').addEventListener('click', () => { sfx.unlock(); toggleQuests(); });
 function closeHelp() { $('help').classList.add('hidden'); store.set(HELP_KEY, '1'); sfx.unlock(); }
 $('helpClose').addEventListener('click', closeHelp);
 $('muteBtn').addEventListener('click', () => { sfx.setMuted(!sfx.muted); $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊'; });
@@ -3187,13 +3177,16 @@ function renderBadge() {
   b.textContent = apiKey ? `Claude · ${model.replace('claude-', '')}` : '체험 모드';
   b.classList.toggle('live', Boolean(apiKey));
 }
-$('settingsBtn').addEventListener('click', () => {
+function openSettings(showKeys = false) {
   $('keyInput').value = apiKey;
   $('rememberKey').checked = Boolean(store.get(KEY_KEY));
   $('modelSelect').value = model;
   $('hqCheck').checked = hq;
+  $('keysBox').open = showKeys;
   $('settings').showModal();
-});
+  if (showKeys) $('keysBox').scrollIntoView({ block: 'nearest' });
+}
+$('settingsBtn').addEventListener('click', () => openSettings(false));
 $('saveSettingsBtn').addEventListener('click', () => {
   apiKey = $('keyInput').value.trim();
   model = $('modelSelect').value;
@@ -3644,6 +3637,7 @@ $('loading').style.opacity = '0';
 setTimeout(() => $('loading').remove(), 600);
 if (save.migrated) { delete save.migrated; setTimeout(() => banner('🏙️ 마을이 도시로 자랐어요!', '레벨·가방·도구는 그대로, 지었던 건물은 재료로 돌려드렸어요'), 1200); persist(); }
 if (!store.get(HELP_KEY)) $('help').classList.remove('hidden');
+if (store.get(Q_KEY)) toggleQuests(true);
 else setTimeout(() => toast('📜 오른쪽 위 퀘스트와 노란 빛기둥을 따라가 봐요!'), 800);
 // 테스트용
 window.__game = {

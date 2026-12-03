@@ -607,3 +607,63 @@ body.is-touch .map-ctl button { width: 30px; height: 30px; font-size: .9rem; }
   .ward-now b { width: 100%; }
   .wcard { padding: 5px 3px 4px; } .wcard .wi { font-size: 1.25rem; }
 }
+
+/* ---- v3.5: 아래쪽 비우기 (단추·아이템은 가방 안으로), 접히는 미션 창, 설정의 조작 키 ---- */
+.bag-btn { font-size: 1.05rem; }
+.more-btn { display: none !important; }
+/* 기술 칸: PC는 던전에서만 작게, 폰은 원래 오른쪽 버튼을 쓴다 */
+.skillbar { display: none; }
+body.in-dungeon:not(.is-touch) .skillbar { display: flex; opacity: .85; }
+body.in-dungeon:not(.is-touch) .skill { width: 44px; height: 44px; font-size: 1.15rem; border-width: 2px; }
+/* 화면 아래가 비었으니 안내와 조작 버튼을 내린다 */
+.prompt, .build-hint { bottom: 34px; }
+body.in-dungeon:not(.is-touch) .prompt { bottom: 76px; }
+body.is-touch .prompt, body.is-touch .build-hint { bottom: 18px; }
+@media (max-height: 500px) { body.is-touch .prompt, body.is-touch .build-hint { bottom: 14px; } }
+@media (max-width: 640px) {
+  .prompt, .build-hint { bottom: 150px; }
+  body.is-touch .touch .joy { bottom: 18px; }
+  body.is-touch .tbtns { bottom: 16px; }
+  body.is-touch .prompt, body.is-touch .build-hint { bottom: 150px; }
+  body.is-touch .toasts { bottom: 200px; }
+}
+/* 가방 안 메뉴 */
+.inv-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 8px; }
+.mbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 6px; font-size: 1.35rem; line-height: 1.1; background: #fff8e8; color: var(--ink); border: 2px solid var(--line); border-radius: 12px; box-shadow: 0 3px 0 var(--line); cursor: pointer; min-width: 0; }
+.mbtn span { font-size: .72rem; font-weight: 800; word-break: keep-all; text-align: center; line-height: 1.15; }
+.mbtn:hover { background: #ffe9b8; }
+.mbtn.on { background: #ffd23f; border-color: #8a5a00; box-shadow: 0 3px 0 #8a5a00; }
+.inv-cell { position: relative; }
+.inv-cell .num { position: absolute; top: 3px; left: 5px; font-style: normal; font-size: .62rem; font-weight: 900; color: #8a5a00; background: #ffe9b8; border-radius: 5px; padding: 0 4px; }
+/* 미션 창 접기 */
+.q-head { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; box-shadow: none; padding: 0; margin: 0 0 4px; color: inherit; font: inherit; font-weight: 800; cursor: pointer; text-align: left; }
+.q-head .q-title { flex: 1 1 auto; }
+.q-badge { font-size: .72rem; color: #ffe68a; font-weight: 800; }
+.q-badge:empty { display: none; }
+.q-arrow { font-style: normal; font-size: .8rem; background: rgba(255,255,255,.16); border-radius: 6px; width: 20px; height: 20px; line-height: 20px; text-align: center; flex: none; }
+.q-head:hover .q-arrow { background: #ffd23f; color: #2a1a00; }
+.quests.closed { width: auto; padding: 6px 10px; align-self: flex-end; }
+.quests.closed .q-body { display: none; }
+.quests.closed .q-head { margin: 0; }
+@media (max-height: 500px) {
+  /* 가로 폰: 위쪽 한 줄 막대. 왼쪽 단추로 접는다 */
+  body.is-touch .quests { display: flex; align-items: center; gap: 6px; }
+  body.is-touch .quests .q-head { display: flex; width: auto; margin: 0; flex: none; }
+  body.is-touch .quests .q-title { display: none; }
+  body.is-touch .quests .q-badge { display: none; }
+  body.is-touch .quests .q-body { flex: 1 1 auto; min-width: 0; }
+  body.is-touch .quests.closed { right: auto; padding: 5px 8px; }
+  body.is-touch .quests.closed .q-title { display: inline; font-size: .74rem; }
+  body.is-touch .quests.closed .q-badge { display: inline; }
+}
+@media (max-width: 640px) { body.is-touch .quests.closed { max-width: none; } }
+/* 설정 안 조작 키 */
+.keys-box { border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; margin: 8px 0; background: #fffdf4; }
+.keys-box summary { font-weight: 900; cursor: pointer; padding: 3px 0; }
+.keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; font-size: .84rem; padding: 6px 0 4px; }
+.keys-grid kbd { margin-right: 2px; }
+.keys-touch, body.is-touch .keys-pc { display: none; }
+body.is-touch .keys-touch { display: grid; }
+.help-touch, body.is-touch .help-keys { display: none; }
+body.is-touch .help-touch { display: block; }
+#settings { max-height: calc(100vh - 24px); overflow-y: auto; }

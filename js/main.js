@@ -677,18 +677,24 @@ function useSlot(i) {
   if (!name) return;
   if (usable(name)) useItem(name); else toast(`${ICON[name] ?? '📦'} ${name}: ${itemInfo(name).lines[0]}`);
 }
+let invOpenRow = null;
 function renderInventory() {
   const grid = $('invGrid');
   grid.replaceChildren();
   const entries = invEntries();
-  if (!entries.length) grid.appendChild(el('p', 'hint', '비어 있어요. 나무를 베거나 낚시해 봐요!'));
+  if (!entries.length) grid.appendChild(el('p', 'hint', '아직 비어 있어요. 나무를 베거나 낚시해 봐요!'));
   let slotNo = 0;
   for (const [name, qty] of entries) {
     const d = el('div', 'inv-cell'); slotNo += 1;
     if (!isTouch && slotNo <= 8 && usable(name)) d.appendChild(el('i', 'num', slotNo));
     const info = itemInfo(name);
-    d.append(el('span', 'e', ICON[name] ?? '📦'), el('b', null, `${name} × ${qty}`), el('span', `tag ${TAG_CLASS[info.tag]}`, usable(name) ? `눌러서 ${info.tag}` : info.tag), el('small', null, info.lines.join(' · ')));
+    const desc = info.lines.join(' · ');
+    d.title = desc;
+    d.append(el('span', 'e', ICON[name] ?? '📦'), el('b', null, `${name} × ${qty}`), el('span', `tag ${TAG_CLASS[info.tag]}`, usable(name) ? `눌러서 ${info.tag}` : info.tag), el('small', null, desc));
+    if (invOpenRow === name) d.classList.add('open');
+    // 쓸 수 있는 물건은 눌러서 쓰고, 나머지는 눌러서 설명을 펼친다
     if (usable(name)) { d.classList.add('usable'); d.addEventListener('click', () => { useItem(name); renderInventory(); }); }
+    else d.addEventListener('click', () => { invOpenRow = invOpenRow === name ? null : name; renderInventory(); });
     grid.appendChild(d);
   }
   const ti = $('toolInfo'); ti.replaceChildren();
@@ -719,6 +725,16 @@ function togglePanel(id, show) {
 }
 const panelOpen = (id) => !$(id).classList.contains('hidden');
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $(b.dataset.close).classList.add('hidden')));
+// 왼쪽 알림 칩(길 안내·화면 고정·파쿠르·배달)은 언제나 상태 창 바로 아래에 둔다. 상태 창 높이가 화면마다 달라서 직접 잰다.
+function placeChips() {
+  const r = $('hud').getBoundingClientRect();
+  if (!r.height) return;
+  $('chips').style.top = `${Math.round(r.bottom + 6)}px`;
+  $('chips').style.left = `${Math.round(r.left)}px`;
+}
+if (window.ResizeObserver) new ResizeObserver(placeChips).observe($('hud'));
+window.addEventListener('resize', placeChips);
+placeChips();
 
 // ================= 레벨·능력치 =================
 function gainXp(n, pos = null) {
@@ -3360,7 +3376,9 @@ function step(dt) {
     else targetMark.position.set(player.position.x, player.position.y + 3.7, player.position.z);
     targetMark.position.y += Math.sin(elapsed * 6) * 0.12;
   }
-  document.body.classList.toggle('panel-open', PANELS.some((id) => panelOpen(id)));
+  // 가방은 오른쪽 구석의 작은 목록이라 화면을 어둡게 하지 않는다
+  document.body.classList.toggle('panel-open', PANELS.some((id) => id !== 'invPanel' && panelOpen(id)));
+  $('invBtn').classList.toggle('on', panelOpen('invPanel'));
   autoCamLock();
   if (dialogNpc && Math.hypot(dialogNpc.x - lx, dialogNpc.z - lz) > 6.5) closeDialog();
   if (panelOpen('placePanel') && placeId && (P.area !== 'city' || Math.hypot(PLACES[placeId].x - lx, PLACES[placeId].z - lz) > 6)) $('placePanel').classList.add('hidden');

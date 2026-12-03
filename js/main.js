@@ -19,7 +19,7 @@ import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js';
 import { cloud } from './cloud.js';
-import { buildParkour, PARKOUR } from './parkour.js';
+import { buildParkour, PARKOUR, levelNote } from './parkour.js';
 import { makeCar } from './vehicles.js';
 
 // ================= 저장 =================
@@ -45,7 +45,7 @@ function freshSave() {
     wear: { hat: null, face: null, neck: null, back: null, top: null, bottom: null, hair: null }, closet: [],
     buffs: {}, met: [], registered: false, rank: 0,
     bounty: { day: 0, list: [] }, dun: {}, daily: { day: 0, cook: 0, deliver: 0 }, crate: null,
-    buildings: [], custom: [], parkour: { best: 0, clears: 0 }, seen: [],
+    buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [],
     quest: { idx: 0, prog: 0 },
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
@@ -69,6 +69,11 @@ function normalize(s) {
   const base = freshSave();
   const out = { ...base, ...s, tools: { ...base.tools, ...s.tools }, quest: { ...base.quest, ...s.quest }, npcs: { ...base.npcs, ...s.npcs }, bounty: { ...base.bounty, ...s.bounty }, daily: { ...base.daily, ...s.daily }, wear: { ...base.wear, ...s.wear } };
   if (!Array.isArray(out.closet)) out.closet = [];
+  // 파쿠르 단계: 예전 저장(단계 없음)의 기록은 1단계 기록으로 옮긴다
+  const pkr = { ...base.parkour, ...s.parkour }; pkr.bests = { ...(s.parkour?.bests ?? {}) };
+  if (!s.parkour?.bests && s.parkour?.best) pkr.bests[1] = s.parkour.best;
+  pkr.max = Math.max(1, pkr.max | 0); pkr.level = Math.max(1, Math.min(pkr.max, pkr.level | 0));
+  out.parkour = pkr;
   out.stats = newStats();
   for (const k of Object.keys(out.stats)) if (s.stats?.[k]) out.stats[k] = { lv: Math.max(1, s.stats[k].lv | 0), xp: Number(s.stats[k].xp) || 0 };
   return out;
@@ -222,9 +227,7 @@ function buildWorld() {
   city = buildCity(village, rng);
   for (const c of city.colliders) colliders.city.push(c);
   residents = createResidents(village, colliders.city);
-  parkour = buildParkour(village, heightAt);
-  for (const c of parkour.colliders) { c.top = heightAt(c.x, c.z) + c.h; colliders.city.push(c); }
-  parkour.low = parkour.platforms.filter((q) => q.bot < 1.6 + heightAt(q.x, q.z));
+  setParkourLevel(save.parkour.level);
   car.mesh = makeCar('#e2533f');
   car.mesh.rotation.order = 'YXZ';
   car.mesh.position.set(car.x, heightAt(car.x, car.z), car.z); car.mesh.rotation.y = car.yaw;
@@ -1693,11 +1696,27 @@ function endRide() {
 }
 
 // ================= 파쿠르 =================
+// 코스를 깨면 다음 단계 코스가 새로 나타난다 (발판이 작아지고, 움직이고, 깜빡인다)
 const pk = { on: false, t: 0, cp: 0 };
+function setParkourLevel(level) {
+  if (parkour) {
+    const old = new Set(parkour.colliders);
+    const cc = colliders.city; let n = 0; // 주민도 같은 배열을 보고 있어서 제자리에서 지운다
+    for (const c of cc) if (!old.has(c)) cc[n++] = c;
+    cc.length = n;
+    parkour.dispose();
+  }
+  parkour = buildParkour(village, heightAt, level);
+  for (const c of parkour.colliders) { c.top = heightAt(c.x, c.z) + c.h; colliders.city.push(c); }
+  parkour.low = parkour.platforms.filter((q) => q.bot < 1.6 + heightAt(q.x, q.z));
+  save.parkour.level = parkour.level;
+}
+const pkBest = (lv = parkour.level) => save.parkour.bests[lv] ?? 0;
 function startParkour() {
   pk.on = true; pk.t = 0; pk.cp = 0;
   sfx.pickup();
-  banner('🏁 파쿠르 시작!', '발판을 밟고 탑 꼭대기 🏆까지 올라가요');
+  const lv = parkour.level;
+  banner(`🏁 파쿠르 ${lv}단계 시작!`, lv === 1 ? '발판을 밟고 탑 꼭대기 🏆까지 올라가요' : levelNote(lv));
   toast(isTouch ? '그만하려면 왼쪽 위 주황색 칸을 눌러요.' : '그만하려면 X 키를 눌러요.');
 }
 function endParkour(msg = '') {
@@ -1706,37 +1725,50 @@ function endParkour(msg = '') {
   if (msg) toast(msg);
 }
 function finishParkour() {
-  const t = Math.round(pk.t * 10) / 10; const rec = save.parkour;
-  const first = rec.clears === 0; const best = !rec.best || t < rec.best;
-  rec.clears += 1; if (best) rec.best = t;
+  const t = Math.round(pk.t * 10) / 10; const rec = save.parkour; const lv = parkour.level;
+  const first = !rec.bests[lv]; const best = !rec.bests[lv] || t < rec.bests[lv];
+  rec.clears += 1; if (best) rec.bests[lv] = t;
+  if (lv === 1 && (!rec.best || t < rec.best)) rec.best = t;
   endParkour();
-  const coins = first ? 120 : best ? 30 : 15;
+  const coins = first ? 100 + 30 * lv : best ? 20 + 5 * lv : 10 + 2 * lv;
   burst(above(1.5), '#ffd23f', 26, 7); ringFx(player.position.clone().add(new THREE.Vector3(0, 0.2, 0)), '#ffd23f', 5);
   addCoins(coins, above());
-  gainStat('agi', first ? 40 : 15); gainXp(first ? 30 : 8);
+  gainStat('agi', first ? 30 + 6 * lv : 10 + lv); gainXp(first ? 20 + 8 * lv : 8);
   sfx.quest();
-  banner('🏆 파쿠르 완주!', `${t}초${first ? ' · 첫 완주 보너스!' : best ? ' · 새 기록!' : ` · 최고 ${rec.best}초`}`);
-  toast(`🏆 파쿠르를 ${t}초에 완주했어요! ✨+${coins}`);
+  banner(`🏆 ${lv}단계 완주!`, `${t}초${first ? ' · 첫 완주 보너스!' : best ? ' · 새 기록!' : ` · 최고 ${rec.bests[lv]}초`}`);
+  toast(`🏆 파쿠르 ${lv}단계를 ${t}초에 완주했어요! ✨+${coins}`);
   grantWear('bolt');
+  const next = lv + 1;
+  rec.max = Math.max(rec.max, next);
   persist();
+  // 잠깐 기뻐한 뒤, 더 어려운 다음 단계 코스가 나타나고 출발선으로 옮겨 준다
+  setTimeout(() => {
+    if (pk.on || P.area !== 'city' || parkour.level !== lv) return;
+    setParkourLevel(next); redrawMapImage(); persist();
+    const near = Math.hypot(lp().x - PARKOUR.x, lp().z - PARKOUR.z) < PARKOUR.r + 4;
+    if (near && !P.ride) { player.position.set(parkour.start.x + ox(), heightAt(parkour.start.x, parkour.start.z), parkour.start.z - 2.2); P.vy = 0; P.vx = 0; P.vz = 0; P.snapCam = true; }
+    sfx.door(); burst(above(1), '#ff9f1a', 18, 6);
+    banner(`🔥 ${next}단계 코스가 나타났어요!`, levelNote(next));
+  }, 2600);
 }
 function updateParkour(dt, lx, lz) {
-  if (!pk.on) { if (P.plat && P.plat === parkour.platforms[0]) startParkour(); else return; } // 첫 발판을 밟아도 시작
+  if (!pk.on) { if (P.plat && P.plat === parkour.first) startParkour(); else return; } // 첫 발판을 밟아도 시작
   pk.t += dt;
   if (Math.hypot(lx - PARKOUR.x, lz - PARKOUR.z) > PARKOUR.r + 4) { endParkour('🏃 파쿠르 놀이터를 벗어나서 기록을 멈췄어요.'); return; }
   const p = P.plat;
+  const cpN = parkour.checkpoints.length - 1;
   if (p?.cp && p.cp > pk.cp) { pk.cp = p.cp; sfx.coin(); toast(`🚩 체크포인트 ${p.cp}! 떨어지면 여기서 다시 해요.`); burst(above(1), '#c9a0ff', 12, 5); }
   if (p?.finish) { finishParkour(); return; }
   // 땅으로 떨어지면 마지막 체크포인트로
   if (P.onGround && !p && Math.hypot(lx - parkour.start.x, lz - parkour.start.z) > 6.5) {
     const c = parkour.checkpoints[pk.cp];
-    player.position.set(c.x, c.top, c.z); P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.snapCam = true;
+    player.position.set(c.x + ox(), c.top, c.z); P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.snapCam = true;
     sfx.fail();
     toast(pk.cp ? `↩ 체크포인트 ${pk.cp}에서 다시!` : '↩ 출발선에서 다시!');
   }
-  const best = save.parkour.best;
+  const best = pkBest();
   $('pkHud').classList.remove('hidden');
-  setText('pkHudText', `🏃 ${pk.t.toFixed(1)}초 · 🚩 ${pk.cp}/2${best ? ` · 최고 ${best}초` : ''}`);
+  setText('pkHudText', `🏃 ${parkour.level}단계 · ${pk.t.toFixed(1)}초 · 🚩 ${pk.cp}/${cpN}${best ? ` · 최고 ${best}초` : ''}`);
 }
 
 // ================= 길 찾기 핀 =================
@@ -1815,7 +1847,7 @@ function nearestInteractable() {
   if (P.area === 'city') {
     { const d = Math.hypot(car.x - x, car.z - z); if (d < 3.7) consider(d - 2.4, { kind: 'car', label: '🚗 차 타기' }); }
     { const t = city.tram.position; const d = Math.hypot(t.x - x, t.z - z); if (d < 5.2) consider(d - 2.8, { kind: 'tram', label: '🚋 전차 타기' }); }
-    if (!pk.on) { const d = Math.hypot(parkour.start.x - x, parkour.start.z - z); if (d < 2.6) consider(d - 1.2, { kind: 'parkour', label: `🏁 파쿠르 시작${save.parkour.best ? ` (최고 ${save.parkour.best}초)` : ''}` }); }
+    if (!pk.on) { const d = Math.hypot(parkour.start.x - x, parkour.start.z - z); if (d < 2.6) consider(d - 1.2, { kind: 'parkour', label: `🏁 파쿠르 ${parkour.level}단계 시작${pkBest() ? ` (최고 ${pkBest()}초)` : ''}` }); }
     for (const n of residents.list) {
       if (n.state === 'inside') continue;
       const d = Math.hypot(n.x - x, n.z - z);
@@ -2877,6 +2909,17 @@ function buildMapImage() {
   drawMapShapes(g);
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
+// 파쿠르 코스가 바뀌면 미니맵의 발판 모양도 다시 그린다 (땅 색은 그대로)
+function redrawMapImage() {
+  const g = mapImg.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(terrainImg, 0, 0, MAP_PX, MAP_PX);
+  const s = MAP_PX / (MAP_M * 2);
+  g.setTransform(s, 0, 0, s, MAP_PX / 2, MAP_PX / 2);
+  drawMapShapes(g);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
 // 길·숲·도시·건물을 미터 좌표 그대로 그린다 (어떤 배율에서도 또렷하게)
 function drawMapShapes(g) {
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -3305,14 +3348,14 @@ function step(dt) {
   if (P.dashT > 0) { P.dashT -= dt; P.vx = P.dashX * 25; P.vz = P.dashZ * 25; if (P.dashT <= 0) { P.vx *= 0.3; P.vz *= 0.3; } }
   const prev = lp();
   const nearPk = P.area === 'city' && Math.hypot(prev.x - PARKOUR.x, prev.z - PARKOUR.z) < PARKOUR.r + 5;
-  if (nearPk && P.plat?.move && P.onGround) player.position.z += P.plat.dz; // 움직이는 발판이 나를 싣고 간다
+  if (nearPk && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
   player.position.x += P.vx * dt; player.position.z += P.vz * dt;
   const moving = mag > 0.08 || P.dashT > 0 ? Math.hypot(P.vx, P.vz) : 0;
   resolveCollisions(player.position, prev.x, prev.z);
   const y0 = player.position.y;
   if (nearPk) { // 발판 옆면은 막힌다 (발이 윗면 가까이 닿으면 올라선다)
     for (const p of parkour.platforms) {
-      if (y0 >= p.top - 0.55 || y0 + 1.6 <= p.bot) continue;
+      if (p.off || y0 >= p.top - 0.55 || y0 + 1.6 <= p.bot) continue;
       [player.position.x, player.position.z] = pushOut(player.position.x, player.position.z, 0.4, [p]);
     }
   }
@@ -3320,6 +3363,7 @@ function step(dt) {
   let g = groundAt(lx, lz); let plat = null;
   if (nearPk) {
     for (const p of parkour.platforms) {
+      if (p.off) continue; // 깜빡여서 사라진 발판
       const inside = p.r !== undefined ? Math.hypot(lx - p.x, lz - p.z) <= p.r + 0.18 : Math.abs(lx - p.x) <= p.hw + 0.18 && Math.abs(lz - p.z) <= p.hd + 0.18;
       if (!inside) continue;
       if (p.top <= y0 + 0.55) { if (p.top > g) { g = p.top; plat = p; } }
@@ -3660,7 +3704,7 @@ else setTimeout(() => toast('📜 오른쪽 위 퀘스트와 노란 빛기둥을
 // 테스트용
 window.__game = {
   scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get job() { return job; }, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, keys,
+  get D() { return D; }, get job() { return job; }, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
   dressPlayer, grantWear, zoomMap, mapView, route,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },

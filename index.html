@@ -35,7 +35,7 @@
   <div id="chips" class="chips">
     <div id="jobHud" class="job-hud hidden"></div>
     <button id="pkHud" class="pk-hud hidden" type="button" title="눌러서 파쿠르 그만하기 (X)"><span id="pkHudText"></span><b>✕</b></button>
-    <button id="pinHud" class="pin-hud hidden" type="button" title="눌러서 길 안내 끄기"><span id="pinHudText"></span><b>✕</b></button>
+    <button id="pinHud" class="pin-hud hidden" type="button" title="눌러서 길 안내 끄기"><i id="pinArrow" class="pin-arrow">▲</i><span id="pinHudText"></span><b>✕</b></button>
     <div id="camBadge" class="cam-badge hidden">🔒 화면 고정 (C로 풀기)</div>
   </div>
 
@@ -143,8 +143,17 @@
     <div class="panel-head"><h2>🗺️ 반딧불 섬 지도</h2><button class="x" data-close="mapPanel" type="button">✕</button></div>
     <div class="map-cols">
       <div class="map-main">
-        <canvas id="bigmap" width="720" height="720"></canvas>
-        <p class="hint">지도를 누르거나 목록에서 고르면 파란 📍 빛기둥이 길을 알려줘요. 노란 화살표는 나예요.</p>
+        <div class="map-view">
+          <canvas id="bigmap" width="1440" height="1440"></canvas>
+          <div class="map-ctl">
+            <button id="mapZoomIn" type="button" title="확대 (+)">＋</button>
+            <span id="mapZoomText">×1</span>
+            <button id="mapZoomOut" type="button" title="축소 (-)">－</button>
+            <button id="mapZoomMe" type="button" title="내 위치로">🎯</button>
+            <button id="mapZoomAll" type="button" title="섬 전체 보기">🗺️</button>
+          </div>
+        </div>
+        <p class="hint">마우스 휠(폰은 두 손가락)로 확대하고 끌어서 옮겨요. 누르거나 목록에서 고르면 바닥에 파란 화살표가 길을 알려줘요.</p>
       </div>
       <div class="finder">
         <input id="mapSearch" type="search" maxlength="20" placeholder="🔍 가게·주민 이름으로 찾기" autocomplete="off">
@@ -170,10 +179,15 @@
     <div class="d-body">
       <div class="d-name"><b id="dName">이웃</b> <span id="dHearts" class="hearts"></span></div>
       <p id="dLine" class="d-line"></p>
-      <p id="dQuest" class="d-quest hidden"></p>
+      <div id="dQuest" class="d-quest hidden"><span id="dQuestText"></span><button id="dHandBtn" type="button" class="hidden">📦 건네주기</button></div>
       <div id="dChoices" class="d-choices"></div>
+      <div class="d-ask">
+        <button id="dAskQuest" type="button" class="chip ask">📜 부탁 있어요?</button>
+        <button id="dAskWhere" type="button" class="chip ask">🧭 길·물건 물어보기</button>
+        <button id="dAskTip" type="button" class="chip ask">💡 조언 듣기</button>
+      </div>
       <form id="dForm" class="inline-form hidden">
-        <input id="dInput" type="text" maxlength="120" placeholder="하고 싶은 말을 써요">
+        <input id="dInput" type="text" maxlength="120" placeholder="하고 싶은 말을 써요" autocomplete="off">
         <button type="submit">말하기</button>
       </form>
       <div class="d-foot">
@@ -196,7 +210,7 @@
       <div>🖱️ 클릭 · <kbd>F</kbd> 공격·채집</div>
       <div><kbd>E</kbd> 말 걸기·가게 들어가기·낚시</div>
       <div><kbd>R</kbd> <kbd>T</kbd> 배운 기술 쓰기</div>
-      <div><kbd>P</kbd> 내 성장 · <kbd>M</kbd> 지도</div>
+      <div><kbd>P</kbd> 내 성장·옷장 · <kbd>M</kbd> 지도 (휠로 확대)</div>
       <div><kbd>B</kbd> 짓기 · <kbd>I</kbd> 가방</div>
       <div><kbd>Z</kbd> 잠자기 (저녁부터)</div>
       <div><kbd>C</kbd> 화면 고정</div>

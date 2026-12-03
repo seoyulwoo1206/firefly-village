@@ -19,6 +19,8 @@ import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js';
 import { cloud } from './cloud.js';
+import { buildParkour, PARKOUR } from './parkour.js';
+import { makeCar } from './vehicles.js';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -42,7 +44,7 @@ function freshSave() {
     stats: newStats(), bank: 0, outfit: 'default', outfits: ['default'], skills: [],
     buffs: {}, met: [], registered: false, rank: 0,
     bounty: { day: 0, list: [] }, dun: {}, daily: { day: 0, cook: 0, deliver: 0 }, crate: null,
-    buildings: [], custom: [],
+    buildings: [], custom: [], parkour: { best: 0, clears: 0 }, seen: [],
     quest: { idx: 0, prog: 0 },
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
@@ -170,6 +172,10 @@ const nodes = [];
 let water = null;
 let city = null;
 let residents = null;
+let parkour = null; // 파쿠르 놀이터 (발판 목록)
+// 내가 몰 수 있는 꼬마 자동차
+const CAR_HOME = { x: 25.5, z: 20, yaw: Math.PI };
+const car = { mesh: null, x: CAR_HOME.x, z: CAR_HOME.z, yaw: CAR_HOME.yaw, v: 0, steer: 0, col: { x: CAR_HOME.x, z: CAR_HOME.z, r: 1.6, h: 1.6 } };
 const sky = createSky(scene);
 
 // 던전 입구 앞 (들어가고 나오는 자리)
@@ -214,6 +220,14 @@ function buildWorld() {
   city = buildCity(village, rng);
   for (const c of city.colliders) colliders.city.push(c);
   residents = createResidents(village, colliders.city);
+  parkour = buildParkour(village, heightAt);
+  for (const c of parkour.colliders) { c.top = heightAt(c.x, c.z) + c.h; colliders.city.push(c); }
+  parkour.low = parkour.platforms.filter((q) => q.bot < 1.6 + heightAt(q.x, q.z));
+  car.mesh = makeCar('#e2533f');
+  car.mesh.rotation.order = 'YXZ';
+  car.mesh.position.set(car.x, heightAt(car.x, car.z), car.z); car.mesh.rotation.y = car.yaw;
+  village.add(car.mesh);
+  colliders.city.push(car.col);
 
   // 캘 수 있는 나무 (서쪽 속삭임 숲에 빽빽하게, 나머지는 드문드문)
   const shadowOn = (g) => g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -303,6 +317,7 @@ const P = {
 };
 player.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 const parcel = box(0.62, 0.5, 0.42, '#c9914f'); parcel.scale.setScalar(0.8); parcel.position.set(0, 0.5, -0.52); parcel.visible = false; player.userData.torso.add(parcel);
+P.ride = null; P.plat = null;
 { const tape = box(0.64, 0.1, 0.44, '#e2533f'); tape.position.y = 0; parcel.add(tape); }
 const cam = { yaw: Math.PI, pitch: 0.42, dist: isTouch ? 12 : 13 };
 
@@ -312,7 +327,8 @@ function lp() { return { x: player.position.x - ox(), z: player.position.z }; }
 const above = (h = 3.2) => player.position.clone().add(new THREE.Vector3(0, h, 0));
 
 function teleport(area, x, z, facing = null) {
-  P.area = area;
+  if (P.ride) endRide();
+  P.area = area; P.plat = null;
   player.position.set((area === 'dungeon' ? DUNGEON_X : 0) + x, groundAt(x, z), z);
   P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.snapCam = true; P.work = null;
   if (facing !== null) { P.facing = facing; player.rotation.y = facing; cam.yaw = facing; }
@@ -400,13 +416,18 @@ function spawnCrate() {
 }
 
 // 퀘스트·배달 목적지를 알려 주는 빛기둥
-const beacon = new THREE.Group();
-{ const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 40, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  col.position.y = 20; beacon.add(col);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.3, 32), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; beacon.add(ring); beacon.userData.ring = ring;
-  const mark = makeLabel('❗', '#2a1a00', '#ffd23f'); mark.scale.set(1.5, 0.38, 1); mark.position.y = 4.4; beacon.add(mark); beacon.userData.mark = mark; }
-beacon.visible = false; village.add(beacon);
+function makeBeacon(color, label) {
+  const b = new THREE.Group();
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 40, 14, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  col.position.y = 20; b.add(col);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.3, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; b.add(ring); b.userData.ring = ring;
+  const mark = makeLabel(label, '#2a1a00', color); mark.scale.set(1.5, 0.38, 1); mark.position.y = 4.4; b.add(mark); b.userData.mark = mark;
+  b.visible = false; village.add(b);
+  return b;
+}
+const beacon = makeBeacon('#ffd23f', '❗'); // 퀘스트 목적지
+const pinBeacon = makeBeacon('#4ab8ff', '📍'); // 내가 지도에서 고른 곳
 
 // ================= 이펙트 =================
 const fx = [];
@@ -505,6 +526,7 @@ function addItem(name, qty, quiet = false) {
   if (save.inventory[name] <= 0) delete save.inventory[name];
   if (qty > 0) {
     lastPop = name;
+    if (!save.seen.includes(name)) { save.seen.push(name); if (!quiet) toast(`${ICON[name] ?? '📦'} ${name}: ${itemInfo(name).lines[0]}`); }
     if (!quiet) floatText(above(), `${ICON[name] ?? '📦'} +${qty}`, '#fff3a0');
     questEvent('gather', name, qty);
   }
@@ -533,6 +555,27 @@ function updateHud() {
   $('mHp').style.width = `${(save.hp / mh) * 100}%`;
   $('mEn').style.width = `${(save.energy / me) * 100}%`;
   $('mXp').style.width = `${Math.min(1, save.xp / xpNeed()) * 100}%`;
+}
+
+// ================= 물건 설명 =================
+// 물건마다 "어디에 쓰는지"를 데이터에서 뽑아 한 줄씩 만든다
+const CRAFT_USE = {};
+for (const list of [SWORDS, AXES, ARMORS, RODS]) for (const g of list) for (const k of Object.keys(g.mats ?? {})) (CRAFT_USE[k] ??= []).push(g.name);
+const BUILD_USE = new Set(CATALOG.flatMap((b) => b.cost.map((c) => c.item)));
+const TAG_CLASS = { 먹기: 'eat', 쓰기: 'eat', 재료: 'mat', 선물: 'gift', 팔기: 'sell' };
+function itemInfo(name) {
+  const lines = []; let tag = '';
+  const e = EDIBLE[name];
+  if (name === '귀환 깃털') { tag = '쓰기'; lines.push('던전 안에서 쓰면 바로 밖으로 나와요'); }
+  if (e) { tag = '먹기'; lines.push(`먹으면 ❤️+${e.hp} ⚡+${e.en}`); }
+  if (BUILD_USE.has(name)) { tag ||= '재료'; lines.push('내 집터에서 건물 지을 때 써요'); }
+  if (CRAFT_USE[name]) { tag ||= '재료'; lines.push(`${CRAFT_USE[name].slice(0, 2).join(', ')} 만들 때 써요`); }
+  if (GIFT_POWER[name]) { tag ||= '선물'; lines.push(`주민에게 선물하면 ♥+${GIFT_POWER[name]}`); }
+  else if (GIFTABLE.includes(name)) lines.push('주민에게 선물할 수 있어요');
+  if (SELL[name]) { tag ||= '팔기'; lines.push(`토토 상회에서 ✨${Math.max(1, Math.round(SELL[name] * sellMul()))}에 팔아요`); }
+  if (NPC_QUEST_ITEMS.includes(name)) lines.push('주민이 부탁할 때가 있어요');
+  if (!lines.length) lines.push('모아 두면 쓸 데가 생겨요');
+  return { tag: tag || '재료', lines };
 }
 
 // ================= 가방 =================
@@ -567,9 +610,15 @@ function renderHotbar() {
     if (name) {
       b.append(document.createTextNode(ICON[name] ?? '📦'));
       b.appendChild(el('span', 'cnt', qty));
-      b.appendChild(el('span', 'nm', usable(name) ? `${name} (눌러서 쓰기)` : name));
-      b.title = name;
+      const info = itemInfo(name);
+      b.appendChild(el('span', `tag ${TAG_CLASS[info.tag]}`, info.tag));
+      const tip = el('span', 'nm');
+      tip.appendChild(el('b', null, name));
+      for (const l of info.lines) tip.appendChild(el('i', null, l));
+      if (usable(name)) tip.appendChild(el('i', 'go', isTouch ? '눌러서 쓰기' : `눌러서 쓰기 (숫자 ${i + 1})`));
+      b.appendChild(tip);
       if (usable(name)) { b.classList.add('usable'); b.addEventListener('click', () => useItem(name)); }
+      else b.addEventListener('click', () => toast(`${ICON[name] ?? '📦'} ${name}: ${info.lines[0]}`));
       if (name === lastPop) b.classList.add('pop');
     }
     hb.appendChild(b);
@@ -584,7 +633,8 @@ function renderInventory() {
   if (!entries.length) grid.appendChild(el('p', 'hint', '비어 있어요. 나무를 베거나 낚시해 봐요!'));
   for (const [name, qty] of entries) {
     const d = el('div', 'inv-cell');
-    d.append(el('span', 'e', ICON[name] ?? '📦'), document.createTextNode(name), el('b', null, `× ${qty}`));
+    const info = itemInfo(name);
+    d.append(el('span', 'e', ICON[name] ?? '📦'), el('b', null, `${name} × ${qty}`), el('span', `tag ${TAG_CLASS[info.tag]}`, usable(name) ? `눌러서 ${info.tag}` : info.tag), el('small', null, info.lines.join(' · ')));
     if (usable(name)) { d.classList.add('usable'); d.addEventListener('click', () => { useItem(name); renderInventory(); }); }
     grid.appendChild(d);
   }
@@ -611,7 +661,7 @@ function togglePanel(id, show) {
     if (id === 'invPanel') renderInventory();
     if (id === 'placePanel') renderPlace();
     if (id === 'statPanel') renderStats();
-    if (id === 'mapPanel') drawBigMap();
+    if (id === 'mapPanel') { $('mapSearch').value = ''; renderFinder(); drawBigMap(); }
   }
 }
 const panelOpen = (id) => !$(id).classList.contains('hidden');
@@ -1128,6 +1178,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'm') togglePanel('mapPanel');
   else if (k === 'z') trySleep();
   else if (k === 'c') toggleCamLock();
+  else if (k === 'x' && pk.on) endParkour('🏃 파쿠르를 그만뒀어요.');
   else if (k === 'h') $('help').classList.remove('hidden');
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? -1 : 1);
   else if (k === 'q') useSkill('dash');
@@ -1186,12 +1237,27 @@ function setCamLock(on) {
   $('crosshair').classList.toggle('hidden', !on || isTouch);
   $('camBadge').textContent = isTouch ? '🔒 화면 고정' : '🔒 화면 고정 (C로 풀기)';
 }
+function lockCam() {
+  if (isTouch) { setCamLock(true); return; }
+  try { const r = canvas.requestPointerLock(); if (r?.catch) r.catch(() => setCamLock(true)); } catch { setCamLock(true); }
+  setCamLock(true);
+}
 function toggleCamLock() {
+  camRelock = false;
   if (isTouch) { setCamLock(!camLock); return; }
   if (document.pointerLockElement === canvas) document.exitPointerLock();
-  else { try { const r = canvas.requestPointerLock(); if (r?.catch) r.catch(() => setCamLock(true)); } catch { setCamLock(true); } setCamLock(true); }
+  else if (camLock) setCamLock(false);
+  else lockCam();
 }
-document.addEventListener('pointerlockchange', () => setCamLock(document.pointerLockElement === canvas));
+// 대화·가게·가방처럼 마우스가 필요한 동안에는 화면 고정을 잠깐 풀고, 닫히면 다시 고정한다
+let camRelock = false;
+function autoCamLock() {
+  if (isTouch) return;
+  const needMouse = Boolean(dialogNpc) || minigame.active || PANELS.some(panelOpen) || !$('help').classList.contains('hidden') || $('settings').open || $('loginDlg').open;
+  if (needMouse && camLock) { camRelock = true; if (document.pointerLockElement === canvas) document.exitPointerLock(); setCamLock(false); }
+  else if (!needMouse && camRelock) { camRelock = false; lockCam(); }
+}
+document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === canvas; if (on || !camRelock) setCamLock(on); });
 document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas) return;
   cam.yaw -= e.movementX * 0.0035;
@@ -1259,9 +1325,10 @@ $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊';
 
 // ================= 충돌·이동 =================
 // 원(r)과 네모(hw, hd) 충돌체 밖으로 밀어낸다
-function pushOut(x, z, pr, cols, skipLow = false) {
+function pushOut(x, z, pr, cols, skipLow = false, y = null) {
   for (const c of cols) {
     if (c.off || (c.ref && !c.ref.alive)) continue;
+    if (y !== null && c.top !== undefined && y >= c.top - 0.3) continue; // 그 위에 올라서 있다
     if (skipLow && (c.ref || (c.h !== undefined && c.h <= 1.2))) continue;
     const dx = x - c.x; const dz = z - c.z;
     if (c.hw !== undefined) {
@@ -1282,7 +1349,7 @@ function clampDungeon(x, z, pad) {
 }
 function resolveCollisions(pos, prevX, prevZ) {
   let x = pos.x - ox(); let z = pos.z;
-  [x, z] = pushOut(x, z, 0.45, colliders[P.area]);
+  [x, z] = pushOut(x, z, 0.45, colliders[P.area], false, pos.y);
   if (P.area === 'city') {
     const d = Math.hypot(x, z); const lim = WORLD_R + 4;
     if (d > lim) { x *= lim / d; z *= lim / d; }
@@ -1293,9 +1360,219 @@ function resolveCollisions(pos, prevX, prevZ) {
 
 const canAct = () => !(P.busy || dialogNpc || minigame.active || save.hp <= 0 || fading);
 function jump() {
+  if (P.ride) { if (P.ride === 'car' && canAct()) sfx.honk(); return; }
   if (!canAct() || !P.onGround) return;
   P.vy = 11; P.onGround = false;
   sfx.jump();
+}
+
+// ================= 탈것 (자동차·전차) =================
+// 자리 위치(탈것 기준). 앞이 +z
+const SEAT = { car: { x: 0.38, y: -0.04, z: -0.42 }, tram: { x: 0, y: 2.24, z: -1.25 } };
+const toWorld = (base, yaw, lx2, lz2) => [base.x + lx2 * Math.cos(yaw) + lz2 * Math.sin(yaw), base.z - lx2 * Math.sin(yaw) + lz2 * Math.cos(yaw)];
+function placeCar(dt = 1) {
+  const sn = Math.sin(car.yaw); const cs = Math.cos(car.yaw);
+  const hf = heightAt(car.x + sn * 1.3, car.z + cs * 1.3); const hb = heightAt(car.x - sn * 1.3, car.z - cs * 1.3);
+  const hp = heightAt(car.x + cs * 0.95, car.z - sn * 0.95); const hn = heightAt(car.x - cs * 0.95, car.z + sn * 0.95);
+  const k = Math.min(1, dt * 10); const m = car.mesh;
+  m.position.set(car.x, Math.max((hf + hb) / 2, (hp + hn) / 2), car.z);
+  m.rotation.y = car.yaw;
+  m.rotation.x += (Math.atan2(hb - hf, 2.6) - m.rotation.x) * k;
+  m.rotation.z += (Math.atan2(hp - hn, 1.9) - m.rotation.z) * k;
+}
+let honkCd = 0;
+function driveCar(dt, mx, mz) {
+  honkCd = Math.max(0, honkCd - dt);
+  const top = inCity(car.x, car.z) ? 24 : 15; // 도시 길에서 더 빠르다
+  if (mz > 0.1) car.v += (car.v < 0 ? 26 : 13) * mz * dt;
+  else if (mz < -0.1) car.v += (car.v > 0 ? 28 : 9) * mz * dt;
+  else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 6 * dt);
+  if (car.v > top) car.v = Math.max(top, car.v - 22 * dt);
+  car.v = Math.max(-7, car.v);
+  car.steer += (Math.max(-1, Math.min(1, mx)) - car.steer) * Math.min(1, dt * 6);
+  const grip = Math.max(-1, Math.min(1, car.v / 6));
+  car.yaw += car.steer * (2.3 - Math.min(0.9, Math.abs(car.v) / 28)) * grip * dt;
+  const px = car.x; const pz = car.z;
+  const tx = px + Math.sin(car.yaw) * car.v * dt; const tz = pz + Math.cos(car.yaw) * car.v * dt;
+  let [x, z] = pushOut(tx, tz, 1.4, colliders.city);
+  [x, z] = pushOut(x, z, 1.4, parkour.low);
+  for (const n of residents.list) {
+    if (n.state === 'inside') continue;
+    const d = Math.hypot(x - n.x, z - n.z);
+    if (d < 2 && d > 0.001) { x = n.x + ((x - n.x) / d) * 2; z = n.z + ((z - n.z) / d) * 2; if (Math.abs(car.v) > 3 && honkCd <= 0) { honkCd = 1.5; sfx.honk(); } }
+  }
+  const dr = Math.hypot(x, z); const lim = WORLD_R + 2;
+  if (dr > lim) { x *= lim / dr; z *= lim / dr; }
+  if (!inRect(x, z, PIER) && heightAt(x, z) < SEA_Y + 0.05) { x = px; z = pz; car.v *= -0.25; } // 물에는 못 들어간다
+  const push = Math.hypot(x - tx, z - tz);
+  if (push > 0.02) {
+    if (Math.abs(car.v) > 10 && push > 0.14) { shake = 0.3; sfx.land(); burst(new THREE.Vector3(x, car.mesh.position.y + 0.8, z), '#ffe68a', 6, 4); }
+    car.v *= Math.max(0.25, 1 - push * 3.2);
+  }
+  car.x = x; car.z = z;
+  placeCar(dt);
+  const u = car.mesh.userData;
+  for (const w of u.wheels) { w.spin.rotation.x += (car.v * dt) / 0.44; if (w.front) w.pivot.rotation.y = car.steer * 0.5; }
+  u.steer.rotation.z = car.steer * 1.3;
+  u.body.rotation.z += (-car.steer * grip * 0.07 - u.body.rotation.z) * Math.min(1, dt * 6);
+  if (Math.abs(car.v) > 9 && Math.random() < dt * 14 && !inCity(car.x, car.z)) burst(new THREE.Vector3(car.x - Math.sin(car.yaw) * 2, car.mesh.position.y + 0.3, car.z - Math.cos(car.yaw) * 2), '#d8c9a8', 2, 2);
+  if (!camLock && Math.abs(car.v) > 1.5) { let d = car.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 2.4); } // 카메라가 차 뒤를 따라온다
+}
+// 탈것 위의 내 자리와 앉은 자세
+function seatRider(dt) {
+  const isCar = P.ride === 'car';
+  const base = isCar ? car : city.tram.position; const yaw = isCar ? car.yaw : city.tram.rotation.y;
+  const seat = SEAT[P.ride];
+  const [x, z] = toWorld(base, yaw, seat.x, seat.z);
+  player.position.set(x, (isCar ? car.mesh.position.y : city.tram.position.y) + seat.y, z);
+  player.rotation.y = yaw; P.facing = yaw; P.vy = 0; P.vx = 0; P.vz = 0; P.onGround = true;
+  animateHumanoid(player, 0, dt, false);
+  const u = player.userData;
+  u.legL.rotation.x = u.legR.rotation.x = -1.42; u.kneeL.rotation.x = u.kneeR.rotation.x = 1.3;
+  u.body.rotation.x = 0; u.torso.rotation.x = isCar ? 0.06 : 0;
+  if (isCar) { u.armL.rotation.x = -1.05 - car.steer * 0.18; u.armR.rotation.x = -1.05 + car.steer * 0.18; u.elbowL.rotation.x = u.elbowR.rotation.x = -0.45; u.armL.rotation.z = -0.12; u.armR.rotation.z = 0.12; }
+  else { u.armL.rotation.x = u.armR.rotation.x = -0.5; u.elbowL.rotation.x = u.elbowR.rotation.x = -0.75; }
+}
+function startRide(kind) {
+  if (pk.on) endParkour('🏃 탈것에 타서 파쿠르를 그만뒀어요.');
+  P.ride = kind; P.work = null; P.dashT = 0; P.plat = null;
+  player.userData.tool.visible = false; parcel.visible = false;
+  if (kind === 'car') {
+    car.col.off = true; car.v = 0;
+    sfx.door();
+    toast(isTouch ? '🚗 조이스틱으로 운전해요. ⤴는 경적!' : '🚗 W·S로 달리고 A·D로 방향 · Space 경적');
+  } else {
+    city.tramSt.boost = 1.7;
+    sfx.bell();
+    toast('🚋 전차 지붕에 탔어요. 도시를 한 바퀴 돌아요.');
+  }
+  seatRider(0.016);
+}
+function endRide() {
+  const kind = P.ride;
+  if (!kind) return;
+  P.ride = null;
+  player.userData.tool.visible = true; parcel.visible = Boolean(job);
+  const isCar = kind === 'car';
+  const base = isCar ? car : city.tram.position; const yaw = isCar ? car.yaw : city.tram.rotation.y;
+  if (isCar) { car.v = 0; car.steer = 0; car.col.off = false; car.col.x = car.x; car.col.z = car.z; } else city.tramSt.boost = 1;
+  const side = isCar ? 2.3 : 3.1;
+  let best = null;
+  for (const [ax, az] of [[side, 0], [-side, 0], [0, -(side + 1.8)], [0, side + 1.8]]) {
+    const [x, z] = toWorld(base, yaw, ax, az);
+    const [qx, qz] = pushOut(x, z, 0.45, colliders.city);
+    const cost = Math.hypot(qx - x, qz - z) + (!inRect(qx, qz, PIER) && heightAt(qx, qz) < SEA_Y - 0.3 ? 99 : 0);
+    if (!best || cost < best.cost - 0.01) best = { x: qx, z: qz, cost };
+  }
+  player.position.set(best.x, heightAt(best.x, best.z), best.z);
+  P.vy = 0; P.onGround = true; P.facing = yaw; player.rotation.y = yaw;
+  sfx.door();
+}
+
+// ================= 파쿠르 =================
+const pk = { on: false, t: 0, cp: 0 };
+function startParkour() {
+  pk.on = true; pk.t = 0; pk.cp = 0;
+  sfx.pickup();
+  banner('🏁 파쿠르 시작!', '발판을 밟고 탑 꼭대기 🏆까지 올라가요');
+  toast(isTouch ? '그만하려면 왼쪽 위 주황색 칸을 눌러요.' : '그만하려면 X 키를 눌러요.');
+}
+function endParkour(msg = '') {
+  pk.on = false;
+  $('pkHud').classList.add('hidden');
+  if (msg) toast(msg);
+}
+function finishParkour() {
+  const t = Math.round(pk.t * 10) / 10; const rec = save.parkour;
+  const first = rec.clears === 0; const best = !rec.best || t < rec.best;
+  rec.clears += 1; if (best) rec.best = t;
+  endParkour();
+  const coins = first ? 120 : best ? 30 : 15;
+  burst(above(1.5), '#ffd23f', 26, 7); ringFx(player.position.clone().add(new THREE.Vector3(0, 0.2, 0)), '#ffd23f', 5);
+  addCoins(coins, above());
+  gainStat('agi', first ? 40 : 15); gainXp(first ? 30 : 8);
+  sfx.quest();
+  banner('🏆 파쿠르 완주!', `${t}초${first ? ' · 첫 완주 보너스!' : best ? ' · 새 기록!' : ` · 최고 ${rec.best}초`}`);
+  toast(`🏆 파쿠르를 ${t}초에 완주했어요! ✨+${coins}`);
+  persist();
+}
+function updateParkour(dt, lx, lz) {
+  if (!pk.on) { if (P.plat && P.plat === parkour.platforms[0]) startParkour(); else return; } // 첫 발판을 밟아도 시작
+  pk.t += dt;
+  if (Math.hypot(lx - PARKOUR.x, lz - PARKOUR.z) > PARKOUR.r + 4) { endParkour('🏃 파쿠르 놀이터를 벗어나서 기록을 멈췄어요.'); return; }
+  const p = P.plat;
+  if (p?.cp && p.cp > pk.cp) { pk.cp = p.cp; sfx.coin(); toast(`🚩 체크포인트 ${p.cp}! 떨어지면 여기서 다시 해요.`); burst(above(1), '#c9a0ff', 12, 5); }
+  if (p?.finish) { finishParkour(); return; }
+  // 땅으로 떨어지면 마지막 체크포인트로
+  if (P.onGround && !p && Math.hypot(lx - parkour.start.x, lz - parkour.start.z) > 6.5) {
+    const c = parkour.checkpoints[pk.cp];
+    player.position.set(c.x, c.top, c.z); P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.snapCam = true;
+    sfx.fail();
+    toast(pk.cp ? `↩ 체크포인트 ${pk.cp}에서 다시!` : '↩ 출발선에서 다시!');
+  }
+  const best = save.parkour.best;
+  $('pkHud').classList.remove('hidden');
+  setText('pkHudText', `🏃 ${pk.t.toFixed(1)}초 · 🚩 ${pk.cp}/2${best ? ` · 최고 ${best}초` : ''}`);
+}
+
+// ================= 길 찾기 핀 =================
+let pin = null; // { name, emoji, x, z, track? } 지도에서 고른 곳
+function finderList() {
+  const list = [];
+  for (const p of Object.values(PLACES)) { if (p.home && p.id !== 'home') continue; list.push({ cat: '가게·시설', name: p.name, emoji: p.emoji, x: p.x, z: p.z }); }
+  list.push({ cat: '놀 거리', name: PARKOUR.name, emoji: PARKOUR.emoji, x: parkour.start.x, z: parkour.start.z });
+  list.push({ cat: '놀 거리', name: '연못 낚시터', emoji: '🎣', x: POND.x, z: POND.z - POND.r - 1.5 });
+  list.push({ cat: '놀 거리', name: '바다 부두', emoji: '⚓', x: (PIER.x1 + PIER.x2) / 2, z: 123 });
+  list.push({ cat: '놀 거리', name: '내 집터', emoji: '🔨', x: (LOT.x1 + LOT.x2) / 2, z: (LOT.z1 + LOT.z2) / 2 });
+  list.push({ cat: '탈것', name: '내 차', emoji: '🚗', track: () => car });
+  list.push({ cat: '탈것', name: '전차', emoji: '🚋', track: () => city.tram.position });
+  for (const [id, g] of Object.entries(GATE_SPOT)) list.push({ cat: '던전', name: DUNGEONS[id].name, emoji: DUNGEONS[id].emoji, x: g.x, z: g.z, sub: `Lv ${DUNGEONS[id].lv}` });
+  for (const n of residents.list) list.push({ cat: '주민', name: n.name, emoji: n.emoji, track: () => n, sub: n.job });
+  for (const it of list) if (it.track) { const t = it.track(); it.x = t.x; it.z = t.z; }
+  return list;
+}
+function setPin(it) {
+  pin = { name: it.name, emoji: it.emoji, x: it.x, z: it.z, track: it.track ?? null };
+  sfx.pickup();
+  toast(`📍 ${it.emoji} ${it.name}까지 파란 빛기둥으로 안내할게요.`);
+  renderFinder(); drawBigMap();
+}
+function clearPin(msg = '') {
+  if (!pin) return;
+  pin = null; pinBeacon.visible = false;
+  $('pinHud').classList.add('hidden');
+  if (msg) toast(msg);
+  if (panelOpen('mapPanel')) { renderFinder(); drawBigMap(); }
+}
+function renderFinder() {
+  const q = $('mapSearch').value.trim().toLowerCase();
+  const box2 = $('mapList'); box2.replaceChildren();
+  const items = finderList().filter((it) => !q || it.name.toLowerCase().includes(q) || it.cat.includes(q) || (it.sub ?? '').toLowerCase().includes(q));
+  if (pin) { const b = el('button', 'fchip off', `✕ ${pin.name} 안내 끄기`); b.type = 'button'; b.addEventListener('click', () => clearPin()); box2.appendChild(b); }
+  if (!items.length) { box2.appendChild(el('span', 'fnone', '찾는 곳이 없어요. 다른 이름으로 찾아봐요.')); return; }
+  let cat = '';
+  const here = lp();
+  for (const it of items) {
+    if (it.cat !== cat) { cat = it.cat; box2.appendChild(el('span', 'fcat', cat)); }
+    const b = el('button', 'fchip', `${it.emoji} ${it.name}`); b.type = 'button';
+    if (P.area === 'city') b.appendChild(el('small', null, `${Math.round(Math.hypot(it.x - here.x, it.z - here.z))}m`));
+    if (pin && pin.name === it.name) b.classList.add('on');
+    b.title = it.sub ?? it.cat;
+    b.addEventListener('click', () => setPin(it));
+    box2.appendChild(b);
+  }
+}
+function updatePin(lx, lz) {
+  if (!pin) return;
+  if (pin.track) { const t = pin.track(); pin.x = t.x; pin.z = t.z; }
+  const d = Math.hypot(pin.x - lx, pin.z - lz);
+  if (d < (pin.track ? 3.4 : 4.2)) { sfx.coin(); clearPin(`📍 ${pin.emoji} ${pin.name}에 도착했어요!`); return; }
+  $('pinHud').classList.remove('hidden');
+  setText('pinHudText', `📍 ${pin.emoji} ${pin.name} · ${Math.round(d)}m`);
+  pinBeacon.visible = d > 5;
+  pinBeacon.position.set(pin.x, heightAt(pin.x, pin.z), pin.z);
+  const rs = 1 + Math.sin(elapsed * 4) * 0.15; pinBeacon.userData.ring.scale.set(rs, rs, 1);
+  pinBeacon.userData.mark.position.y = 4.4 + Math.sin(elapsed * 3) * 0.25;
 }
 
 // ================= 상호작용 =================
@@ -1303,7 +1580,11 @@ function nearestInteractable() {
   const { x, z } = lp();
   let best = null; let bestD = Infinity;
   const consider = (d, obj) => { if (d < bestD) { bestD = d; best = obj; } };
+  if (P.ride) return { kind: 'leave', label: P.ride === 'car' ? '🚗 차에서 내리기' : '🚋 전차에서 내리기' };
   if (P.area === 'city') {
+    { const d = Math.hypot(car.x - x, car.z - z); if (d < 3.7) consider(d - 2.4, { kind: 'car', label: '🚗 차 타기' }); }
+    { const t = city.tram.position; const d = Math.hypot(t.x - x, t.z - z); if (d < 5.2) consider(d - 2.8, { kind: 'tram', label: '🚋 전차 타기' }); }
+    if (!pk.on) { const d = Math.hypot(parkour.start.x - x, parkour.start.z - z); if (d < 2.6) consider(d - 1.2, { kind: 'parkour', label: `🏁 파쿠르 시작${save.parkour.best ? ` (최고 ${save.parkour.best}초)` : ''}` }); }
     for (const n of residents.list) {
       if (n.state === 'inside') continue;
       const d = Math.hypot(n.x - x, n.z - z);
@@ -1365,6 +1646,9 @@ function interact() {
   else if (t.kind === 'crate') openCrate();
   else if (t.kind === 'bed') sleep();
   else if (t.kind === 'node') hitNode(t.node);
+  else if (t.kind === 'car' || t.kind === 'tram') startRide(t.kind);
+  else if (t.kind === 'leave') endRide();
+  else if (t.kind === 'parkour') startParkour();
 }
 function faceTowards(x, z) { const p = lp(); P.facing = Math.atan2(x - p.x, z - p.z); }
 
@@ -1467,6 +1751,7 @@ function openCrate() {
 // ================= 잠·하루 =================
 function trySleep() {
   if (!canAct()) return;
+  if (P.ride) { toast('먼저 내려요.'); return; }
   if (P.area !== 'city') { toast('던전에선 잘 수 없어요. 밖으로 나가요.'); return; }
   const h = hourNow();
   if (!(h >= 18 || h < 5 || save.energy < 30 || placed.some((b) => b.bp.sleep))) { toast('🌙 아직 밝아요. 저녁 6시부터 잘 수 있어요. (기운이 30 밑이면 낮잠 OK)'); return; }
@@ -1690,7 +1975,7 @@ function nearestMonster(range) {
   return best;
 }
 function attack() {
-  if (P.attackCd > 0 || !canAct()) return;
+  if (P.attackCd > 0 || !canAct() || P.ride) return;
   if (currentTarget?.kind === 'node') { hitNode(currentTarget.node); return; }
   P.attackCd = 0.42;
   P.work = null;
@@ -1715,6 +2000,7 @@ function attack() {
   if (hitAny) { sfx.hit(); shake = 0.22; hitStop = 0.07; }
 }
 function useSkill(id) {
+  if (P.ride) return;
   const S = SKILLS[id];
   if (!canAct() || ghost) return;
   if (id !== 'dash' && !save.skills.includes(id)) { toast(`${S.icon} ${S.name}은(는) 아직 못 배웠어요. ${id === 'spin' ? '검바람 도장' : '부엉이 도서관'}에서 배워요.`); return; }
@@ -2322,7 +2608,10 @@ function drawMinimap() {
     if (crate) { mm.fillStyle = '#fff38a'; dot(crate.x, crate.z, 2.4); mm.fillStyle = '#ff9f1a'; dot(crate.x, crate.z, 1.3); }
     mm.fillStyle = '#e2533f'; dot(city.tramSt.col.x, city.tramSt.col.z, 2);
     for (const n of residents.list) { if (n.state === 'inside') continue; mm.fillStyle = n.mark.visible ? '#ffd23f' : '#ffffff'; dot(n.x, n.z, 1.5); }
+    mm.fillStyle = '#ff5a4a'; dot(car.x, car.z, 1.6);
+    mm.fillStyle = '#ff9f1a'; dot(parkour.start.x, parkour.start.z, 1.8);
     if (goal) { mm.strokeStyle = '#ffd23f'; mm.lineWidth = 1.2; mm.beginPath(); mm.arc(goal.x, goal.z, 3 + Math.sin(elapsed * 5) * 0.8, 0, Math.PI * 2); mm.stroke(); mm.fillStyle = '#ffd23f'; dot(goal.x, goal.z, 1.6); }
+    if (pin) { mm.strokeStyle = '#4ab8ff'; mm.lineWidth = 1.4; mm.beginPath(); mm.arc(pin.x, pin.z, 3.4 + Math.sin(elapsed * 5) * 0.8, 0, Math.PI * 2); mm.stroke(); mm.fillStyle = '#4ab8ff'; dot(pin.x, pin.z, 2); mm.fillStyle = '#fff'; dot(pin.x, pin.z, 0.8); }
   } else if (D) {
     mm.fillStyle = '#3a3642';
     if (D.circle) dot(0, 0, D.circle); else mm.fillRect(-D.half, -D.half, D.half * 2, D.half * 2);
@@ -2337,16 +2626,16 @@ function drawMinimap() {
   }
   mm.restore();
   mm.save(); mm.translate(S, S);
-  if (goal) { // 지도 밖 목적지는 가장자리 화살표로
-    const vx = -scale * (goal.x - px); const vz = scale * (goal.z - pz); const a = cam.yaw + Math.PI;
+  // 지도 밖 목적지는 가장자리 화살표로 (노랑: 퀘스트, 파랑: 내가 고른 곳)
+  for (const [tg, color] of [[goal, '#ffd23f'], [P.area === 'city' ? pin : null, '#4ab8ff']]) {
+    if (!tg) continue;
+    const vx = -scale * (tg.x - px); const vz = scale * (tg.z - pz); const a = cam.yaw + Math.PI;
     const rx = vx * Math.cos(a) - vz * Math.sin(a); const ry = vx * Math.sin(a) + vz * Math.cos(a);
-    const l = Math.hypot(rx, ry);
-    if (l > S - 14) {
-      mm.save(); mm.rotate(Math.atan2(rx, -ry)); mm.translate(0, -(S - 16));
-      mm.fillStyle = '#ffd23f'; mm.strokeStyle = '#2a1a00'; mm.lineWidth = 2;
-      mm.beginPath(); mm.moveTo(0, -11); mm.lineTo(9, 7); mm.lineTo(-9, 7); mm.closePath(); mm.stroke(); mm.fill();
-      mm.restore();
-    }
+    if (Math.hypot(rx, ry) <= S - 14) continue;
+    mm.save(); mm.rotate(Math.atan2(rx, -ry)); mm.translate(0, -(S - 16));
+    mm.fillStyle = color; mm.strokeStyle = '#12203a'; mm.lineWidth = 2;
+    mm.beginPath(); mm.moveTo(0, -11); mm.lineTo(9, 7); mm.lineTo(-9, 7); mm.closePath(); mm.stroke(); mm.fill();
+    mm.restore();
   }
   mm.rotate(cam.yaw - P.facing);
   mm.fillStyle = '#fff'; mm.strokeStyle = '#000'; mm.lineWidth = 3;
@@ -2365,16 +2654,48 @@ function drawBigMap() {
   for (const [id, gt] of Object.entries(GATES)) { const T = DUNGEONS[id]; text(`${T.emoji}${T.name}`, gt.x, gt.z - 6, 12, save.level >= T.lv ? '#e7c8ff' : '#b8a8c8'); text(save.dun[id]?.cleared ? '🏆' : `Lv${T.lv}`, gt.x, gt.z + 6, 11, '#ffd27a'); }
   for (const b of placed) { bm.fillStyle = '#c0703a'; bm.beginPath(); bm.arc(X(b.rec.x), X(b.rec.z), 4, 0, Math.PI * 2); bm.fill(); }
   if (crate) text('⭐', crate.x, crate.z, 20);
+  text('🏃', parkour.start.x + 8, parkour.start.z + 9, 16);
+  text('🚗', car.x, car.z, 14);
+  text('🚋', city.tram.position.x, city.tram.position.z, 14);
   if (P.area !== 'city') { text('던전 탐험 중이에요', 0, -120, 18, '#ffd27a'); return; }
   for (const n of residents.list) { if (n.state === 'inside') continue; bm.fillStyle = '#fff'; bm.strokeStyle = '#000'; bm.lineWidth = 1; bm.beginPath(); bm.arc(X(n.x), X(n.z), 3, 0, Math.PI * 2); bm.fill(); bm.stroke(); }
   const goal = goalPos();
   if (goal) { bm.strokeStyle = '#ffd23f'; bm.lineWidth = 3; bm.beginPath(); bm.arc(X(goal.x), X(goal.z), 10, 0, Math.PI * 2); bm.stroke(); text('❗', goal.x, goal.z, 14, '#ffd23f'); }
   const p = lp();
+  if (pin) { // 내가 고른 곳: 파란 핀과 점선
+    bm.save();
+    bm.strokeStyle = 'rgba(255,255,255,.95)'; bm.lineWidth = 5; bm.setLineDash([2, 10]); bm.lineCap = 'round';
+    bm.beginPath(); bm.moveTo(X(p.x), X(p.z)); bm.lineTo(X(pin.x), X(pin.z)); bm.stroke();
+    bm.strokeStyle = '#1f7fe0'; bm.lineWidth = 3; bm.stroke();
+    bm.setLineDash([]);
+    bm.translate(X(pin.x), X(pin.z));
+    bm.fillStyle = '#1f7fe0'; bm.strokeStyle = '#fff'; bm.lineWidth = 3;
+    bm.beginPath(); bm.moveTo(0, 0); bm.bezierCurveTo(-16, -18, -12, -34, 0, -34); bm.bezierCurveTo(12, -34, 16, -18, 0, 0); bm.closePath(); bm.stroke(); bm.fill();
+    bm.fillStyle = '#fff'; bm.beginPath(); bm.arc(0, -22, 5, 0, Math.PI * 2); bm.fill();
+    bm.restore();
+    text(`${pin.emoji} ${pin.name}`, pin.x, pin.z + 5, 13, '#bfe6ff');
+  }
   bm.save(); bm.translate(X(p.x), X(p.z)); bm.rotate(Math.atan2(Math.sin(P.facing), -Math.cos(P.facing)));
   bm.fillStyle = '#ffd23f'; bm.strokeStyle = '#000'; bm.lineWidth = 3;
   bm.beginPath(); bm.moveTo(0, -12); bm.lineTo(8, 9); bm.lineTo(0, 4); bm.lineTo(-8, 9); bm.closePath(); bm.stroke(); bm.fill();
   bm.restore();
 }
+// 미니맵을 누르면 큰 지도가 열린다. 큰 지도를 누르면 그곳(가까운 장소가 있으면 그 장소)에 핀을 꽂는다
+document.querySelector('.map-wrap').addEventListener('click', () => { sfx.unlock(); togglePanel('mapPanel'); });
+$('bigmap').addEventListener('click', (e) => {
+  if (P.area !== 'city') { toast('던전 밖에서 쓸 수 있어요.'); return; }
+  const r = $('bigmap').getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * MAP_M * 2 - MAP_M; const z = ((e.clientY - r.top) / r.height) * MAP_M * 2 - MAP_M;
+  let near = null; let nd = 7;
+  for (const it of finderList()) { const d = Math.hypot(it.x - x, it.z - z); if (d < nd) { nd = d; near = it; } }
+  if (near) { setPin(near); return; }
+  if (heightAt(x, z) < SEA_Y - 0.3) { toast('🌊 거긴 바다예요.'); return; }
+  setPin({ name: `${zoneAt(x, z)} 쪽`, emoji: '📌', x, z });
+});
+$('mapSearch').addEventListener('input', renderFinder);
+$('mapSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('mapList').querySelector('.fchip:not(.off)')?.click(); } });
+$('pinHud').addEventListener('click', () => clearPin('📍 길 안내를 껐어요.'));
+$('pkHud').addEventListener('click', () => { if (pk.on) endParkour('🏃 파쿠르를 그만뒀어요.'); });
 
 // ================= 설정 =================
 function renderBadge() {
@@ -2470,6 +2791,8 @@ function step(dt) {
     if (keys.has('d') || keys.has('arrowright')) mx -= 1;
     if (joy.x || joy.y) { mx = -joy.x; mz = -joy.y; }
   }
+  if (P.area === 'city') parkour.update(elapsed);
+  if (P.ride) { if (P.ride === 'car') driveCar(dt, mx, mz); seatRider(dt); } else {
   const mag = Math.min(1, Math.hypot(mx, mz));
   const run2 = keys.has('shift') || autoRun || (isTouch && mag > 0.92);
   const agiMul = 1 + Math.min(0.3, 0.015 * (stat('agi') - 1)) + buffVal('spd');
@@ -2487,11 +2810,28 @@ function step(dt) {
   if (P.area === 'dungeon' && D?.slippery && P.onGround) { const k = Math.min(1, dt * 2.6); P.vx += (wx - P.vx) * k; P.vz += (wz - P.vz) * k; } else { P.vx = wx; P.vz = wz; }
   if (P.dashT > 0) { P.dashT -= dt; P.vx = P.dashX * 25; P.vz = P.dashZ * 25; if (P.dashT <= 0) { P.vx *= 0.3; P.vz *= 0.3; } }
   const prev = lp();
+  const nearPk = P.area === 'city' && Math.hypot(prev.x - PARKOUR.x, prev.z - PARKOUR.z) < PARKOUR.r + 5;
+  if (nearPk && P.plat?.move && P.onGround) player.position.z += P.plat.dz; // 움직이는 발판이 나를 싣고 간다
   player.position.x += P.vx * dt; player.position.z += P.vz * dt;
   const moving = mag > 0.08 || P.dashT > 0 ? Math.hypot(P.vx, P.vz) : 0;
   resolveCollisions(player.position, prev.x, prev.z);
+  const y0 = player.position.y;
+  if (nearPk) { // 발판 옆면은 막힌다 (발이 윗면 가까이 닿으면 올라선다)
+    for (const p of parkour.platforms) {
+      if (y0 >= p.top - 0.55 || y0 + 1.6 <= p.bot) continue;
+      [player.position.x, player.position.z] = pushOut(player.position.x, player.position.z, 0.4, [p]);
+    }
+  }
   const { x: lx, z: lz } = lp();
-  const g = groundAt(lx, lz);
+  let g = groundAt(lx, lz); let plat = null;
+  if (nearPk) {
+    for (const p of parkour.platforms) {
+      const inside = p.r !== undefined ? Math.hypot(lx - p.x, lz - p.z) <= p.r + 0.18 : Math.abs(lx - p.x) <= p.hw + 0.18 && Math.abs(lz - p.z) <= p.hd + 0.18;
+      if (!inside) continue;
+      if (p.top <= y0 + 0.55) { if (p.top > g) { g = p.top; plat = p; } }
+      else if (P.vy > 0 && y0 < p.bot && y0 + 2.9 > p.bot) P.vy = -1; // 머리가 발판 밑에 닿았다
+    }
+  }
   P.vy -= 30 * dt;
   player.position.y += P.vy * dt;
   if (player.position.y <= g) {
@@ -2499,6 +2839,11 @@ function step(dt) {
     player.position.y = g; P.vy = 0; P.onGround = true;
   } else if (player.position.y > g + 0.3) P.onGround = false;
   else if (P.vy <= 0) { player.position.y = g; P.vy = 0; P.onGround = true; } // 내리막에서 붙어 걷기
+  P.plat = P.onGround ? plat : null;
+  if (P.plat?.bounce) { // 통통 발판
+    P.vy = P.plat.bounce; P.onGround = false; P.plat.squash = 1; P.plat = null;
+    sfx.boing(); burst(player.position.clone(), '#7fe0ff', 8, 4);
+  }
   let diff = P.facing - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * 14);
@@ -2515,6 +2860,8 @@ function step(dt) {
   ub.rotation.x += (lean - ub.rotation.x) * Math.min(1, dt * (P.dashT > 0 ? 30 : 10));
   if (P.busy && !P.work) { player.userData.armR.rotation.x = -1.3 + Math.sin(elapsed * 6) * 0.08; player.userData.armL.rotation.x = -1.2; }
   if (moving && P.onGround) { P.stepT += dt * moving; if (P.stepT > 2.6) { P.stepT = 0; sfx.step(); } }
+  }
+  const { x: lx, z: lz } = lp();
 
   // 상호작용 안내
   currentTarget = canAct() ? nearestInteractable() : null;
@@ -2522,17 +2869,21 @@ function step(dt) {
   const showT = Boolean(t && !ghost);
   if (showT) {
     $('prompt').classList.remove('hidden');
+    $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave'); // 늘 하던 일은 작게
     setText('promptText', t.kind === 'node' ? `${t.label} (${isTouch ? '⚔️' : '클릭'})` : t.label);
   } else $('prompt').classList.add('hidden');
-  targetMark.visible = showT;
-  if (showT) {
+  targetMark.visible = showT && t.kind !== 'leave';
+  if (targetMark.visible) {
     if (t.kind === 'node') targetMark.position.set(t.node.x + ox(), t.node.y + (t.node.type === 'tree' ? 5.4 : 2.6), t.node.z);
     else if (t.kind === 'npc') targetMark.position.set(t.npc.mesh.position.x, t.npc.mesh.position.y + 4.5, t.npc.mesh.position.z);
     else if (t.kind === 'chest') targetMark.position.set(t.chest.x + DUNGEON_X, 2.2, t.chest.z);
+    else if (t.kind === 'car') targetMark.position.set(car.x, car.mesh.position.y + 3.2, car.z);
+    else if (t.kind === 'tram') targetMark.position.set(city.tram.position.x, 5.4, city.tram.position.z);
     else targetMark.position.set(player.position.x, player.position.y + 3.7, player.position.z);
     targetMark.position.y += Math.sin(elapsed * 6) * 0.12;
   }
   document.body.classList.toggle('panel-open', PANELS.some((id) => panelOpen(id)));
+  autoCamLock();
   if (dialogNpc && Math.hypot(dialogNpc.x - lx, dialogNpc.z - lz) > 6.5) closeDialog();
   if (panelOpen('placePanel') && placeId && (P.area !== 'city' || Math.hypot(PLACES[placeId].x - lx, PLACES[placeId].z - lz) > 6)) $('placePanel').classList.add('hidden');
 
@@ -2559,7 +2910,11 @@ function step(dt) {
 
   if (P.area === 'city') {
     residents.update(dt, hour, elapsed, { x: lx, z: lz }, onGreet, camera.position);
-    city.update(dt, elapsed, night, { x: lx, z: lz }, () => { sfx.bell(); });
+    city.update(dt, elapsed, night, P.ride === 'tram' ? null : { x: lx, z: lz }, () => { sfx.bell(); });
+    if (P.ride === 'tram') seatRider(dt);
+    car.mesh.userData.lamp.emissiveIntensity = 0.3 + night * 3.2;
+    updateParkour(dt, lx, lz);
+    updatePin(lx, lz);
     // 별조각
     for (let i = orbs.length - 1; i >= 0; i--) {
       const o = orbs[i];
@@ -2630,6 +2985,7 @@ function step(dt) {
     grassField?.update(elapsed);
     water?.update(elapsed);
   } else if (D) {
+    $('pinHud').classList.add('hidden');
     residents.update(dt, hour, elapsed, FAR_AWAY, null);
     updateMonsters(dt);
     updateArena(dt);
@@ -2806,7 +3162,7 @@ else setTimeout(() => toast('📜 오른쪽 위 퀘스트와 노란 빛기둥을
 // 테스트용
 window.__game = {
   scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get job() { return job; }, run, colliders, PLACES, GATE_SPOT,
+  get D() { return D; }, get job() { return job; }, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, keys,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
   errors: [],

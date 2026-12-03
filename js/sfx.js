@@ -68,5 +68,7 @@ export const sfx = {
   spin() { noise(0.3, 0.2, 2200); tone(300, 0.3, 'sawtooth', 0.05, 400); },
   shoot() { tone(500, 0.2, 'square', 0.04, -300); },
   chest() { [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.1, 0, i * 0.07)); },
+  honk() { tone(392, 0.16, 'square', 0.06); tone(494, 0.16, 'square', 0.06); tone(392, 0.22, 'square', 0.06, 0, 0.2); tone(494, 0.22, 'square', 0.06, 0, 0.2); },
+  boing() { tone(220, 0.32, 'sine', 0.14, 520); tone(440, 0.2, 'triangle', 0.06, 500, 0.04); },
   fail() { tone(300, 0.2, 'sawtooth', 0.07, -120); tone(200, 0.3, 'sawtooth', 0.07, -80, 0.15); },
 };

@@ -900,6 +900,11 @@ export function buildCity(parent, rng) {
     for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 0.08), win.a); w.position.set(0, 1.9, s * 3.22); tram.add(w); const l = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), st.bulb); l.position.set(0, 0.95, s * 3.3); tram.add(l); }
     for (const z of [-2, 2]) for (const s of [-1, 1]) { const w = cyl(0.36, 0.36, 0.2, '#2a2a33', 12); w.rotation.z = Math.PI / 2; w.position.set(s * 1.0, 0.36, z); tram.add(w); }
     put(tram, cyl(0.04, 0.04, 1.4, '#333', 5), 0, 3.6, 0);
+    // 지붕 위 자리 (내가 탈 수 있다): 긴 의자와 난간
+    put(tram, box(1.7, 0.16, 0.62, '#a8703f'), 0, 3.38, -1.25); put(tram, box(1.7, 0.6, 0.12, '#a8703f'), 0, 3.72, -1.58);
+    for (const s of [-1, 1]) { put(tram, box(0.1, 0.42, 0.5, '#5a3a2a'), s * 0.75, 3.18, -1.25); }
+    for (const s of [-1, 1]) { put(tram, box(0.07, 0.07, 6.2, '#fff8e8'), s * 1.12, 3.5, 0); for (let i = -3; i <= 3; i++) put(tram, box(0.07, 0.55, 0.07, '#fff8e8'), s * 1.12, 3.24, i * 1.0); }
+    for (const s of [-1, 1]) put(tram, box(2.3, 0.07, 0.07, '#fff8e8'), 0, 3.5, s * 3.1);
     tram.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   }
   parent.add(tram);
@@ -945,7 +950,7 @@ export function buildCity(parent, rng) {
       if (tramSt.wait > 0) tramSt.wait -= dt;
       else if (!blocked) {
         const before = tramSt.t;
-        tramSt.t += (5.5 * dt) / len;
+        tramSt.t += (5.5 * (tramSt.boost ?? 1) * dt) / len; // 내가 타면 조금 빨라진다
         for (const s of STOPS) if (before < s && tramSt.t >= s) tramSt.wait = 4;
         if (tramSt.t >= 1) { tramSt.t = 0; tramSt.seg = (tramSt.seg + 1) % 4; }
       }

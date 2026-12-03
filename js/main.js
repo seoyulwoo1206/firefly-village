@@ -3015,6 +3015,7 @@ function mapWorldAt(clientX, clientY) {
 }
 function drawBigMap() {
   if (!panelOpen('mapPanel')) return;
+  setText('mapHere', P.area === 'city' ? `📍 지금 ${zoneAt(lp().x, lp().z)}` : `📍 지금 ${$('mapLabel').textContent}`);
   fitBigMap(); clampMapView();
   const W = bmC.width; const zm = mapView.zoom;
   const cssW = bmC.getBoundingClientRect().width || 570;
@@ -3430,7 +3431,6 @@ function step(dt) {
         const first = lastZone === '';
         lastZone = z;
         setText('mapLabel', z);
-        if (!first || elapsed > 2) { const e = $('zone'); e.textContent = `📍 ${z}`; e.classList.add('hidden'); void e.offsetWidth; e.classList.remove('hidden'); }
       }
     }
     hpRegen += dt;

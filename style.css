@@ -455,3 +455,4 @@ body.is-touch .prompt, body.is-touch .build-hint { bottom: 62px; }
   body.is-touch .toasts { bottom: 236px; }
   body.is-touch .quests { max-width: 150px; }
 }
+.account { white-space: nowrap; }

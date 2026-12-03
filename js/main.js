@@ -19,7 +19,7 @@ import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js';
 import { cloud } from './cloud.js';
-import { buildParkour, PARKOUR, levelNote } from './parkour.js';
+import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=3.9';
 import { makeCar } from './vehicles.js';
 
 // ================= 저장 =================
@@ -1746,7 +1746,7 @@ function finishParkour() {
     if (pk.on || P.area !== 'city' || parkour.level !== lv) return;
     setParkourLevel(next); redrawMapImage(); persist();
     const near = Math.hypot(lp().x - PARKOUR.x, lp().z - PARKOUR.z) < PARKOUR.r + 4;
-    if (near && !P.ride) { player.position.set(parkour.start.x + ox(), heightAt(parkour.start.x, parkour.start.z), parkour.start.z - 2.2); P.vy = 0; P.vx = 0; P.vz = 0; P.snapCam = true; }
+    if (near && !P.ride) { const s = parkour.start; const f = parkour.first; player.position.set(s.x + ox(), heightAt(s.x, s.z), s.z); P.vy = 0; P.vx = 0; P.vz = 0; P.facing = Math.atan2(f.x - s.x, f.z - s.z); player.rotation.y = P.facing; cam.yaw = P.facing; P.snapCam = true; }
     sfx.door(); burst(above(1), '#ff9f1a', 18, 6);
     banner(`🔥 ${next}단계 코스가 나타났어요!`, levelNote(next));
   }, 2600);

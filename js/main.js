@@ -302,7 +302,7 @@ const P = {
   vx: 0, vz: 0, dashT: 0, dashX: 0, dashZ: 0, spinT: 0, hazCd: 0, slow: 0, work: null, cd: { dash: 0, spin: 0, bolt: 0 },
 };
 player.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-const parcel = box(0.62, 0.5, 0.42, '#c9914f'); parcel.position.set(0, 1.35, -0.55); parcel.visible = false; player.userData.body.add(parcel);
+const parcel = box(0.62, 0.5, 0.42, '#c9914f'); parcel.scale.setScalar(0.8); parcel.position.set(0, 0.5, -0.52); parcel.visible = false; player.userData.torso.add(parcel);
 { const tape = box(0.64, 0.1, 0.44, '#e2533f'); tape.position.y = 0; parcel.add(tape); }
 const cam = { yaw: Math.PI, pitch: 0.42, dist: isTouch ? 12 : 13 };
 
@@ -1210,6 +1210,10 @@ if (isTouch) {
   $('touchUI').classList.remove('hidden');
   $('help').querySelector('.help-grid').classList.add('hidden');
   $('prompt').querySelector('kbd').textContent = '✋';
+  // 메뉴 버튼(☰)을 눌러야 단축 버튼이 펼쳐진다 (화면을 덜 가리게)
+  $('moreBtn').addEventListener('click', () => { sfx.unlock(); document.body.classList.toggle('quick-open'); });
+  document.querySelector('.quick').addEventListener('click', () => document.body.classList.remove('quick-open'));
+  canvas.addEventListener('pointerdown', () => document.body.classList.remove('quick-open'));
   $('buildHint').querySelector('span').textContent = '↻로 돌리고, 걸어서 옮긴 뒤 "여기에 짓기"';
   const base = $('joy'); const knob = $('knob');
   let jid = null;
@@ -1219,7 +1223,8 @@ if (isTouch) {
     let y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     joy.x = x; joy.y = y;
-    knob.style.transform = `translate(${x * 40}px, ${y * 40}px)`;
+    const kr = r.width * 0.3;
+    knob.style.transform = `translate(${x * kr}px, ${y * kr}px)`;
   };
   base.addEventListener('pointerdown', (e) => { sfx.unlock(); jid = e.pointerId; base.setPointerCapture(jid); setJoy(e); });
   base.addEventListener('pointermove', (e) => { if (e.pointerId === jid) setJoy(e); });

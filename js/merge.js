@@ -30,6 +30,21 @@ function pushGeometry(bucket, geo, matrix) {
     }
   }
   bucket.P.push(P); bucket.N.push(N); bucket.count += pos.count;
+  // 무늬 재질: 월드 좌표를 면 방향에 맞춰 펴서 UV로 쓴다 (지붕은 경사를 따라 편다)
+  const tri = bucket.material.userData?.tri;
+  if (tri) {
+    const U = new Float32Array(pos.count * 2); const k = 1 / tri; const slope = bucket.material.userData.slope;
+    for (let i = 0; i < pos.count; i++) {
+      const x = P[i * 3]; const y = P[i * 3 + 1]; const z = P[i * 3 + 2];
+      const nx = N[i * 3]; const ny = N[i * 3 + 1]; const nz = N[i * 3 + 2];
+      const ax = Math.abs(nx); const ay = Math.abs(ny); const az = Math.abs(nz);
+      let u; let v;
+      if (slope && ay > 0.25 && ay < 0.985) { const hl = Math.hypot(nx, nz); const dx = nx / hl; const dz = nz / hl; u = z * dx - x * dz; v = -(x * dx + z * dz) / ay; }
+      else if (ay >= ax && ay >= az) { u = x; v = z; } else if (ax >= az) { u = z; v = y; } else { u = x; v = y; }
+      U[i * 2] = u * k; U[i * 2 + 1] = v * k;
+    }
+    (bucket.U ??= []).push(U);
+  }
   if (g !== geo) g.dispose();
 }
 
@@ -40,6 +55,11 @@ function bucketMesh(b) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (b.U) {
+    const U = new Float32Array(b.count * 2); let q = 0;
+    for (const u of b.U) { U.set(u, q); q += u.length; }
+    geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  }
   const mesh = new THREE.Mesh(geo, b.material);
   mesh.castShadow = b.cast; mesh.receiveShadow = b.receive;
   return mesh;

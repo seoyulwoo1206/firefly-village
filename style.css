@@ -415,3 +415,43 @@ body.is-touch #statBtn kbd, body.is-touch #mapBtn kbd { display: none; }
   .d-choices { flex-direction: row; flex-wrap: wrap; margin-bottom: 6px; }
   .d-choices button { flex: 1 1 30%; font-size: .9rem; padding: 7px 8px; text-align: center; }
 }
+
+/* ===== v3.2: 폰에서 버튼이 화면을 덜 가리게 ===== */
+.more-btn { display: none; }
+body.is-touch .more-btn { display: inline-flex; align-items: center; justify-content: center; }
+body.is-touch.quick-open .more-btn { background: #ffd23f; color: #2a1a00; }
+/* 단축 버튼은 ☰를 눌렀을 때만 펼친다 */
+body.is-touch .bottom { left: 0; right: 0; transform: none; justify-content: center; pointer-events: none; bottom: 8px; }
+body.is-touch .bottom > * { pointer-events: auto; }
+body.is-touch .quick { display: none; position: fixed; top: 54px; right: 10px; padding: 8px; gap: 6px; border-radius: 14px; background: rgba(18,14,30,.92); border: 2px solid rgba(255,230,138,.45); z-index: 30; grid-template-columns: repeat(3, 44px); }
+body.is-touch.quick-open .quick { display: grid; }
+body.is-touch .qbtn { width: 44px; height: 44px; font-size: 1.2rem; }
+/* 아이템 칸은 작고 반투명하게 */
+body.is-touch .hotbar { padding: 4px; gap: 4px; border-radius: 12px; background: rgba(18,14,30,.4); }
+body.is-touch .slot { width: 38px; height: 38px; font-size: 1.15rem; border-radius: 10px; border-width: 1.5px; }
+body.is-touch .slot .cnt { font-size: .66rem; right: 3px; }
+/* 조작 버튼: 작게, 화면 아래 모서리에 붙이고 반투명하게 */
+body.is-touch .touch .joy { left: 14px; bottom: 14px; width: 104px; height: 104px; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.3); }
+body.is-touch .knob { left: 30px; top: 30px; width: 40px; height: 40px; background: rgba(255,255,255,.7); }
+body.is-touch .tbtns { right: 10px; bottom: 12px; gap: 6px; grid-template-columns: 40px 40px 54px 50px; }
+body.is-touch .tbtn { width: 50px; height: 50px; font-size: 1.25rem; background: rgba(26,22,38,.4); border-color: rgba(255,255,255,.3); }
+body.is-touch #tAttack { width: 54px; height: 54px; font-size: 1.4rem; }
+body.is-touch .tbtn.small, body.is-touch #tDash, body.is-touch #tSpin, body.is-touch #tBolt, body.is-touch #tRun, body.is-touch #tCam, body.is-touch #tInteract { width: 40px; height: 40px; font-size: 1rem; }
+body.is-touch .tbtn.on { background: #ffd23f; }
+body.is-touch .prompt, body.is-touch .build-hint { bottom: 62px; }
+@media (max-height: 500px) {
+  body.is-touch .quests { right: 300px; }
+  body.is-touch .touch .joy { bottom: 14px; }
+  body.is-touch .tbtns { right: 10px; bottom: 12px; gap: 6px; grid-template-columns: 40px 40px 54px 50px; }
+}
+/* 세로로 든 폰: 아이템 칸이 맨 아래, 조작 버튼은 그 위 */
+@media (max-width: 640px) {
+  body.is-touch .bottom { flex-direction: row; }
+  body.is-touch #modeBadge { display: none; }
+  body.is-touch .hud { width: 176px; }
+  body.is-touch .touch .joy { bottom: 64px; }
+  body.is-touch .tbtns { bottom: 62px; }
+  body.is-touch .prompt, body.is-touch .build-hint { bottom: 186px; }
+  body.is-touch .toasts { bottom: 236px; }
+  body.is-touch .quests { max-width: 150px; }
+}

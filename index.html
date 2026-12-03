@@ -28,7 +28,6 @@
     </div>
     <div class="hud-rank"><span id="hRank">새내기 주민</span><span id="hBuffs" class="buffs"></span></div>
   </div>
-  <div id="zone" class="zone hidden"></div>
   <div id="dunHud" class="dun-hud hidden"></div>
   <div id="bossBar" class="boss-bar hidden"><span id="bossName"></span><div class="meter"><div id="bossFill" class="fill hp"></div></div></div>
   <!-- 왼쪽 알림 칩: 배달, 파쿠르, 길 안내, 화면 고정 -->
@@ -141,7 +140,7 @@
 
   <!-- 지도 -->
   <aside id="mapPanel" class="panel side-panel map-panel hidden">
-    <div class="panel-head"><h2>🗺️ 반딧불 섬 지도</h2><button class="x" data-close="mapPanel" type="button">✕</button></div>
+    <div class="panel-head"><h2>🗺️ 반딧불 섬 지도</h2><span id="mapHere" class="map-here"></span><button class="x" data-close="mapPanel" type="button">✕</button></div>
     <div class="map-cols">
       <div class="map-main">
         <div class="map-view">

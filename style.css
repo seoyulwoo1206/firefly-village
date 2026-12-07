@@ -319,6 +319,15 @@ body.is-touch #runBtn, body.is-touch #camBtn { display: none; }
 .place-sub .open { color: #1d6b26; } .place-sub .closed { color: var(--bad); }
 #placePanel { border-color: #9a4a0c; }
 #placePanel .panel-head { background: linear-gradient(#f08a2c, #c9610f); }
+#villaPanel { border-color: #14728a; }
+#villaPanel .panel-head { background: linear-gradient(#2fb5c9, #14728a); }
+#villaPanel .shop-item > span:first-child { flex: 1; min-width: 0; }
+#villaPanel .shop-item .txt { min-width: 0; }
+#villaPanel .shop-item .meta { white-space: normal; max-width: none; }
+#villaPanel .shop-item .price { flex: none; margin-left: 8px; }
+.villa-colors { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0 6px; }
+.villa-color { width: 44px; height: 44px; border-radius: 50%; padding: 0; border: 3px solid var(--line); box-shadow: 0 3px 0 var(--line); cursor: pointer; }
+.villa-color.on { outline: 4px solid #2fb5c9; outline-offset: 2px; }
 #statPanel { border-color: #5a2f86; }
 #statPanel .panel-head { background: linear-gradient(#8a5cc4, #5a2f86); }
 #mapPanel { border-color: #1c6b6b; width: min(560px, calc(100vw - 24px)); }
@@ -603,7 +612,7 @@ body.is-touch .map-ctl button { width: 30px; height: 30px; font-size: .9rem; }
 .ward-fold { border: 2px solid var(--line); border-radius: 12px; background: #fffdf4; padding: 4px 8px; margin: 6px 0; }
 .ward-fold summary { font-weight: 900; cursor: pointer; padding: 4px 2px; font-size: .95rem; }
 @media (max-height: 520px) and (orientation: landscape) {
-  #placePanel, #statPanel { width: min(560px, calc(100vw - 150px)); }
+  #placePanel, #statPanel, #villaPanel { width: min(560px, calc(100vw - 150px)); }
   .ward-grid { grid-template-columns: repeat(5, 1fr); }
   .ward-view { width: 92px; } .ward-cv { width: 88px; height: 112px; }
   .ward-view small { display: none; }

@@ -123,7 +123,16 @@ export const ISLANDS = [
     dock: { x1: -184, x2: -155, z1: 37.6, z2: 42.4 }, boat: { x: -159, z: 35.9, yaw: Math.PI / 2 }, land: { x: -159, z: 40 },
     pois: [{ name: '별빛 관람차', x: -226, z: 20, r: 13 }, { name: '구름 롤러코스터', x: -232, z: 52, r: 14 }, { name: '통통 낙하탑', x: -200, z: 62, r: 8 }, { name: '꿈결 회전목마', x: -196, z: 22, r: 8 }, { name: '빙글 찻잔', x: -262, z: 58, r: 8 }, { name: '게임 부스 거리', x: -262, z: 20, r: 10 }, { name: '유령의 집', x: -282, z: 40, r: 8 }],
   },
+  {
+    // 아무도 살지 않는 작은 섬. 가운데 평평한 터에 내 별장을 짓는다 (js/villa.js)
+    id: 'lone', name: '파도소리 무인도', emoji: '🏝️', x: 140, z: -205, r: 44, seed: 5.6, base: 1.0, stars: 0, lv: 1,
+    desc: '아무도 없는 섬 · 내 별장 터',
+    dock: { x1: 84, x2: 106, z1: -205.4, z2: -200.6 }, boat: { x: 88, z: -198.9, yaw: -Math.PI / 2 }, land: { x: 88, z: -201.8 },
+    pois: [{ name: '내 별장 터', x: 146, z: -201, r: 19 }, { name: '조개 해변', x: 172, z: -221, r: 9 }, { name: '바람 언덕', x: 128, z: -231, r: 8 }],
+  },
 ];
+// 무인도 별장 터 (가운데가 평평하다)
+export const VILLA_PLOT = { x: 146, z: -201, y: 1.7, r: 19 };
 // 부두 바다 쪽 방향 (+1: 동쪽이 바다, -1: 서쪽이 바다)
 for (const I of ISLANDS) I.seaSide = I.boat.x > (I.dock.x1 + I.dock.x2) / 2 ? 1 : -1;
 // 섬 던전 입구 (rot: 입구가 열린 방향)
@@ -137,7 +146,7 @@ Object.assign(GATES, {
 export const SKY = { id: 'sky', name: '구름 하늘섬', emoji: '☁️', x: -190, z: -170, y: 64, r: 18, lv: 20, stars: 5, gate: { x: -182, z: -180, rot: -0.6 } };
 export const ISLAND_GATES = ['boo', 'spore', 'tomb', 'gale'];
 for (const I of ISLANDS) {
-  I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -232, z: 40 } : { x: 182, z: 152 };
+  I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -232, z: 40 } : I.id === 'lone' ? { x: 128, z: -231 } : { x: 182, z: 152 };
   if (I.id === 'dune') I.oasis = { x: 160, z: 192, r: 6.5 };
   if (I.id === 'shroom') I.oasis = { x: -82, z: 228, r: 4.5 };
 }
@@ -171,10 +180,14 @@ function islandH(I, x, z) {
     h += ridge * ridge * 3.2 * smooth(0.25, 0.65, n) + 1.2 * smooth(16, 6, hd);
   } else if (I.id === 'fun') {
     h += Math.max(0, fbm2(x * 0.04, z * 0.04 + 3) - 0.5) * 2; // 놀이공원은 거의 평평하게
+  } else if (I.id === 'lone') {
+    // 낮은 모래 둔덕 + 바람 언덕, 가운데 별장 터는 평평하게
+    h += Math.max(0, fbm2(x * 0.07 + 2, z * 0.07 + 5) - 0.42) * 2.4 + 4.2 * smooth(11, 2, hd);
+    h = VILLA_PLOT.y + (h - VILLA_PLOT.y) * smooth(VILLA_PLOT.r, VILLA_PLOT.r + 7, Math.hypot(x - VILLA_PLOT.x, z - VILLA_PLOT.z));
   } else {
     h += 10 * smooth(28, 2, hd) + Math.max(0, fbm2(x * 0.05, z * 0.05 + 9) - 0.45) * 5;
   }
-  if (I.id !== 'fun') h += Math.max(0, fbm2(x * 0.028 + I.seed * 3, z * 0.028) - 0.48) * 7; // 넓어진 섬에 낮은 언덕
+  if (I.id !== 'fun' && I.id !== 'lone') h += Math.max(0, fbm2(x * 0.028 + I.seed * 3, z * 0.028) - 0.48) * 7; // 넓어진 섬에 낮은 언덕
   if (I.oasis) { const o = Math.hypot(x - I.oasis.x, z - I.oasis.z); h = h * smooth(I.oasis.r - 1, I.oasis.r + 5, o) + (0.35 - 1.1 * smooth(I.oasis.r, I.oasis.r - 2.5, o)) * (1 - smooth(I.oasis.r - 1, I.oasis.r + 5, o)); }
   // 부두 근처와 던전 입구 앞은 평평하게
   h = 0.55 + (h - 0.55) * smooth(1.5, 10, rectDist(x, z, I.dock));
@@ -209,6 +222,7 @@ export function createIslandTerrain(parent, I) {
     dune: { a: '#f0cf86', b: '#e2b066', hi: '#d99a55', beach: '#f6e2ae', dirt: '#c9925a' },
     wind: { a: '#72cf5c', b: '#55b34c', hi: '#a8d86a', beach: '#efe0aa', dirt: '#b99a62' },
     fun: { a: '#7fd36a', b: '#66c25a', hi: '#f4c9e0', beach: '#f4e4b4', dirt: '#e8d6b8' },
+    lone: { a: '#7ccf62', b: '#5fb95a', hi: '#a9dc74', beach: '#fbeec2', dirt: '#e6d3a0' },
   }[I.id];
   const ca = new THREE.Color(T.a); const cb = new THREE.Color(T.b); const chi = new THREE.Color(T.hi); const cbeach = new THREE.Color(T.beach);
   const seabed = new THREE.Color('#c9c08a'); const green = new THREE.Color('#5fbf55'); const petal = [new THREE.Color('#ff7eb6'), new THREE.Color('#ffd84a'), new THREE.Color('#ffffff'), new THREE.Color('#b78bff')];
@@ -224,6 +238,12 @@ export function createIslandTerrain(parent, I) {
     if (I.id === 'wind' && h > 4) c.lerp(chi, Math.min(1, (h - 4) / 6) * 0.5);
     if (I.id === 'wind' && noise3(x * 0.3, 7, z * 0.3) > 0.68 && h > 0.8) c.lerp(petal[Math.floor(noise3(x * 0.9, 2, z * 0.9) * 4) % 4], 0.65);
     if (I.oasis) { const o = Math.hypot(x - I.oasis.x, z - I.oasis.z); if (I.id === 'dune' && o < I.oasis.r + 7) c.lerp(green, smooth(I.oasis.r + 7, I.oasis.r + 1, o)); }
+    if (I.id === 'lone') { // 넓은 모래사장, 별장 터에서 부두로 가는 모랫길
+      if (h > 3.4) c.lerp(chi, Math.min(1, (h - 3.4) / 2) * 0.6);
+      c.lerp(cbeach, smooth(1.75, 1.15, h));
+      const pd = distSeg(x, z, VILLA_PLOT.x + I.seaSide * 8, VILLA_PLOT.z, I.seaSide > 0 ? I.dock.x1 + 2 : I.dock.x2 - 2, (I.dock.z1 + I.dock.z2) / 2);
+      if (pd < 2.2 && h > 0.5) c.lerp(new THREE.Color(T.dirt), smooth(2.2, 1.2, pd) * 0.85);
+    }
     if (h < 1.0) c.lerp(cbeach, smooth(1.0, 0.5, h));
     if (h < SEA_Y) c.lerp(seabed, 0.6);
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
@@ -244,6 +264,7 @@ export function islandMapTint(x, z, h) {
   if (I.id === 'dune') return h > 2.2 ? '#e0b56e' : '#f0d290';
   if (I.id === 'shroom') return noise3(x * 0.05, 4, z * 0.05) > 0.62 ? '#9a86d8' : '#5bb98e';
   if (I.id === 'fun') return Math.abs(Math.hypot(x - I.x, z - I.z) - 20) < 3 ? '#f4c9e0' : '#86d872';
+  if (I.id === 'lone') return h < 1.5 ? '#f6e6b0' : h > 3.6 ? '#a4d670' : '#7fd066';
   return h > 5 ? '#9ccf6a' : '#78cc5e';
 }
 

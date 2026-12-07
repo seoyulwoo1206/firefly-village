@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY } from './world.js?v=4.11';
+import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY } from './world.js?v=5.0';
 
 const mesh = (geo, color, opts) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, opts) : color); m.castShadow = true; m.receiveShadow = true; return m; };
 const keep = (o) => { o.userData.keep = true; return o; };
@@ -230,7 +230,7 @@ export function buildIslands(parent, rng) {
     for (let x = d.x1 + 1; x < d.x2; x += 3) for (const z of [d.z1 + 0.3, d.z2 - 0.3]) { const post = mesh(new THREE.CylinderGeometry(0.16, 0.18, 4, 8), '#7a4e28'); post.position.set(x, DOCK_Y - 1.6, z); deco.add(post); }
     for (let x = d.x1 + 0.5; x < d.x2; x += 1.1) { const line = box(0.05, 0.02, dd - 0.1, '#8a5a32'); line.position.set(x, DOCK_Y + 0.005, (d.z1 + d.z2) / 2); deco.add(line); }
   }
-  const boatColors = { fun: ['#ece6da', '#ff6fa3', '#3fa9ff'], main: ['#ece6da', '#e2533f', '#ffd23f'], shroom: ['#ece6da', '#8f6aff', '#ff7eb6'], dune: ['#ece6da', '#e08a2f', '#3fa3d6'], wind: ['#ece6da', '#2f9f6a', '#ffd84a'] };
+  const boatColors = { fun: ['#ece6da', '#ff6fa3', '#3fa9ff'], main: ['#ece6da', '#e2533f', '#ffd23f'], shroom: ['#ece6da', '#8f6aff', '#ff7eb6'], dune: ['#ece6da', '#e08a2f', '#3fa3d6'], wind: ['#ece6da', '#2f9f6a', '#ffd84a'], lone: ['#ece6da', '#2fa7c9', '#ffffff'] };
   for (const D of [HARBOR, ...ISLANDS]) {
     const b = makeBoat(...boatColors[D.id]); b.position.set(D.boat.x, SEA_Y + 0.1, D.boat.z); b.rotation.y = D.boat.yaw; live.add(b); boats[D.id] = b;
     const sign = makeLabel(D.id === 'main' ? '⛵ 배 타는 곳' : `⛵ ${D.emoji} ${D.name} ${'⭐'.repeat(D.stars ?? 0)}`, '#fff6c8', 'rgba(20,60,110,0.62)', true);
@@ -242,8 +242,8 @@ export function buildIslands(parent, rng) {
 
   // ---- 섬 공통: 해변 바위, 덤불 ----
   for (const I of ISLANDS) {
-    for (let i = 0; i < 22; i++) { const s = landSpot(I, 0.2, 1.6, 60, 1.05); if (!s || !free(s[0], s[1], 2)) continue; const k = 0.8 + rng() * 1.6; const r = makeRock(rng, I.id === 'dune' ? '#c9a77a' : '#9a9aa6'); at(r, s[0], s[1], -0.25).scale.setScalar(k); deco.add(r); colliders.push({ x: s[0], z: s[1], r: 0.75 * k, top: heightAt(s[0], s[1]) + 0.45 * k }); }
-    if (I.id !== 'dune' && I.id !== 'fun') for (let i = 0; i < 26; i++) { const s = landSpot(I, 0.8, 12); if (!s || !free(s[0], s[1], 1)) continue; const b = makeBush(rng); at(b, s[0], s[1]).scale.setScalar(0.9 + rng() * 0.6); deco.add(b); }
+    if (I.id !== 'lone') for (let i = 0; i < 22; i++) { const s = landSpot(I, 0.2, 1.6, 60, 1.05); if (!s || !free(s[0], s[1], 2)) continue; const k = 0.8 + rng() * 1.6; const r = makeRock(rng, I.id === 'dune' ? '#c9a77a' : '#9a9aa6'); at(r, s[0], s[1], -0.25).scale.setScalar(k); deco.add(r); colliders.push({ x: s[0], z: s[1], r: 0.75 * k, top: heightAt(s[0], s[1]) + 0.45 * k }); }
+    if (I.id !== 'dune' && I.id !== 'fun' && I.id !== 'lone') for (let i = 0; i < 26; i++) { const s = landSpot(I, 0.8, 12); if (!s || !free(s[0], s[1], 1)) continue; const b = makeBush(rng); at(b, s[0], s[1]).scale.setScalar(0.9 + rng() * 0.6); deco.add(b); }
     // 섬 이름 표지판 기둥
     const post = mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.2, 8), '#7a4e28'); at(post, I.land.x - I.seaSide * 6, I.land.z - 2.6, 1.1); deco.add(post);
   }

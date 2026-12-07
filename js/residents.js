@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { makeCritter, animateCritter, makeLabel, SPECIES } from './models.js';
 import { compact } from './merge.js';
-import { heightAt } from './world.js';
+import { heightAt } from './world.js?v=4.3';
 import { PLACES, SPOTS, findPath, ringPoint } from './city.js';
 import { RESIDENTS, LOOPS } from './data.js';
 

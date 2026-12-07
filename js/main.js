@@ -4,24 +4,25 @@ import { makeHumanoid, animateHumanoid, setToolLook, applyWear, makeTree, makeRo
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
-  trailDist, inRect, inCity, inFarm, isBeach,
-} from './world.js';
+  trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt,
+} from './world.js?v=4.3';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js';
+import { buildDungeon } from './dungeons.js?v=4.4';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js';
+} from './data.js?v=4.3';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js?v=4.1';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=3.9';
 import { makeCar } from './vehicles.js';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.3';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -46,7 +47,7 @@ function freshSave() {
     wear: { hat: null, face: null, neck: null, back: null, top: null, bottom: null, hair: null }, closet: [],
     buffs: {}, met: [], registered: false, rank: 0,
     bounty: { day: 0, list: [] }, dun: {}, daily: { day: 0, cook: 0, deliver: 0 }, crate: null,
-    buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [],
+    buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [], isles: { seen: [], chest: {} },
     quest: { idx: 0, prog: 0, done: [], progs: {}, pick: null },
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
@@ -75,6 +76,7 @@ function normalize(s) {
   if (!s.parkour?.bests && s.parkour?.best) pkr.bests[1] = s.parkour.best;
   pkr.max = Math.max(1, pkr.max | 0); pkr.level = Math.max(1, Math.min(pkr.max, pkr.level | 0));
   out.parkour = pkr;
+  out.isles = { seen: Array.isArray(s.isles?.seen) ? [...s.isles.seen] : [], chest: { ...(s.isles?.chest ?? {}) } };
   out.stats = newStats();
   // 미션: 예전엔 순서대로 하나씩이었다 → 끝낸 미션 목록 + 미션마다 진행도로 옮긴다
   if (!Array.isArray(out.quest.done)) out.quest = { ...out.quest, done: QUESTS.slice(0, out.quest.idx | 0).map((q) => q.id), progs: QUESTS[out.quest.idx | 0] ? { [QUESTS[out.quest.idx | 0].id]: out.quest.prog | 0 } : {}, pick: null };
@@ -186,6 +188,7 @@ let water = null;
 let city = null;
 let residents = null;
 let parkour = null; // 파쿠르 놀이터 (발판 목록)
+let isles = null; // 바다 건너 섬들 (발판·배·보물 상자)
 // 내가 몰 수 있는 꼬마 자동차
 const CAR_HOME = { x: 25.5, z: 20, yaw: Math.PI };
 const car = { mesh: null, x: CAR_HOME.x, z: CAR_HOME.z, yaw: CAR_HOME.yaw, v: 0, steer: 0, col: { x: CAR_HOME.x, z: CAR_HOME.z, r: 1.6, h: 1.6 } };
@@ -234,6 +237,11 @@ function buildWorld() {
   for (const c of city.colliders) colliders.city.push(c);
   residents = createResidents(village, colliders.city);
   setParkourLevel(save.parkour.level);
+  // 바다 건너 섬: 땅, 볼거리, 배, 채집거리
+  for (const I of ISLANDS) createIslandTerrain(village, I);
+  isles = buildIslands(village, seeded(4242));
+  for (const c of isles.colliders) colliders.city.push(c);
+  { const frng = seeded(99); for (const f of isles.forage) { const m = makeForage(f.item, frng); m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); compact(m); addNode('forage', 'city', f.x, f.z, m, 0.55, f.item); } }
   car.mesh = makeCar('#e2533f');
   car.mesh.rotation.order = 'YXZ';
   car.mesh.position.set(car.x, heightAt(car.x, car.z), car.z); car.mesh.rotation.y = car.yaw;
@@ -317,7 +325,7 @@ function buildWorld() {
 // ================= 던전 상태 =================
 const monsters = [];
 let D = null; // 지금 던전 (buildDungeon 결과)
-const run = { id: null, floor: 0, kills: 0, arena: null };
+const run = { id: null, floor: 0, kills: 0, arena: null, pitShape: null, pitCp: null };
 
 // ================= 플레이어 =================
 const player = makeHumanoid();
@@ -445,6 +453,7 @@ const pinBeacon = makeBeacon('#4ab8ff', '📍'); // 내가 지도에서 고른 �
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 가까우면 곧장, 멀면 도로망을 따라가는 길을 점 목록으로
 function planRoute(ax, az, bx, bz) {
+  { const la = landOf(ax, az); if (la !== landOf(bx, bz)) { const D = la === 'main' ? HARBOR : islandById(la); bx = D.land.x; bz = D.land.z; } } // 다른 섬이면 우선 배 타는 곳으로
   const direct = Math.hypot(bx - ax, bz - az);
   const straight = [[ax, az], [bx, bz]];
   if (direct < 14 || (!inCity(ax, az, 8) && !inCity(bx, bz, 8) && direct < 70)) return straight;
@@ -473,7 +482,7 @@ const route = { pts: [], t: 9, arrows: [], dir: 0 };
 }
 function hideRoute() { for (const a of route.arrows) a.g.visible = false; }
 function updateRoute(dt, lx, lz) {
-  if (!pin) { hideRoute(); return; }
+  if (!pin || P.ride === 'boat') { hideRoute(); return; }
   route.t += dt;
   if (route.t > 0.35) { route.t = 0; route.pts = planRoute(lx, lz, pin.x, pin.z); }
   const pts = route.pts; if (pts.length < 2) { hideRoute(); return; }
@@ -723,7 +732,7 @@ const gearTexts = () => [
   `👕 ${outfitOf().name}`,
 ];
 
-const PANELS = ['invPanel', 'buildPanel', 'placePanel', 'statPanel', 'mapPanel'];
+const PANELS = ['invPanel', 'buildPanel', 'placePanel', 'statPanel', 'mapPanel', 'ferryPanel'];
 let placeId = null;
 function togglePanel(id, show) {
   const e = $(id);
@@ -734,6 +743,7 @@ function togglePanel(id, show) {
     if (id === 'buildPanel') renderBuildList();
     if (id === 'invPanel') renderInventory();
     if (id === 'placePanel') renderPlace();
+    if (id === 'ferryPanel') renderFerry();
     if (id === 'statPanel') renderStats();
     if (id === 'mapPanel') { $('mapSearch').value = ''; renderFinder(); if (mapView.zoom > 1 && P.area === 'city') { const p = lp(); mapView.cx = p.x; mapView.cz = p.z; } drawBigMap(); requestAnimationFrame(drawBigMap); }
   }
@@ -850,6 +860,7 @@ function questProgress(q) {
   if (q.type === 'friends') return Object.values(save.npcs).filter((n) => n.friendship >= 4).length;
   if (q.type === 'floor') return save.dun[q.target]?.best ?? 0;
   if (q.type === 'meet') return save.met.length;
+  if (q.type === 'island') return save.isles.seen.length;
   if (q.type === 'do' && q.target === 'register') return save.registered ? 1 : 0;
   if (q.type === 'build' && placed.length) return q.need;
   if (q.type === 'buildCustom' && placed.some((b) => b.rec.id.startsWith('custom'))) return q.need;
@@ -915,6 +926,7 @@ function questTarget(q = currentQuest()) {
     return best ? { x: best.x, z: best.z, name: want === 'tree' ? '가까운 나무' : '가까운 바위', emoji: want === 'tree' ? '🌳' : '🪨' } : null;
   }
   if (q.type === 'build' || q.type === 'buildCustom') return { x: 36, z: 14, name: '내 집터', emoji: '🔨' };
+  if (q.type === 'island' || q.type === 'isleChest') return { x: HARBOR.land.x, z: HARBOR.land.z, name: HARBOR.name, emoji: '⛵' };
   if (q.type === 'learn') { const p = PLACES.dojo; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
   return null;
 }
@@ -1864,8 +1876,8 @@ function resolveCollisions(pos, prevX, prevZ) {
   [x, z] = pushOut(x, z, 0.45, colliders[P.area], false, pos.y);
   if (P.area === 'city') {
     const d = Math.hypot(x, z); const lim = WORLD_R + 4;
-    if (d > lim) { x *= lim / d; z *= lim / d; }
-    if (!inRect(x, z, PIER) && heightAt(x, z) < SEA_Y - 0.3) { x = prevX; z = prevZ; } // 깊은 물은 못 들어간다
+    if (d > lim && !nearIsland(x, z)) { x *= lim / d; z *= lim / d; }
+    if (!onDock(x, z) && heightAt(x, z) < SEA_Y - 0.3) { x = prevX; z = prevZ; } // 깊은 물은 못 들어간다
   } else [x, z] = clampDungeon(x, z, 0.6);
   pos.x = x + ox(); pos.z = z;
 }
@@ -1963,6 +1975,7 @@ function startRide(kind) {
 function endRide() {
   const kind = P.ride;
   if (!kind) return;
+  if (kind === 'boat') { abortVoyage(); return; }
   P.ride = null;
   player.userData.tool.visible = true; parcel.visible = Boolean(job);
   const isCar = kind === 'car';
@@ -1973,12 +1986,125 @@ function endRide() {
   for (const [ax, az] of [[side, 0], [-side, 0], [0, -(side + 1.8)], [0, side + 1.8]]) {
     const [x, z] = toWorld(base, yaw, ax, az);
     const [qx, qz] = pushOut(x, z, 0.45, colliders.city);
-    const cost = Math.hypot(qx - x, qz - z) + (!inRect(qx, qz, PIER) && heightAt(qx, qz) < SEA_Y - 0.3 ? 99 : 0);
+    const cost = Math.hypot(qx - x, qz - z) + (!onDock(qx, qz) && heightAt(qx, qz) < SEA_Y - 0.3 ? 99 : 0);
     if (!best || cost < best.cost - 0.01) best = { x: qx, z: qz, cost };
   }
   player.position.set(best.x, heightAt(best.x, best.z), best.z);
   P.vy = 0; P.onGround = true; P.facing = yaw; player.rotation.y = yaw;
   sfx.door();
+}
+
+// ================= 배 (섬 오가기) =================
+// 부두의 배에 타서 갈 곳을 고르면, 큰 섬을 빙 도는 뱃길을 따라 간다. 가는 동안 E(⏩)로 빨리 가기.
+const SAIL_SPEED = 15;
+let voyage = null; // { from, to, curve, len, s, v, fast, arriving }
+let ferryFrom = null;
+function nearDock(x, z) {
+  for (const D of ALL_DOCKS) if (Math.hypot(D.boat.x - x, D.boat.z - z) < 4.6) return D;
+  return null;
+}
+function openFerry(D) { ferryFrom = D; sfx.door(); togglePanel('ferryPanel', true); }
+function renderFerry() {
+  const D = ferryFrom; if (!D) return;
+  setText('ferryTitle', D.id === 'main' ? '⛵ 반딧불 항구' : `⛵ ${D.name} 부두`);
+  const body = $('ferryBody'); body.replaceChildren();
+  for (const T of ALL_DOCKS) {
+    if (T.id === D.id) continue;
+    const seen = T.id === 'main' || save.isles.seen.includes(T.id);
+    const secs = Math.round(voyagePath(D, T).getLength() / SAIL_SPEED);
+    body.appendChild(itemRow({
+      icon: T.id === 'main' ? '🏙️' : T.emoji, name: T.id === 'main' ? '반딧불 시로 돌아가기' : `${T.name}${seen ? '' : ' ❔'}`,
+      desc: T.id === 'main' ? '큰 섬 남쪽 항구' : T.desc, right: `${secs}초`,
+      onClick: () => startVoyage(D, T),
+    }));
+  }
+  body.appendChild(el('p', 'hint', isTouch ? '배는 공짜! 가는 동안 ⏩를 누르면 빨리 가요.' : '배는 공짜! 가는 동안 E를 누르면 빨리 가요.'));
+}
+function startVoyage(from, to) {
+  if (!canAct() || P.ride) return;
+  $('ferryPanel').classList.add('hidden');
+  if (pk.on) endParkour('⛵ 배를 타서 파쿠르를 그만뒀어요.');
+  const curve = voyagePath(from, to);
+  voyage = { from, to, curve, len: curve.getLength(), s: 0, v: 2, fast: false, arriving: false };
+  P.ride = 'boat'; P.work = null; P.dashT = 0; P.plat = null; P.vy = 0; P.vx = 0; P.vz = 0;
+  player.userData.tool.visible = false;
+  isles.boats[from.id].visible = false;
+  const b = isles.sailBoat; b.visible = true; b.rotation.set(0, from.boat.yaw, 0); b.position.set(from.boat.x, SEA_Y + 0.1, from.boat.z);
+  cam.yaw = from.boat.yaw;
+  sfx.bell();
+  sailStep(0.016);
+}
+function sailStep(dt) {
+  const V = voyage; if (!V) return;
+  const remain = V.len - V.s;
+  const want = Math.min(V.fast ? SAIL_SPEED * 4 : SAIL_SPEED, 2.5 + remain * 0.8); // 도착 전엔 천천히
+  V.v += (want - V.v) * Math.min(1, dt * (V.fast ? 3 : 1.1));
+  V.s = Math.min(V.len, V.s + V.v * dt);
+  const u = V.s / V.len;
+  const p = V.curve.getPointAt(u); const tg = V.curve.getTangentAt(u);
+  const b = isles.sailBoat;
+  const yaw = Math.atan2(tg.x, tg.z);
+  let dy = yaw - b.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  b.rotation.y += dy * Math.min(1, dt * 3.5);
+  b.rotation.z += ((-dy * 0.9) + Math.sin(elapsed * 1.6) * 0.035 - b.rotation.z) * Math.min(1, dt * 3); // 돌 때 기울고 물결에 흔들린다
+  b.rotation.x = Math.sin(elapsed * 1.3) * 0.03 - Math.min(0.06, V.v * 0.002);
+  b.position.set(p.x, SEA_Y + 0.1 + Math.sin(elapsed * 2.1) * 0.09, p.z);
+  if (b.userData.flag) b.userData.flag.rotation.y = Math.sin(elapsed * 9) * 0.25 + 0.4;
+  // 갑판 앞쪽에 서 있기
+  const [x, z] = toWorld(b.position, b.rotation.y, 0, 1.6);
+  player.position.set(x, b.position.y + 0.62, z);
+  player.rotation.y = b.rotation.y; P.facing = b.rotation.y; P.vy = 0; P.vx = 0; P.vz = 0; P.onGround = true;
+  animateHumanoid(player, 0, dt, false);
+  // 물보라
+  if (V.v > 4 && Math.random() < dt * (V.fast ? 40 : 18)) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const [wx, wz] = toWorld(b.position, b.rotation.y, side * 1.3, 2.2);
+    burst(new THREE.Vector3(wx, SEA_Y + 0.3, wz), '#ffffff', 2, 2.5);
+  }
+  if (!camLock) { let d = b.rotation.y - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 1.4); }
+  if (remain < 1.2 && !V.arriving) { V.arriving = true; fadeTo(finishVoyage); }
+}
+function finishVoyage() {
+  const V = voyage; if (!V) return;
+  abortVoyage();
+  const L = V.to.land; const face = V.to.boat.yaw + Math.PI;
+  player.position.set(L.x, heightAt(L.x, L.z), L.z);
+  P.facing = face; player.rotation.y = face; cam.yaw = face; P.snapCam = true; P.onGround = true;
+  if (V.to.id === 'main') banner('⚓ 반딧불 항구', '반딧불 시에 돌아왔어요');
+  else if (!save.isles.seen.includes(V.to.id)) {
+    save.isles.seen.push(V.to.id);
+    sfx.quest(); banner(`${V.to.emoji} ${V.to.name}`, `새 섬 발견! · ${V.to.desc}`);
+    setTimeout(() => { gainXp(30); checkQuestDone(); persist(); }, 2800); // 발견 이름이 먼저 보이게
+  } else banner(`${V.to.emoji} ${V.to.name}`, V.to.desc);
+  persist();
+}
+function abortVoyage() {
+  const V = voyage; voyage = null;
+  if (P.ride === 'boat') P.ride = null;
+  isles.sailBoat.visible = false;
+  if (V) isles.boats[V.from.id].visible = true;
+  player.userData.tool.visible = true; parcel.visible = Boolean(job);
+}
+// 섬 보물 상자: 하루에 한 번 다시 채워진다
+const ISLE_LOOT = { shroom: { coins: 45, item: '방울버섯' }, dune: { coins: 60, item: '모래 장미' }, wind: { coins: 55, item: '바람꽃' } };
+const chestOpen = (c) => save.isles.chest[c.id] === save.day;
+function openIsleChest(c) {
+  if (chestOpen(c)) { sfx.fail(); toast('🎁 오늘은 이미 열었어요. 내일 다시 채워져요.'); return; }
+  save.isles.chest[c.id] = save.day;
+  const L = ISLE_LOOT[c.id];
+  const pos = new THREE.Vector3(c.x, c.y + 1, c.z);
+  sfx.chest(); burst(pos, '#ffd23f', 26, 6); shake = 0.2;
+  addCoins(L.coins, pos); addItem(L.item, 3, true);
+  if (Math.random() < 0.5) addItem('회복 물약', 1, true);
+  gainXp(40, pos);
+  banner('🎁 섬 보물!', `✨+${L.coins} · ${ICON[L.item]}${L.item} ×3`);
+  questEvent('isleChest');
+  renderHotbar(); persist();
+}
+function updateIsles(dt, night) {
+  isles.update(elapsed, dt, night);
+  for (const c of isles.chests) { const open = chestOpen(c); c.beam.visible = !open; c.lid.rotation.x += ((open ? -1.9 : 0) - c.lid.rotation.x) * Math.min(1, dt * 6); }
+  if (panelOpen('ferryPanel') && ferryFrom) { const p = lp(); if (P.ride || Math.hypot(ferryFrom.boat.x - p.x, ferryFrom.boat.z - p.z) > 7) $('ferryPanel').classList.add('hidden'); }
 }
 
 // ================= 파쿠르 =================
@@ -2064,7 +2190,12 @@ function finderList() {
   for (const p of Object.values(PLACES)) { if (p.home && p.id !== 'home') continue; list.push({ cat: '가게·시설', name: p.name, emoji: p.emoji, x: p.x, z: p.z }); }
   list.push({ cat: '놀 거리', name: PARKOUR.name, emoji: PARKOUR.emoji, x: parkour.start.x, z: parkour.start.z });
   list.push({ cat: '놀 거리', name: '연못 낚시터', emoji: '🎣', x: POND.x, z: POND.z - POND.r - 1.5 });
-  list.push({ cat: '놀 거리', name: '바다 부두', emoji: '⚓', x: (PIER.x1 + PIER.x2) / 2, z: 123 });
+  list.push({ cat: '놀 거리', name: '바다 부두', emoji: '⚓', x: (PIER.x1 + PIER.x2) / 2, z: 120 });
+  list.push({ cat: '섬', name: HARBOR.name, emoji: '⛵', x: HARBOR.land.x, z: HARBOR.land.z, sub: '배 타는 곳' });
+  for (const I of ISLANDS) {
+    list.push({ cat: '섬', name: I.name, emoji: I.emoji, x: I.land.x, z: I.land.z, sub: I.desc });
+    for (const p of I.pois) list.push({ cat: '섬', name: p.name, emoji: '📍', x: p.x, z: p.z, sub: I.name });
+  }
   list.push({ cat: '놀 거리', name: '내 집터', emoji: '🔨', x: (LOT.x1 + LOT.x2) / 2, z: (LOT.z1 + LOT.z2) / 2 });
   // 재료 구하는 곳: 그쪽에서 가장 가까운 나무·바위
   for (const [name, emoji, type, ax, az] of [['속삭임 숲', '🌲', 'tree', -66, 2], ['돌무지 언덕', '🪨', 'rock', 70, 8]]) {
@@ -2143,6 +2274,7 @@ function nearestInteractable() {
   const { x, z } = lp();
   let best = null; let bestD = Infinity;
   const consider = (d, obj) => { if (d < bestD) { bestD = d; best = obj; } };
+  if (P.ride === 'boat') return { kind: 'boatfast', label: voyage?.fast ? '⛵ 빨리 가는 중…' : '⏩ 빨리 가기' };
   if (P.ride) return { kind: 'leave', label: P.ride === 'car' ? '🚗 차에서 내리기' : '🚋 전차에서 내리기' };
   if (P.area === 'city') {
     { const d = Math.hypot(car.x - x, car.z - z); if (d < 3.7) consider(d - 2.4, { kind: 'car', label: '🚗 차 타기' }); }
@@ -2161,7 +2293,12 @@ function nearestInteractable() {
     }
     const dp = Math.hypot(x - POND.x, z - POND.z) - POND.r;
     if (dp < 3.2) consider(dp + 0.6, { kind: 'fish', sea: false, label: '🎣 연못 낚시' });
-    if (inRect(x, z, PIER) && z > 121) consider(1.2, { kind: 'fish', sea: true, label: '🎣 바다낚시' });
+    if ((inRect(x, z, PIER) && z > 121) || ISLANDS.some((I) => inRect(x, z, I.dock) && Math.hypot(x - I.boat.x, z - I.boat.z) < 11)) consider(1.2, { kind: 'fish', sea: true, label: '🎣 바다낚시' });
+    { const Dk = nearDock(x, z); if (Dk) consider(Math.hypot(Dk.boat.x - x, Dk.boat.z - z) - 2.8, { kind: 'ferry', dock: Dk, label: '⛵ 배 타기' }); }
+    for (const c of isles.chests) {
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < 2.6 && Math.abs(player.position.y - c.y) < 1.6) consider(d - 1.6, { kind: 'isleChest', chest: c, label: chestOpen(c) ? '🎁 내일 다시 채워져요' : '🎁 섬 보물 상자 열기' });
+    }
     for (const [id, g] of Object.entries(GATE_SPOT)) {
       const d = Math.hypot(x - g.x, z - g.z);
       if (d < 5) consider(d - 1.5, { kind: 'gate', id, label: save.level >= DUNGEONS[id].lv ? `${DUNGEONS[id].emoji} ${DUNGEONS[id].name} 들어가기` : `🔒 ${DUNGEONS[id].name} (Lv ${DUNGEONS[id].lv}부터)` });
@@ -2182,7 +2319,7 @@ function nearestInteractable() {
   for (const n of nodes) {
     if (!n.alive || n.area !== P.area) continue;
     const d = Math.hypot(n.x - x, n.z - z) - n.col.r;
-    if (d < 2.6) consider(d, { kind: 'node', node: n, label: n.type === 'tree' ? '🪓 나무 베기' : n.type === 'rock' ? '⛏️ 돌 캐기' : `⛏️ ${n.item} 캐기` });
+    if (d < 2.6) consider(d, { kind: 'node', node: n, label: n.type === 'tree' ? '🪓 나무 베기' : n.type === 'rock' ? '⛏️ 돌 캐기' : n.type === 'forage' ? `🧺 ${ICON[n.item] ?? ''}${n.item} 따기` : `⛏️ ${n.item} 캐기` });
   }
   return best;
 }
@@ -2228,6 +2365,9 @@ function interact() {
   else if (t.kind === 'node') hitNode(t.node);
   else if (t.kind === 'car' || t.kind === 'tram') startRide(t.kind);
   else if (t.kind === 'leave') endRide();
+  else if (t.kind === 'boatfast') { if (voyage) voyage.fast = true; }
+  else if (t.kind === 'ferry') openFerry(t.dock);
+  else if (t.kind === 'isleChest') openIsleChest(t.chest);
   else if (t.kind === 'parkour') startParkour();
 }
 function faceTowards(x, z) { const p = lp(); P.facing = Math.atan2(x - p.x, z - p.z); }
@@ -2245,13 +2385,14 @@ function hitNode(n) {
   const hitPos = new THREE.Vector3(n.x + ox(), n.y + 1.2, n.z);
   if (n.type === 'tree') { sfx.chop(); burst(hitPos, '#8b5a2b', 6, 3); burst(hitPos.clone().add(new THREE.Vector3(0, 2, 0)), '#5aad55', 6, 2); }
   else if (n.type === 'rock') { sfx.mine(); burst(hitPos, '#bbbbbb', 8, 4); }
+  else if (n.type === 'forage') { sfx.pickup(); burst(hitPos, n.item === '모래 장미' ? '#ffb39a' : n.item === '바람꽃' ? '#ff9ad0' : '#c79aff', 8, 3); }
   else { sfx.crystal(); burst(hitPos, D?.T.node?.color ?? '#8fd8ff', 10, 4); }
   sparkFx(hitPos, n.type === 'tree' ? '#ffcf7a' : n.type === 'rock' ? '#ffffff' : '#8fd8ff');
   shake = 0.1;
   if (n.hp > 0) return;
   P.work = null;
   n.alive = false; n.mesh.visible = false;
-  n.respawn = n.type === 'tree' ? 60 : n.type === 'rock' ? 80 : Infinity;
+  n.respawn = n.type === 'tree' ? 60 : n.type === 'rock' ? 80 : n.type === 'forage' ? 120 : Infinity;
   if (n.type === 'tree') {
     addItem('나무', 2 + Math.floor(Math.random() * 2));
     if (Math.random() < 0.18) addItem('고대 목재', 1);
@@ -2611,7 +2752,8 @@ function attack() {
   const u = player.userData;
   if (P.area !== 'dungeon') { P.attackCd = 0.42; u.swing = 1; u.swingKind = 1; u.swingSpd = 4; sfx.swing(); slashFx(col); return; }
   // 공중에서 공격 → 내려찍기
-  if (!P.onGround && player.position.y - groundAt(lp().x, lp().z) > 0.8 && !P.plunge) {
+  const fb = floorBelow();
+  if (!P.onGround && player.position.y - fb > 0.8 && fb > -30 && !P.plunge) { // 낭떠러지 위 허공에서는 내려찍지 않는다
     P.plunge = true; P.vy = -34; P.attackCd = 0.35; u.swing = 1; u.swingKind = 3; u.swingSpd = 3; sfx.dash();
     return;
   }
@@ -2647,6 +2789,52 @@ function dashStrike(col) {
     n += 1;
   }
   if (n) landHit(n, 0.09, 0.3, 2, 'hit');
+}
+// 발밑에서 가장 가까운 바닥 (낭떠러지 발판 포함, 허공이면 -60)
+function floorBelow() {
+  const { x, z } = lp(); let g = groundAt(x, z);
+  if (P.area !== 'dungeon' || !D?.pit) return g;
+  if (D.pit.inPit(x, z)) g = -60;
+  for (const p of D.pit.platforms) {
+    if (p.off) continue;
+    const inside = p.r !== undefined ? Math.hypot(x - p.x, z - p.z) <= p.r + 0.18 : Math.abs(x - p.x) <= p.hw + 0.18 && Math.abs(z - p.z) <= p.hd + 0.18;
+    if (inside && p.top <= player.position.y + 0.1 && p.top > g) g = p.top;
+  }
+  return g;
+}
+// ---------- 낭떠러지 파쿠르: 함정, 깃발(체크포인트), 떨어지면 마지막 깃발로 ----------
+function updatePit(dt) {
+  const C = D?.pit; if (!C) return;
+  const { x, z } = lp(); const y = player.position.y;
+  const hits = C.update(elapsed, dt, { px: x, pz: z, py: y, plat: P.plat });
+  for (const h of hits) {
+    if (save.hp <= 0 || fading) break;
+    P.hurtCd = 0; hurt(Math.max(2, Math.round((3 + 2 * D.T.tier) * h.dmg)), new THREE.Vector3(h.fx + DUNGEON_X, y, h.fz));
+    if (h.kind === 'spin') { P.vy = 7; P.vx *= 0.3; P.vz *= 0.3; }
+    burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), h.kind === 'fire' ? '#ff8a2a' : '#ffffff', 10, 5);
+  }
+  if (P.onGround && y > -0.6) {
+    let cp = P.plat?.cp ? P.plat : null;
+    if (!P.plat && y > -0.1) cp = z > 0 ? C.entry : C.exit;
+    if (cp && cp !== run.pitCp) {
+      if (cp.cp) { floatText(above(), '🚩', '#bfffd0'); sfx.coin(); }
+      if (cp === C.exit && !C.crossed && run.pitCp !== C.exit) { // 처음 건넜다
+        C.crossed = true; sfx.quest();
+        const prize = 4 + run.floor * 3 + Math.round(C.d * 10);
+        addCoins(prize, above()); gainStat('agi', 6 + Math.round(C.d * 8));
+        floatText(above().add(new THREE.Vector3(0, 0.8, 0)), '🏃 돌파!', '#bfffd0');
+      }
+      run.pitCp = cp;
+    }
+  }
+  if (y < -7 && !fading && save.hp > 0) { // 떨어졌다: 마지막 깃발로
+    const c = run.pitCp ?? C.entry;
+    player.position.set(c.x + DUNGEON_X, (c.top ?? 0) + 0.05, c.z);
+    P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.lunge = null; P.plunge = false; P.onGround = true; P.plat = null;
+    P.hurtCd = 0; hurt(Math.max(3, Math.round(maxHp() * 0.1)));
+    burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), '#bfe3ff', 14, 4);
+    sfx.fail();
+  }
 }
 function plungeLand() {
   P.plunge = false;
@@ -2793,9 +2981,10 @@ function enterDungeon(id, floor = 1) {
   const T = DUNGEONS[id];
   run.id = id; run.floor = floor; run.kills = 0;
   run.arena = id === 'arena' ? { wave: 0, total: 3, timer: 2.2, done: false } : null;
-  D = buildDungeon(dungeon, id, floor);
+  D = buildDungeon(dungeon, id, floor, { avoidShape: run.pitShape }); // 층마다 낭떠러지 길 모양이 바뀐다
+  run.pitShape = D.pit?.shape ?? run.pitShape; run.pitCp = D.pit?.entry ?? null;
   colliders.dungeon = D.colliders;
-  D.camCols = D.colliders.filter((c) => c.hw !== undefined && c.h > 2.5); // 벽은 카메라를 바짝 당기고
+  D.camCols = D.colliders.filter((c) => c.hw !== undefined && c.h > 2.5 && !c.fence); // 벽은 카메라를 바짝 당기고
   D.camRocks = D.colliders.filter((c) => c.hw === undefined && !c.ref && c.h > 3); // 큰 바위·기둥은 조금만 당긴다
   if (T.node) {
     oreMat = new THREE.MeshStandardMaterial({ color: T.node.color, emissive: T.node.em, emissiveIntensity: 1.2, roughness: 0.15, flatShading: true });
@@ -3013,6 +3202,11 @@ function updateMonsters(dt) {
   for (const m of [...monsters]) {
     const u = m.userData;
     if (u.hp <= 0) continue;
+    if (u.falling) { // 낭떠러지로 떨어지는 중
+      u.fallV += 40 * dt; m.position.y -= u.fallV * dt; m.rotation.x += dt * 5;
+      if (m.position.y < -9) killMonster(m);
+      continue;
+    }
     if (u.boss) bossM = m;
     const dx = px - m.position.x; const dz = pz - m.position.z; const d = Math.hypot(dx, dz) || 0.001;
     let mvx = 0; let mvz = 0; let spd = u.speed;
@@ -3029,7 +3223,7 @@ function updateMonsters(dt) {
       mvx = u.dvx; mvz = u.dvz; spd = u.dashSpd ?? 13;
       if (!u.hitP && d < u.radius + 0.9 && player.position.y < 1.6) { u.hitP = true; hitBy(u, m); }
       if (u.timer <= 0) { u.wallStun = false; endAtk(m, 0.9); }
-    } else if (d < (u.boss ? 24 : 13) || u.aggro) {
+    } else if ((d < (u.boss ? 24 : 13) && !(u.boss && D.pit && pz > D.pit.z0 - 1)) || u.aggro) { // 보스는 낭떠러지를 다 건너야 깨어난다
       u.state = 'chase';
       u.aggro = true;
       const act = u.cdT <= 0 && (u.boss || tokens > 0) ? (u.boss ? bossPick(u, d) : mobPick(u, d)) : null;
@@ -3068,6 +3262,17 @@ function updateMonsters(dt) {
     u.kb.multiplyScalar(Math.max(0, 1 - dt * 8));
     [nx, nz] = pushOut(nx, nz, u.radius * 0.6, D.colliders, true);
     [nx, nz] = clampDungeon(nx, nz, u.radius * 0.6 + 0.4);
+    if (D.pit && !u.fly && !(u.air > 0.05) && D.pit.inPit(nx, nz) && !D.pit.onIsland(nx, nz)) {
+      // 걸어서는 낭떠러지에 안 들어간다. 세게 밀려나거나 돌진·뛰어들다 빠지면 떨어진다 (보스는 제자리로)
+      const safe0 = !D.pit.inPit(ox0, oz0) || D.pit.onIsland(ox0, oz0);
+      if (u.boss) { nx = safe0 ? ox0 : u.home.x; nz = safe0 ? oz0 : u.home.z; }
+      else if (safe0 && u.kb.length() < 4 && u.state !== 'dash') { nx = ox0; nz = oz0; }
+      else {
+        m.position.x = nx; m.position.z = nz; u.falling = true; u.fallV = 0; u.state = 'stun'; u.timer = 9;
+        floatText(at(m).add(new THREE.Vector3(0, 2.2, 0)), '⬇', '#ffe68a'); sfx.swing();
+        continue;
+      }
+    }
     m.position.x = nx; m.position.z = nz;
     if (u.state === 'dash' && u.wallStun && Math.hypot(nx - ox0, nz - oz0) < spd * dt * 0.4) { // 벽에 쿵!
       u.wallStun = false; shake = 0.3; sfx.hit(); burst(at(m).setY(1), '#e8e0d0', 12, 4); endAtk(m, u.boss ? 2.2 : 1.8);
@@ -3463,7 +3668,7 @@ $('designForm').addEventListener('submit', async (e) => {
 });
 
 // ================= 지도 =================
-const MAP_M = 140; const MAP_PX = 1024; const MAP_N = 640;
+const MAP_M = 265; const MAP_PX = 2048; const MAP_N = 960; // 바다 건너 섬까지 보이게
 const mapImg = document.createElement('canvas'); // 미니맵용 (땅 + 길·건물)
 const terrainImg = document.createElement('canvas'); // 땅 색만 (큰 지도는 길·건물을 그때그때 또렷하게 그린다)
 function buildMapImage() {
@@ -3488,6 +3693,7 @@ function buildMapImage() {
       else if (h < 9) c.copy(lowG).lerp(highG, Math.min(1, h / 9));
       else c.copy(rockC).lerp(peak, Math.min(1, (h - 9) / 16));
       if (inFarm(x, z)) c.lerp(soil, 0.35);
+      const tint = islandMapTint(x, z, h); if (tint) c.set(tint);
       const sh = ((H[k + 1] - H[k]) + (H[k + N + 1] - H[k])) / step; // 남동쪽으로 오르면 밝게
       c.multiplyScalar(Math.max(0.72, Math.min(1.22, 1 - sh * 0.5)));
     }
@@ -3558,6 +3764,18 @@ function drawMapShapes(g) {
   g.fillStyle = '#b98248'; g.fillRect(PIER.x1, PIER.z1, PIER.x2 - PIER.x1, PIER.z2 - PIER.z1);
   g.strokeStyle = 'rgba(80,45,20,.5)'; g.lineWidth = 0.18; g.lineCap = 'butt';
   for (let z = PIER.z1 + 1; z < PIER.z2; z += 1) { g.beginPath(); g.moveTo(PIER.x1, z); g.lineTo(PIER.x2, z); g.stroke(); }
+  // 섬: 뱃길(점선), 부두, 오아시스·포자샘, 발판
+  g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.1; g.setLineDash([3, 3.5]);
+  for (const I of ISLANDS) { const pts = voyagePath(HARBOR, I).getSpacedPoints(60); g.beginPath(); g.moveTo(pts[0].x, pts[0].z); for (const q of pts) g.lineTo(q.x, q.z); g.stroke(); }
+  g.restore();
+  for (const I of ISLANDS) {
+    const d = I.dock;
+    g.fillStyle = '#7a4e28'; g.fillRect(d.x1 - 0.3, d.z1 - 0.3, d.x2 - d.x1 + 0.6, d.z2 - d.z1 + 0.6);
+    g.fillStyle = '#b98248'; g.fillRect(d.x1, d.z1, d.x2 - d.x1, d.z2 - d.z1);
+    if (I.oasis) { g.fillStyle = I.id === 'shroom' ? '#5fe8d8' : '#4aa3df'; circle(I.oasis.x, I.oasis.z, I.oasis.r); g.fill(); }
+  }
+  for (const p of isles.plats) { g.fillStyle = 'rgba(40,30,20,.3)'; circle(p.x + 0.3, p.z + 0.4, Math.max(0.8, p.r ?? p.hw)); g.fill(); g.fillStyle = p.bounce ? '#3fa9ff' : '#f0c27a'; circle(p.x, p.z, Math.max(0.8, p.r ?? p.hw)); g.fill(); }
+  for (const D of ALL_DOCKS) { g.fillStyle = '#fff'; g.save(); g.translate(D.boat.x, D.boat.z); g.rotate(-D.boat.yaw); g.beginPath(); g.ellipse(0, 0, 1.3, 3.2, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
   // 도시: 도로, 차선, 인도 블록, 광장
   g.fillStyle = '#5c5a70'; g.fillRect(CITY.x1 - 0.5, CITY.z1 - 0.5, CITY.x2 - CITY.x1 + 1, CITY.z2 - CITY.z1 + 1);
   g.fillStyle = '#77748a'; g.fillRect(CITY.x1, CITY.z1, CITY.x2 - CITY.x1, CITY.z2 - CITY.z1);
@@ -3636,6 +3854,13 @@ function drawMinimap() {
   } else if (D) {
     mm.fillStyle = '#3a3642';
     if (D.circle) dot(0, 0, D.circle); else mm.fillRect(-D.half, -D.half, D.half * 2, D.half * 2);
+    if (D.pit) { // 낭떠러지와 발판
+      mm.save();
+      if (D.circle) { mm.beginPath(); mm.arc(0, 0, D.circle, 0, Math.PI * 2); mm.clip(); }
+      mm.fillStyle = '#0b0910'; mm.fillRect(-D.half - 2, -D.pit.hw, D.half * 2 + 4, D.pit.hw * 2);
+      mm.restore();
+      for (const p of D.pit.platforms) { if (p.off) continue; mm.fillStyle = p.cp ? '#7dff9a' : '#c9b48a'; if (p.r !== undefined) dot(p.x, p.z, p.r); else mm.fillRect(p.x - p.hw, p.z - p.hd, p.hw * 2, p.hd * 2); }
+    }
     for (const h of D.hazards) { mm.fillStyle = h.kind === 'lava' ? '#ff6a1a' : '#6ad64a'; dot(h.x, h.z, h.r); }
     mm.fillStyle = '#7a7480';
     for (const c of D.colliders) { if (c.ref || c.h <= 1.2) continue; if (c.hw !== undefined) mm.fillRect(c.x - c.hw, c.z - c.hd, c.hw * 2, c.hd * 2); else dot(c.x, c.z, c.r); }
@@ -3666,7 +3891,7 @@ function drawMinimap() {
 // ---- 큰 지도: 휠·두 손가락으로 확대하고 끌어서 옮긴다 ----
 const bmC = $('bigmap'); const bm = bmC.getContext('2d');
 const mapView = { zoom: 1, cx: 0, cz: 0 };
-const MAP_ZMAX = 8;
+const MAP_ZMAX = 15;
 function fitBigMap() { // 캔버스 화소 수를 실제 화면 크기 × 화소 밀도에 맞춘다
   const r = bmC.getBoundingClientRect();
   if (r.width < 10) return;
@@ -3688,7 +3913,7 @@ function zoomMap(factor, fx = 0.5, fz = 0.5) {
   mapView.cx = wx - (fx - 0.5) * span2; mapView.cz = wz - (fz - 0.5) * span2;
   clampMapView(); drawBigMap();
 }
-function centerMapOnMe() { const p = lp(); if (P.area !== 'city') return; mapView.cx = p.x; mapView.cz = p.z; if (mapView.zoom < 2.5) mapView.zoom = 2.5; clampMapView(); drawBigMap(); }
+function centerMapOnMe() { const p = lp(); if (P.area !== 'city') return; mapView.cx = p.x; mapView.cz = p.z; if (mapView.zoom < 4.5) mapView.zoom = 4.5; clampMapView(); drawBigMap(); }
 function mapWorldAt(clientX, clientY) {
   const r = bmC.getBoundingClientRect(); const span = (MAP_M * 2) / mapView.zoom;
   return { x: mapView.cx + ((clientX - r.left) / r.width - 0.5) * span, z: mapView.cz + ((clientY - r.top) / r.height - 0.5) * span };
@@ -3732,6 +3957,13 @@ function drawBigMap() {
   for (const [id, gt] of Object.entries(GATES)) { const T = DUNGEONS[id]; text(`${T.emoji}${T.name}`, gt.x, gt.z, 12, save.level >= T.lv ? '#e7c8ff' : '#b8a8c8', -20); text(save.dun[id]?.cleared ? '🏆' : `Lv${T.lv}`, gt.x, gt.z, 11, '#ffd27a', 20); }
   for (const b of placed) { bm.fillStyle = '#c0703a'; bm.strokeStyle = '#3a1c0a'; bm.lineWidth = 1.5 * k; bm.beginPath(); bm.arc(X(b.rec.x), Z(b.rec.z), 4 * k * grow, 0, Math.PI * 2); bm.fill(); bm.stroke(); }
   if (crate) text('⭐', crate.x, crate.z, 20);
+  for (const I of ISLANDS) {
+    const seenI = save.isles.seen.includes(I.id);
+    text(`${I.emoji} ${I.name}${seenI ? '' : ' ❔'}`, I.x, I.z - I.r * 0.55, 15, '#fff8d8');
+    if (zm >= 1.6) for (const p of I.pois) text(p.name, p.x, p.z, 10.5, '#fff');
+  }
+  for (const c of isles.chests) if (!chestOpen(c)) text('🎁', c.x, c.z, 14);
+  text('⚓', HARBOR.boat.x + 4, HARBOR.boat.z, 15);
   text('🏃', parkour.start.x + 8, parkour.start.z + 9, 16);
   text('🚗', car.x, car.z, 14);
   text('🚋', city.tram.position.x, city.tram.position.z, 14);
@@ -3958,7 +4190,8 @@ function step(dt) {
     if (joy.x || joy.y) { mx = -joy.x; mz = -joy.y; }
   }
   if (P.area === 'city') parkour.update(elapsed);
-  if (P.ride) { if (P.ride === 'car') driveCar(dt, mx, mz); seatRider(dt); } else {
+  if (P.ride === 'boat') sailStep(dt);
+  else if (P.ride) { if (P.ride === 'car') driveCar(dt, mx, mz); seatRider(dt); } else {
   const mag = Math.min(1, Math.hypot(mx, mz));
   const run2 = keys.has('shift') || autoRun || (isTouch && mag > 0.92);
   const agiMul = 1 + Math.min(0.3, 0.015 * (stat('agi') - 1)) + buffVal('spd');
@@ -3978,21 +4211,26 @@ function step(dt) {
   if (P.lunge) { P.lunge.t -= dt; P.vx = P.lunge.vx; P.vz = P.lunge.vz; if (P.lunge.t <= 0) P.lunge = null; }
   const prev = lp();
   const nearPk = P.area === 'city' && Math.hypot(prev.x - PARKOUR.x, prev.z - PARKOUR.z) < PARKOUR.r + 5;
-  if (nearPk && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
+  const plats = nearPk ? parkour.platforms : P.area === 'city' ? isles.near(prev.x, prev.z) : P.area === 'dungeon' && D?.pit ? D.pit.platforms : null; // 올라설 수 있는 발판 (파쿠르 놀이터·섬·던전 낭떠러지)
+  if (plats && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
   player.position.x += P.vx * dt; player.position.z += P.vz * dt;
   const moving = mag > 0.08 || P.dashT > 0 ? Math.hypot(P.vx, P.vz) : 0;
   resolveCollisions(player.position, prev.x, prev.z);
   const y0 = player.position.y;
-  if (nearPk) { // 발판 옆면은 막힌다 (발이 윗면 가까이 닿으면 올라선다)
-    for (const p of parkour.platforms) {
+  if (plats) { // 발판 옆면은 막힌다 (발이 윗면 가까이 닿으면 올라선다)
+    for (const p of plats) {
       if (p.off || y0 >= p.top - 0.55 || y0 + 1.6 <= p.bot) continue;
       [player.position.x, player.position.z] = pushOut(player.position.x, player.position.z, 0.4, [p]);
     }
   }
+  if (P.area === 'dungeon' && D?.pit && y0 < -0.25) { // 낭떠러지 아래로 떨어지면 벽을 타고 올라올 수 없다
+    const lim = D.pit.hw - 0.45; player.position.z = Math.max(-lim, Math.min(lim, player.position.z));
+  }
   const { x: lx, z: lz } = lp();
   let g = groundAt(lx, lz); let plat = null;
-  if (nearPk) {
-    for (const p of parkour.platforms) {
+  if (P.area === 'dungeon' && D?.pit?.inPit(lx, lz)) g = -60;
+  if (plats) {
+    for (const p of plats) {
       if (p.off) continue; // 깜빡여서 사라진 발판
       const inside = p.r !== undefined ? Math.hypot(lx - p.x, lz - p.z) <= p.r + 0.18 : Math.abs(lx - p.x) <= p.hw + 0.18 && Math.abs(lz - p.z) <= p.hd + 0.18;
       if (!inside) continue;
@@ -4038,7 +4276,7 @@ function step(dt) {
   const showT = Boolean(t && !ghost);
   if (showT) {
     $('prompt').classList.remove('hidden');
-    $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave'); // 늘 하던 일은 작게
+    $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || (t.kind === 'isleChest' && chestOpen(t.chest))); // 늘 하던 일은 작게
     setText('promptText', t.kind === 'node' ? `${t.label} (${isTouch ? '⚔️' : '클릭'})` : t.label);
   } else $('prompt').classList.add('hidden');
   // E 안내는 화면 아래가 아니라 대상 머리 위에 말풍선으로 띄운다 (3D 표시 자리를 화면 좌표로 옮김)
@@ -4048,6 +4286,8 @@ function step(dt) {
     else if (t.kind === 'npc') targetMark.position.set(t.npc.mesh.position.x, t.npc.mesh.position.y + 3.3, t.npc.mesh.position.z);
     else if (t.kind === 'chest') targetMark.position.set(t.chest.x + DUNGEON_X, 2.2, t.chest.z);
     else if (t.kind === 'car') targetMark.position.set(car.x, car.mesh.position.y + 3.2, car.z);
+    else if (t.kind === 'ferry') targetMark.position.set(t.dock.boat.x, SEA_Y + 3.4, t.dock.boat.z);
+    else if (t.kind === 'isleChest') targetMark.position.set(t.chest.x, t.chest.y + 2, t.chest.z);
     else if (t.kind === 'tram') targetMark.position.set(city.tram.position.x, 5.4, city.tram.position.z);
     else targetMark.position.set(player.position.x, player.position.y + 3.7, player.position.z);
     targetMark.position.y += Math.sin(elapsed * 6) * 0.12;
@@ -4086,6 +4326,7 @@ function step(dt) {
     city.update(dt, elapsed, night, P.ride === 'tram' ? null : { x: lx, z: lz }, () => { sfx.bell(); });
     if (P.ride === 'tram') seatRider(dt);
     car.mesh.userData.lamp.emissiveIntensity = 0.3 + night * 3.2;
+    updateIsles(dt, night);
     updateParkour(dt, lx, lz);
     updatePin(lx, lz);
     updateRoute(dt, lx, lz);
@@ -4163,6 +4404,7 @@ function step(dt) {
     residents.update(dt, hour, elapsed, FAR_AWAY, null);
     updateMonsters(dt);
     updateArena(dt);
+    updatePit(dt);
     // 위험 지대
     for (let i = D.hazards.length - 1; i >= 0; i--) {
       const h = D.hazards[i];
@@ -4341,8 +4583,8 @@ else
 // 테스트용
 window.__game = {
   scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
-  dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, releaseHold, startHold, tele, get slowMo() { return slowMo; },
+  get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get voyage() { return voyage; }, startVoyage, openFerry, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
+  dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; },
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
   errors: [],

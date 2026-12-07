@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.mjs';
 import { mat, makeLabel, makeRock, makeTree } from './models.js';
 import { tmat, tone } from './textures.js';
 import { compact, mergeStatic, disposeTree } from './merge.js';
-import { heightAt, islandById, VILLA_PLOT as VP, inRect } from './world.js?v=5.0';
+import { heightAt, islandById, VILLA_PLOT as VP, inRect } from './world.js?v=5.1';
 
 export const VILLA_ISLE = 'lone';
 // 별장 단계 (0은 빈 터)
@@ -509,6 +509,14 @@ export function createVilla(parent, { plats = [] } = {}) {
     }
     root.add(yard);
   }
+  // 짓기 전 미리보기에 쓸 모양: 별장 단계({ lv }) 또는 마당 시설({ deco }). 지금 고른 벽·지붕 색 그대로
+  function preview(what) {
+    const S = styleOf(state); const g = new THREE.Group(); const A = [];
+    if (what.lv) { if (what.lv >= 3) manor(g, S, what.lv >= 4); else if (what.lv === 2) terrace(g, S); else cabin(g, S); }
+    else DECO_BUILD[what.deco](g, S, A, {});
+    compact(g);
+    return { group: g, anims: A };
+  }
   // 가까이에서 할 수 있는 일들: { id, x, z, y }
   function spots() {
     const [dx, dz] = toW(info.door.x, info.door.z);
@@ -528,7 +536,7 @@ export function createVilla(parent, { plats = [] } = {}) {
     if (grow < 1 && house) { grow = Math.min(1, grow + dt * 1.6); const k = 1 - (1 - grow) ** 3; house.scale.set(1, Math.max(0.02, k * (1 + Math.sin(grow * Math.PI) * 0.12)), 1); }
   }
   return {
-    root, colliders, trees: nature.trees, rocks: nature.rocks, forage: nature.forage, apply, spots, update,
+    root, colliders, trees: nature.trees, rocks: nature.rocks, forage: nature.forage, apply, spots, update, preview,
     get doorPos() { const [x, z] = toW(info.door.x, info.door.z); return { x, z }; },
     // 별장 앞에서 깨어날 자리와 바라볼 방향 (집을 본다)
     get wake() { const [x, z] = toW(info.door.x, info.door.z + 1.2); return { x, z, yaw: -DIR * Math.PI / 2 }; },

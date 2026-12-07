@@ -1,7 +1,7 @@
 // Claude API 연결 부분. 키는 사용자가 넣은 것만 쓰고, 이 파일에는 어떤 키도 없다.
 // 키가 없으면 mock* 함수가 대신 답한다(체험 모드).
-import { MATERIALS } from './buildings.js';
-import { NPC_QUEST_ITEMS, ITEM_SOURCE } from './data.js?v=5.0';
+import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.1';
+import { NPC_QUEST_ITEMS, ITEM_SOURCE } from './data.js?v=5.1';
 
 const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
 도시에는 시청, 도토리 은행, 모험가 길드, 부엉이 도서관, 우체국, 튼튼 체육관, 검바람 도장, 쿵쿵 대장간, 옷가게 "실과 바늘", 달그락 식당, 포리 빵집, 토토 상회가 있고, 남쪽엔 달맞이 공원과 연못, 서쪽엔 속삭임 숲과 새벽 농장, 동쪽엔 돌무지 언덕, 남쪽 끝엔 모래톱 해변과 등대가 있다.
@@ -40,13 +40,23 @@ ${GUIDE}
 
 const BLUEPRINT_SYSTEM = `${WORLD}
 
-너는 도시의 건축가다. 플레이어가 말로 설명한 건물을 3D 블록 설계도로 만든다.
-- 부품(parts)은 box, cylinder, cone, sphere 도형으로만 만든다. 6~30개.
-- 좌표: 바닥 중심이 (0,0,0), y가 위쪽. x와 z는 -4~4 안. y는 부품 중심 높이(0~9). w,h,d는 크기(0.1~8). cylinder와 cone은 w가 지름. cone은 4각뿔(지붕용, rot_y 0.785이면 정사각 지붕).
-- 부품이 땅에 붙어 있고 서로 이어지도록, 그리고 정면(+z 방향)에 문이나 입구가 보이게 해.
-- color는 "#rrggbb". 아기자기한 판타지 도시에 어울리는 따뜻한 색감으로.
+너는 도시의 건축가다. 플레이어가 말로 설명한 건물을 3D 설계도(부품 목록)로 만든다. 장난감 블록이 아니라 지붕·창문·문이 제대로 달린 예쁜 집처럼 보이게 해.
+- 좌표: 바닥 중심이 (0,0,0), y가 위쪽, 정면은 +z. x와 z는 -4~4 안. 모든 부품의 (x,y,z)는 그 부품의 "가운데"(flowers만 y가 바닥). w,h,d는 폭(x)·높이(y)·깊이(z) 크기(0.1~8). rot_y는 y축 회전(라디안).
+- 부품(parts) 12~45개. shape는 다음 중 하나:
+  · box: 상자. 벽·바닥·기둥·굴뚝. cylinder: 원기둥(w가 지름). sphere: 타원체(덤불·장식). cone: 4각뿔.
+  · gable: 박공지붕(세모 지붕). 용마루가 x 방향이고 w가 용마루 길이, d가 덮는 벽의 깊이, h가 지붕 높이. 처마는 알아서 나온다. color는 지붕 색, color2는 세모난 벽 색(아래 벽과 같은 색).
+  · hip: 네 면이 기운 지붕(w×d 바닥, h 높이). round_roof: 둥근 원뿔 지붕(탑·정자, w가 지름). dome: 반구 지붕.
+  · window: 벽에 붙이는 창문. +z를 보고 있으므로 앞벽이면 rot_y 0, 오른쪽 벽(+x) 1.571, 왼쪽 벽(-x) -1.571, 뒷벽 3.142. w,h는 유리 크기, 벽 면에서 0.02 바깥에 둔다. color는 유리 색(#bfe3ff), color2는 창틀 색. 밤에 저절로 불이 켜진다.
+  · door: 문. window와 같은 방법으로 붙인다(보통 w 1.0, h 2.0, 가운데 y는 바닥+1.0). color는 문 색, color2는 문틀 색.
+  · fence: 울타리(x 방향 길이 w, 높이 h). stairs: 계단(뒤로 갈수록 높아짐, 문 앞에). arch: 서 있는 아치(w 폭, h 높이, d 굵기).
+  · flowers: 꽃 무더기(w×d 넓이, h 꽃 높이 0.3~0.6, y는 바닥). color와 color2가 꽃 색.
+  · glow: 밤에 빛나는 등(타원체). 문 옆 등불, 랜턴, 가로등 머리에.
+- tex는 겉면 무늬: brick(벽돌), siding(가로 판자벽), plank(세로 나무판), stucco(회벽), stone(돌), shingle(기와). 벽이 되는 box·cylinder에는 꼭 무늬를 넣고, 작은 장식은 none. 지붕 부품은 none이어도 기와가 된다.
+- 집을 짓는 순서: 돌 받침(box, stone, 높이 0.4) → 벽(box, 무늬) → 지붕(gable/hip/round_roof가 벽 위에 딱 맞게: 지붕 가운데 y = 벽 꼭대기 + h/2) → 정면(+z)에 door 하나와 window 여러 개, 옆벽에도 window → 굴뚝·계단·등불(glow)·덤불(sphere)·꽃(flowers) 같은 꾸밈.
+- 부품이 땅에 붙어 있고 서로 이어지게. 공중에 뜬 부품이 없어야 한다.
+- color와 color2는 "#rrggbb". 따뜻하고 선명한 색으로. color2를 안 쓰는 부품은 color와 같은 값.
 - cost는 크기에 맞게 재료 1~4종류(${MATERIALS.join(', ')} 중), 각 1~15개.
-- sleep: 잠잘 수 있는 집이면 true. light: 밤에 빛나는 물건이면 true.
+- sleep: 잠잘 수 있는 집이면 true. light: 밤에 주변을 밝히는 물건이면 true(glow 부품을 하나 이상 넣어).
 - name은 10자 이내 한국어, description은 한 문장.`;
 
 const S = (props, required = Object.keys(props)) => ({ type: 'object', properties: props, required, additionalProperties: false });
@@ -73,10 +83,11 @@ const BLUEPRINT_SCHEMA = S({
   parts: {
     type: 'array',
     items: S({
-      shape: { type: 'string', enum: ['box', 'cylinder', 'cone', 'sphere'] },
+      shape: { type: 'string', enum: SHAPES },
       x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' },
       w: { type: 'number' }, h: { type: 'number' }, d: { type: 'number' },
-      rot_y: { type: 'number' }, color: { type: 'string' },
+      rot_y: { type: 'number' }, color: { type: 'string' }, color2: { type: 'string' },
+      tex: { type: 'string', enum: TEXTURES },
     }),
   },
 });
@@ -216,43 +227,60 @@ function mockNpc(npc, player, message, intent = '', places = []) {
   return out(pick(lines), { friendship_delta: 1 });
 }
 
+// 체험 모드 설계도: 부품을 짧게 적는 도우미
+const q = (shape, x, y, z, w, h, d, color, o = {}) => ({ shape, x, y, z, w, h, d, color, rot_y: o.rot ?? 0, tex: o.tex ?? 'none', color2: o.c2 ?? color });
 function mockBlueprint(request) {
   const r = request.replace(/\s/g, '');
+  const W = '#fff8ea'; const G = '#bfe3ff';
   if (/버섯/.test(r)) {
     return {
       name: '버섯 집', description: '빨간 갓을 쓴 동글동글 버섯 집', sleep: true, light: false,
       cost: [{ item: '나무', qty: 4 }, { item: '이끼', qty: 2 }],
       parts: [
-        { shape: 'cylinder', x: 0, y: 1.3, z: 0, w: 2.6, h: 2.6, d: 2.6, rot_y: 0, color: '#f3e6cf' },
-        { shape: 'sphere', x: 0, y: 3.1, z: 0, w: 4.6, h: 2.4, d: 4.6, rot_y: 0, color: '#d9443a' },
-        { shape: 'sphere', x: 1, y: 3.9, z: 1, w: 0.6, h: 0.3, d: 0.6, rot_y: 0, color: '#ffffff' },
-        { shape: 'sphere', x: -1.2, y: 3.6, z: 0.6, w: 0.5, h: 0.3, d: 0.5, rot_y: 0, color: '#ffffff' },
-        { shape: 'box', x: 0, y: 0.8, z: 1.3, w: 0.8, h: 1.5, d: 0.1, rot_y: 0, color: '#7b5234' },
+        q('cylinder', 0, 0.15, 0, 3.4, 0.3, 3.4, '#a9a49b', { tex: 'stone' }),
+        q('cylinder', 0, 1.5, 0, 2.6, 2.4, 2.6, '#f3e6cf', { tex: 'stucco' }),
+        q('dome', 0, 3.6, 0, 5.0, 2.0, 5.0, '#d9443a'),
+        ...[[1.2, 1.1, 0.8], [-1.4, 0.8, 0.7], [0.1, -0.3, 0.9], [-0.5, -1.7, 0.7], [1.7, -0.9, 0.6], [-0.2, 1.9, 0.6]].map(([x, z, s]) => q('sphere', x, 2.62 + 2 * Math.sqrt(1 - (x * x + z * z) / 6.25), z, s, s * 0.5, s, '#ffffff')),
+        q('door', 0, 1.2, 1.3, 0.8, 1.6, 0.2, '#7b5234', { c2: W }),
+        q('window', 1.0, 1.9, 0.86, 0.5, 0.5, 0.2, G, { c2: W, rot: 0.86 }), q('window', -1.0, 1.9, 0.86, 0.5, 0.5, 0.2, G, { c2: W, rot: -0.86 }),
+        q('glow', 0.65, 2.25, 1.25, 0.2, 0.26, 0.2, '#ffe9a8'),
+        q('flowers', -1.5, 0, 1.5, 0.9, 0.4, 0.7, '#ff5f8f', { c2: '#ffffff' }), q('flowers', 1.5, 0, 1.5, 0.9, 0.4, 0.7, '#ffd23f', { c2: '#a78bfa' }),
       ],
     };
   }
   if (/탑|등대/.test(r)) {
     return {
-      name: '별빛 탑', description: '꼭대기가 은은하게 빛나는 작은 탑', sleep: false, light: true,
+      name: '별빛 탑', description: '꼭대기가 은은하게 빛나는 돌탑', sleep: false, light: true,
       cost: [{ item: '돌', qty: 6 }, { item: '빛나는 수정', qty: 1 }],
       parts: [
-        { shape: 'cylinder', x: 0, y: 2.5, z: 0, w: 2, h: 5, d: 2, rot_y: 0, color: '#d8d2c4' },
-        { shape: 'cylinder', x: 0, y: 5.3, z: 0, w: 2.4, h: 0.6, d: 2.4, rot_y: 0, color: '#7a6f63' },
-        { shape: 'box', x: 0, y: 6.0, z: 0, w: 0.9, h: 0.9, d: 0.9, rot_y: 0, color: '#ffe9a8' },
-        { shape: 'cone', x: 0, y: 7.0, z: 0, w: 2, h: 1.2, d: 2, rot_y: 0.785, color: '#3e5c8a' },
-        { shape: 'box', x: 0, y: 0.8, z: 1.0, w: 0.7, h: 1.4, d: 0.1, rot_y: 0, color: '#6b4426' },
+        q('cylinder', 0, 0.2, 0, 3.2, 0.4, 3.2, '#8d8880', { tex: 'stone' }),
+        q('cylinder', 0, 2.9, 0, 2.2, 5.0, 2.2, '#d8d2c4', { tex: 'stone' }),
+        q('cylinder', 0, 5.5, 0, 2.9, 0.24, 2.9, '#7a6f63'),
+        ...[0, 1, 2, 3, 4, 5].map((i) => q('cylinder', Math.cos(i * 1.047) * 1.3, 6.0, Math.sin(i * 1.047) * 1.3, 0.1, 0.8, 0.1, W)),
+        q('glow', 0, 6.1, 0, 0.9, 0.9, 0.9, '#ffe9a8'),
+        q('round_roof', 0, 7.1, 0, 2.6, 1.4, 2.6, '#3e5c8a'),
+        q('door', 0, 1.3, 1.1, 0.8, 1.7, 0.2, '#6b4426', { c2: W }),
+        q('window', 0, 3.9, 1.1, 0.5, 0.7, 0.2, G, { c2: W }), q('window', 1.1, 2.9, 0, 0.5, 0.7, 0.2, G, { c2: W, rot: 1.571 }),
+        q('stairs', 0, 0.2, 1.75, 1.2, 0.4, 0.5, '#a9a49b'),
       ],
     };
   }
-  const colors = [['#f1c27d', '#3e7cb1'], ['#e8d5b0', '#4f7d5c'], ['#f7f1e3', '#b5483f']];
-  const [wall, roof] = pick(colors);
+  const colors = [['#f1c27d', '#3e7cb1', 'siding'], ['#f3e3bf', '#2f9a66', 'stucco'], ['#f7f1e3', '#b5483f', 'siding'], ['#c96a4a', '#3a4a6a', 'brick']];
+  const [wall, roof, tex] = pick(colors);
   return {
-    name: request.slice(0, 10) || '작은 집', description: `${request}을(를) 닮은 아담한 건물 (체험 모드 설계)`, sleep: true, light: false,
+    name: request.slice(0, 10) || '작은 집', description: `${request}을(를) 닮은 아담한 집 (체험 모드 설계)`, sleep: true, light: false,
     cost: [{ item: '나무', qty: 5 }, { item: '돌', qty: 1 }],
     parts: [
-      { shape: 'box', x: 0, y: 1.2, z: 0, w: 3.2, h: 2.4, d: 3, rot_y: 0, color: wall },
-      { shape: 'cone', x: 0, y: 3.2, z: 0, w: 3.4, h: 1.6, d: 3.2, rot_y: 0.785, color: roof },
-      { shape: 'box', x: 0, y: 0.9, z: 1.51, w: 0.8, h: 1.6, d: 0.1, rot_y: 0, color: '#6b4426' },
+      q('box', 0, 0.2, 0, 4.2, 0.4, 3.8, '#a9a49b', { tex: 'stone' }),
+      q('box', 0, 1.6, 0, 3.8, 2.4, 3.4, wall, { tex }),
+      q('gable', 0, 3.55, 0, 3.8, 1.5, 3.4, roof, { c2: wall }),
+      q('box', -1.1, 3.9, -0.7, 0.6, 1.8, 0.6, '#a9a49b', { tex: 'stone' }),
+      q('door', 0, 1.4, 1.72, 1.0, 2.0, 0.2, roof, { c2: W }),
+      q('window', -1.2, 1.8, 1.72, 0.7, 0.8, 0.2, G, { c2: W }), q('window', 1.2, 1.8, 1.72, 0.7, 0.8, 0.2, G, { c2: W }),
+      q('window', 1.92, 1.8, 0, 0.7, 0.8, 0.2, G, { c2: W, rot: 1.571 }), q('window', -1.92, 1.8, 0, 0.7, 0.8, 0.2, G, { c2: W, rot: -1.571 }),
+      q('stairs', 0, 0.2, 2.2, 1.4, 0.4, 0.6, '#a9a49b'),
+      q('glow', 0.8, 2.45, 1.8, 0.2, 0.28, 0.2, '#ffe9a8'),
+      q('sphere', -1.6, 0.4, 2.2, 0.9, 0.75, 0.8, '#3f9a4a'), q('flowers', 1.6, 0, 2.3, 1.0, 0.45, 0.6, '#ff5f8f', { c2: '#ffd23f' }),
     ],
   };
 }

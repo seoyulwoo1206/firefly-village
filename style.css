@@ -767,3 +767,6 @@ body.is-touch .combo-hud { right: 30%; top: 30%; font-size: 2rem; }
 .prompt.quiet::after { border-top-color: rgba(255,255,255,.35); }
 .prompt.offscreen { visibility: hidden; }
 body.is-touch .prompt { pointer-events: auto; cursor: pointer; padding: 4px 10px 4px 4px; font-size: .72rem; }
+
+/* 온라인 대전으로 가는 단추 */
+a.battle-link { display: inline-block; border-radius: 12px; font-weight: 700; text-decoration: none; font-size: .9rem; line-height: 1.45; background: rgba(255, 120, 60, .78); }

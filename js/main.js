@@ -8,7 +8,7 @@ import {
 } from './world.js';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=4.2';
+import { buildDungeon } from './dungeons.js?v=4.4';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';

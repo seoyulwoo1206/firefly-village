@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeRock, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
 import { DUNGEONS } from './data.js';
-import { buildChasm } from './chasm.js?v=4.2';
+import { buildChasm } from './chasm.js?v=4.4';
 
 const R = Math.random;
 function cyl(rt, rb, h, color, seg = 12, opts) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, opts)); m.castShadow = true; m.receiveShadow = true; return m; }

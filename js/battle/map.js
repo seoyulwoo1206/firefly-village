@@ -3,10 +3,10 @@
 import * as THREE from '../../vendor/three.mjs';
 import { makeTree, makeRock, makeBush, mat, box } from '../models.js?v=4.5';
 import { mergeStatic } from '../merge.js';
-import { rollFloor, rollWeapon, rollUse } from './items.js?v=1';
+import { rollFloor, rollWeapon, rollUse } from './items.js?v=2';
 
-export const ISLE_R = 132; // 땅 끝 (바다는 더 바깥)
-export const MAP_HALF = 160;
+export const ISLE_R = 190; // 땅 끝 (바다는 더 바깥)
+export const MAP_HALF = 225;
 
 export function rngOf(seed) {
   let s = (seed >>> 0) || 1;
@@ -15,10 +15,10 @@ export function rngOf(seed) {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const POI_NAMES = {
-  village: ['버섯 마을', '등불 마을', '조약돌 마을'],
+  village: ['버섯 마을', '등불 마을', '조약돌 마을', '풍차 마을'],
   ruins: ['돌기둥 유적', '이끼 신전'],
   fort: ['바위 요새', '깃발 성벽'],
-  camp: ['숲속 캠프', '호숫가 오두막'],
+  camp: ['숲속 캠프', '호숫가 오두막', '낚시꾼 쉼터'],
 };
 
 export function buildArena(parent, seed) {
@@ -34,20 +34,22 @@ export function buildArena(parent, seed) {
   // ---- 지형: 부드러운 언덕 + 큰 산 2~3개, 마을 자리는 평평하게 ----
   const waves = Array.from({ length: 5 }, () => ({ fx: 0.012 + rng() * 0.03, fz: 0.012 + rng() * 0.03, p: rng() * 6.28, q: rng() * 6.28, a: 0.6 + rng() * 1.3 }));
   const pois = [];
-  const kinds = ['village', 'ruins', 'fort', 'camp', 'village', 'camp'];
+  // 바깥 고리에 7곳, 안쪽 고리에 4곳, 한가운데 분화구
+  const kinds = ['village', 'ruins', 'fort', 'camp', 'village', 'camp', 'ruins', 'village', 'camp', 'fort', 'village'];
   const a0 = rng() * Math.PI * 2;
-  for (let i = 0; i < 6; i++) {
-    const a = a0 + (i / 6) * Math.PI * 2 + (rng() - 0.5) * 0.4;
-    const d = 62 + rng() * 34;
+  for (let i = 0; i < kinds.length; i++) {
+    const outer = i < 7;
+    const a = a0 + (outer ? (i / 7) : ((i - 7) / 4 + 0.07)) * Math.PI * 2 + (rng() - 0.5) * 0.3;
+    const d = outer ? 118 + rng() * 34 : 58 + rng() * 18;
     const kind = kinds[i];
     const list = POI_NAMES[kind]; const name = list[pois.filter((p) => p.kind === kind).length % list.length];
     pois.push({ kind, name, x: Math.cos(a) * d, z: Math.sin(a) * d, r: kind === 'fort' ? 17 : 19, h: 0 });
   }
   pois.push({ kind: 'crater', name: '별똥 분화구', x: (rng() - 0.5) * 16, z: (rng() - 0.5) * 16, r: 15, h: 0 });
   const peaks = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     for (let t = 0; t < 20; t++) {
-      const a = rng() * Math.PI * 2; const d = 30 + rng() * 80;
+      const a = rng() * Math.PI * 2; const d = 30 + rng() * 135;
       const x = Math.cos(a) * d; const z = Math.sin(a) * d;
       if (pois.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + 26) && peaks.every((p) => Math.hypot(p.x - x, p.z - z) > 40)) { peaks.push({ x, z, h: 9 + rng() * 8, w: 15 + rng() * 8 }); break; }
     }
@@ -74,7 +76,7 @@ export function buildArena(parent, seed) {
   };
 
   // 땅 메시 (높이별 색)
-  const N = 150;
+  const N = 190;
   const geo = new THREE.PlaneGeometry(MAP_HALF * 2, MAP_HALF * 2, N, N); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position; const col = new Float32Array(pos.count * 3); const c = new THREE.Color();
   const sand = new THREE.Color('#e8d39a'); const grass = new THREE.Color('#6cbf55'); const grass2 = new THREE.Color('#4f9a45'); const rock = new THREE.Color('#9a958c'); const dirt = new THREE.Color('#b8925e');
@@ -89,7 +91,7 @@ export function buildArena(parent, seed) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   ground.receiveShadow = true; ground.userData.keep = true; root.add(ground);
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(520, 48), new THREE.MeshStandardMaterial({ color: '#3a9bd0', roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.9 }));
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(700, 48), new THREE.MeshStandardMaterial({ color: '#3a9bd0', roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.9 }));
   sea.rotation.x = -Math.PI / 2; sea.position.y = -0.4; sea.userData.keep = true; root.add(sea);
 
   const statics = new THREE.Group();
@@ -199,7 +201,7 @@ export function buildArena(parent, seed) {
 
   // ---- 자연: 나무·바위·덤불 (마을 안은 피한다) ----
   const inPoi = (x, z, pad) => pois.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + pad);
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 340; i++) {
     const a = rng() * Math.PI * 2; const d = Math.sqrt(rng()) * (ISLE_R - 14);
     const x = Math.cos(a) * d; const z = Math.sin(a) * d; const h = hAt(x, z);
     if (h < 1 || inPoi(x, z, 3) || !free(x, z, 2)) continue;
@@ -209,7 +211,7 @@ export function buildArena(parent, seed) {
     else { const b = makeBush(rng); b.position.set(x, h, z); b.scale.setScalar(1.3); statics.add(b); }
   }
   // 들판에 흩어진 물건과 상자
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 96; i++) {
     const a = rng() * Math.PI * 2; const d = 10 + Math.sqrt(rng()) * (ISLE_R - 26); const x = Math.cos(a) * d; const z = Math.sin(a) * d;
     if (hAt(x, z) < 1 || inPoi(x, z, 2) || !free(x, z, 1)) continue;
     if (i % 6 === 0) addChest(x, z, rng() * 6.28, 0); else addLoot(x, z, i % 3 === 0 ? rollUse(rng) : rollWeapon(rng));

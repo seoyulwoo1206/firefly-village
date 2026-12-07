@@ -1933,6 +1933,11 @@ function toggleQuests(closed = !$('quests').classList.contains('closed')) {
 $('qToggle').addEventListener('click', () => { sfx.unlock(); toggleQuests(); });
 function closeHelp() { $('help').classList.add('hidden'); store.set(HELP_KEY, '1'); sfx.unlock(); }
 $('helpClose').addEventListener('click', closeHelp);
+// 오른쪽 위 ☰ 메뉴: 작은 단추들을 하나로 접어 두고, 누르면 큰 단추 목록이 펼쳐진다
+function toggleMenu(open = !$('menuRow').classList.contains('open')) { $('menuRow').classList.toggle('open', open); $('menuBtn').classList.toggle('on', open); $('menuBtn').setAttribute('aria-expanded', String(open)); }
+$('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); sfx.unlock(); toggleMenu(); });
+$('menuRow').addEventListener('click', (e) => { if (e.target.id !== 'muteBtn') toggleMenu(false); });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menuRow, #menuBtn')) toggleMenu(false); });
 $('findBtn').addEventListener('click', () => { sfx.unlock(); togglePanel('mapPanel', true); setTimeout(() => { $('mapSearch').focus(); }, 60); });
 $('muteBtn').addEventListener('click', () => { sfx.setMuted(!sfx.muted); music.setMuted(sfx.muted); $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊'; });
 $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊';

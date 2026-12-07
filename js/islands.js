@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES } from './world.js?v=4.7';
+import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES } from './world.js?v=4.9.3';
 
 const mesh = (geo, color, opts) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, opts) : color); m.castShadow = true; m.receiveShadow = true; return m; };
 const keep = (o) => { o.userData.keep = true; return o; };
@@ -212,7 +212,7 @@ export function buildIslands(parent, rng) {
   const boatColors = { fun: ['#ece6da', '#ff6fa3', '#3fa9ff'], main: ['#ece6da', '#e2533f', '#ffd23f'], shroom: ['#ece6da', '#8f6aff', '#ff7eb6'], dune: ['#ece6da', '#e08a2f', '#3fa3d6'], wind: ['#ece6da', '#2f9f6a', '#ffd84a'] };
   for (const D of [HARBOR, ...ISLANDS]) {
     const b = makeBoat(...boatColors[D.id]); b.position.set(D.boat.x, SEA_Y + 0.1, D.boat.z); b.rotation.y = D.boat.yaw; live.add(b); boats[D.id] = b;
-    const sign = makeLabel(D.id === 'main' ? '⛵ 배 타는 곳' : `⛵ ${D.emoji} ${D.name}`, '#fff6c8', 'rgba(20,60,110,0.62)', true);
+    const sign = makeLabel(D.id === 'main' ? '⛵ 배 타는 곳' : `⛵ ${D.emoji} ${D.name} ${'⭐'.repeat(D.stars ?? 0)}`, '#fff6c8', 'rgba(20,60,110,0.62)', true);
     // 표지판은 부두 뭍 쪽 끝 위에 (지나가는 길을 가리지 않게)
     const sx = D.id === 'main' ? 20 : D.seaSide > 0 ? D.dock.x1 + 1 : D.dock.x2 - 1; const sz = D.id === 'main' ? 108 : (D.dock.z1 + D.dock.z2) / 2;
     sign.scale.set(4.4, 1.1, 1); sign.position.set(sx, DOCK_Y + 4.6, sz); live.add(sign); signs.push(sign);

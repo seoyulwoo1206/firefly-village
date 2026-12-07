@@ -5,7 +5,7 @@ import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt,
-} from './world.js?v=4.7';
+} from './world.js?v=4.9.3';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
 import { buildDungeon } from './dungeons.js?v=4.7';
@@ -15,7 +15,7 @@ import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=4.7';
+} from './data.js?v=4.9.3';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js?v=4.5';
@@ -24,7 +24,7 @@ import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.7';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.9.3';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -2101,13 +2101,13 @@ function renderFerry() {
   setText('ferryTitle', D.id === 'main' ? '⛵ 반딧불 항구' : `⛵ ${D.name} 부두`);
   const body = $('ferryBody'); body.replaceChildren();
   body.appendChild(itemRow({ icon: '🚤', name: '내가 직접 몰기', desc: '바다 보물 줍기 · 부표 레이스', right: '⛵', onClick: () => startSail(D) }));
-  for (const T of ALL_DOCKS) {
+  for (const T of [...ALL_DOCKS].sort((p, q) => (p.stars ?? 0) - (q.stars ?? 0))) { // 쉬운 섬부터
     if (T.id === D.id) continue;
     const seen = T.id === 'main' || save.isles.seen.includes(T.id);
     const secs = Math.round(voyagePath(D, T).getLength() / SAIL_SPEED);
     body.appendChild(itemRow({
       icon: T.id === 'main' ? '🏙️' : T.emoji, name: T.id === 'main' ? '반딧불 시로 돌아가기' : `${T.name}${seen ? '' : ' ❔'}`,
-      desc: T.id === 'main' ? '큰 섬 남쪽 항구' : T.desc, right: `${secs}초`,
+      desc: T.id === 'main' ? '큰 섬 남쪽 항구' : `${'⭐'.repeat(T.stars)} Lv ${T.lv}${save.level < T.lv ? ' ⚠️' : ''} · ${T.desc.split(' · ')[0]}`, right: `${secs}초`,
       onClick: () => startVoyage(D, T),
     }));
   }
@@ -2170,9 +2170,9 @@ function arriveAt(to) {
   if (to.id === 'main') banner('⚓ 반딧불 항구', '반딧불 시에 돌아왔어요');
   else if (!save.isles.seen.includes(to.id)) {
     save.isles.seen.push(to.id);
-    sfx.quest(); banner(`${to.emoji} ${to.name}`, `새 섬 발견! · ${to.desc}`);
+    sfx.quest(); banner(`${to.emoji} ${to.name}`, `새 섬 발견! · 난이도 ${'⭐'.repeat(to.stars)} (던전 Lv ${to.lv})`);
     setTimeout(() => { gainXp(30); checkQuestDone(); persist(); }, 2800); // 발견 이름이 먼저 보이게
-  } else banner(`${to.emoji} ${to.name}`, to.desc);
+  } else banner(`${to.emoji} ${to.name}`, `난이도 ${'⭐'.repeat(to.stars)} · 던전 Lv ${to.lv}`);
   persist();
 }
 
@@ -2332,7 +2332,7 @@ function abortVoyage() {
   player.userData.tool.visible = true; parcel.visible = Boolean(job);
 }
 // 섬 보물 상자: 하루에 한 번 다시 채워진다
-const ISLE_LOOT = { shroom: { coins: 45, item: '방울버섯' }, dune: { coins: 60, item: '모래 장미' }, wind: { coins: 55, item: '바람꽃' } };
+const ISLE_LOOT = { shroom: { coins: 60, item: '방울버섯', xp: 40 }, dune: { coins: 130, item: '모래 장미', xp: 90 }, wind: { coins: 220, item: '바람꽃', xp: 150 } }; // 어려운 섬일수록 보물이 크다
 const chestOpen = (c) => save.isles.chest[c.id] === save.day;
 function openIsleChest(c) {
   if (chestOpen(c)) { sfx.fail(); toast('🎁 오늘은 이미 열었어요. 내일 다시 채워져요.'); return; }
@@ -2342,7 +2342,7 @@ function openIsleChest(c) {
   sfx.chest(); burst(pos, '#ffd23f', 26, 6); shake = 0.2;
   addCoins(L.coins, pos); addItem(L.item, 3, true);
   if (Math.random() < 0.5) addItem('회복 물약', 1, true);
-  gainXp(40, pos);
+  gainXp(L.xp, pos);
   banner('🎁 섬 보물!', `✨+${L.coins} · ${ICON[L.item]}${L.item} ×3`);
   questEvent('isleChest');
   renderHotbar(); persist();

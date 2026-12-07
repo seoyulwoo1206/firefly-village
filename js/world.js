@@ -133,6 +133,8 @@ Object.assign(GATES, {
   tomb: { x: 210, z: 180, rot: -Math.PI / 2 },
   gale: { x: 264, z: -58, rot: -1.19 },
 });
+// 하늘에 떠 있는 섬 (비행기로만 간다). 땅 높이(heightAt)와는 상관없이 발판으로만 서 있다
+export const SKY = { id: 'sky', name: '구름 하늘섬', emoji: '☁️', x: -190, z: -170, y: 64, r: 18, lv: 20, stars: 5, gate: { x: -182, z: -180, rot: -0.6 } };
 export const ISLAND_GATES = ['boo', 'spore', 'tomb', 'gale'];
 for (const I of ISLANDS) {
   I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -232, z: 40 } : { x: 182, z: 152 };

@@ -1,9 +1,9 @@
 // 대전 전용 섬 "별똥섬": 판마다 씨앗(seed)으로 지형·마을·상자 자리가 새로 정해진다.
 // 같은 씨앗이면 모든 사람 화면에서 똑같이 만들어진다.
 import * as THREE from '../../vendor/three.mjs';
-import { makeTree, makeRock, makeBush, mat, box } from '../models.js?v=4.1';
+import { makeTree, makeRock, makeBush, mat, box } from '../models.js?v=4.5';
 import { mergeStatic } from '../merge.js';
-import { rollFloor, rollWeapon, rollUse } from './items.js';
+import { rollFloor, rollWeapon, rollUse } from './items.js?v=1';
 
 export const ISLE_R = 132; // 땅 끝 (바다는 더 바깥)
 export const MAP_HALF = 160;

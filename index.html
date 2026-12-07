@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=4.2">
+  <link rel="stylesheet" href="style.css?v=4.8">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -24,6 +24,7 @@
     </div>
     <div class="hud-bottom">
       <span id="hTimeIcon">☀️</span> <b id="hDay">1일차</b> <span id="hTime">아침</span>
+      <span id="hPowBox" class="pow" title="전투력: 무기·힘·체력·갑옷·민첩을 합친 힘. 던전 권장 전투력과 비교해요">⚔️ <b id="hPow">0</b></span>
       <span class="coins">✨ <b id="hCoins">0</b></span>
     </div>
     <div class="hud-rank"><span id="hRank">새내기 주민</span><span id="hBuffs" class="buffs"></span></div>
@@ -44,13 +45,14 @@
     <div class="menu-row">
       <button id="accountBtn" class="icon-btn account hidden" type="button" title="로그인">🔑 로그인</button>
       <span id="modeBadge" class="badge">체험 모드</span>
-      <a id="battleBtn" class="icon-btn battle-link" href="battle.html" title="친구들과 온라인 대전 (별똥섬 대난투)">⚔️ 대전</a>
+      <a id="battleBtn" class="icon-btn battle-link" href="battle.html" title="친구들과 온라인 대전 (별똥섬 대난투)">⚔️</a>
+      <button id="findBtn" class="icon-btn" type="button" title="찾기: 물건을 어디서 구하는지, 가게·주민 위치">🔍</button>
       <button id="muteBtn" class="icon-btn" type="button" title="소리">🔊</button>
       <button id="settingsBtn" class="icon-btn" type="button" title="설정">⚙️</button>
     </div>
     <div class="map-wrap card" title="눌러서 큰 지도 열기 (M)"><canvas id="minimap" width="300" height="300"></canvas><span class="map-zoom">🔍</span><span id="mapLabel" class="map-label">반딧불 광장</span></div>
     <div id="quests" class="quests card">
-      <button id="qToggle" class="q-head" type="button" title="미션 창 접기·펴기"><span class="q-title">📜 미션</span><span id="qBadge" class="q-badge"></span><i id="qArrow" class="q-arrow">▾</i></button>
+      <button id="qToggle" class="q-head" type="button" title="미션 창 접기·펴기"><span class="q-title">📜 미션 <small id="qStep" class="q-step"></small></span><span id="qBadge" class="q-badge"></span><i id="qArrow" class="q-arrow">▾</i></button>
       <div id="qBody" class="q-body">
         <div id="qMain" class="q-main"></div>
         <div id="qSide" class="q-side"></div>
@@ -60,6 +62,7 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <div id="banner" class="banner hidden"></div>
+  <div id="lvFlash" class="lv-flash"></div>
   <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="promptText"></span></div>
 
   <div id="buildHint" class="build-hint card hidden">
@@ -131,6 +134,13 @@
     <div id="placeBody"></div>
   </aside>
 
+  <!-- 배 타는 곳 -->
+  <aside id="ferryPanel" class="panel side-panel hidden">
+    <div class="panel-head"><h2 id="ferryTitle">⛵ 배 타는 곳</h2><button class="x" data-close="ferryPanel" type="button">✕</button></div>
+    <p class="place-sub"><span>어디로 갈까요?</span></p>
+    <div id="ferryBody"></div>
+  </aside>
+
   <!-- 내 성장 -->
   <aside id="statPanel" class="panel side-panel hidden">
     <div class="panel-head"><h2>📊 내 성장</h2><button class="x" data-close="statPanel" type="button">✕</button></div>
@@ -155,7 +165,7 @@
         <p class="hint">마우스 휠(폰은 두 손가락)로 확대하고 끌어서 옮겨요. 누르거나 목록에서 고르면 바닥에 파란 화살표가 길을 알려줘요.</p>
       </div>
       <div class="finder">
-        <input id="mapSearch" type="search" maxlength="20" placeholder="🔍 가게·주민 이름으로 찾기" autocomplete="off">
+        <input id="mapSearch" type="search" maxlength="20" placeholder="🔍 가게·주민·물건 이름 (예: 수정, 물약)" autocomplete="off">
         <div id="mapList" class="finder-list"></div>
       </div>
     </div>
@@ -180,8 +190,7 @@
       <p id="dLine" class="d-line"></p>
       <div id="dQuest" class="d-quest hidden"><span id="dQuestText"></span><button id="dHandBtn" type="button" class="hidden">📦 건네주기</button></div>
       <div id="dChoices" class="d-choices"></div>
-      <div class="d-ask">
-        <button id="dAskQuest" type="button" class="chip ask">📜 부탁 있어요?</button>
+      <div class="d-ask hidden">
         <button id="dAskWhere" type="button" class="chip ask">🧭 길·물건 물어보기</button>
         <button id="dAskTip" type="button" class="chip ask">💡 조언 듣기</button>
       </div>
@@ -190,10 +199,11 @@
         <button type="submit">말하기</button>
       </form>
       <div class="d-foot">
-        <button id="dTypeBtn" type="button" class="chip">✏️ 직접 말하기</button>
-        <button id="dGiftBtn" type="button" class="chip">🎁 선물하기</button>
-        <button id="dShopBtn" type="button" class="chip hidden">🛒 가게 보기</button>
-        <button id="dClose" type="button" class="chip">닫기 <kbd>Esc</kbd></button>
+        <button id="dAskQuest" type="button" class="chip" title="부탁 있어요?">📜 부탁</button>
+        <button id="dTypeBtn" type="button" class="chip" title="직접 말하기 (Enter)">✏️</button>
+        <button id="dGiftBtn" type="button" class="chip" title="선물하기">🎁</button>
+        <button id="dShopBtn" type="button" class="chip hidden" title="가게 보기">🛒</button>
+        <button id="dClose" type="button" class="chip d-x" title="닫기 (Esc)">✕</button>
       </div>
     </div>
   </section>
@@ -280,6 +290,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=4.2"></script>
+  <script type="module" src="js/main.js?v=4.7"></script>
 </body>
 </html>

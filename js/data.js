@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm } from './world.js';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=4.7';
 
 // ================= 주민 =================
 // sched: [시각, 종류, 대상, 동작]  종류: home | work | spot | loop
@@ -118,19 +118,20 @@ export const ICON = {
   '끈적 젤리': '🫧', '낡은 톱니': '⚙️', '불씨 광석': '🔥', '서리 결정': '❄️', '그림자 천': '🌑', '달빛 조각': '🌙',
   '은빛 송어': '🐟', '무지개 붕어': '🐠', '달빛 메기': '🐡', '낡은 장화': '👢', '통통 새우': '🦐', '꼬마 문어': '🐙', '모래 게': '🦀',
   '회복 물약': '🧪', 도토리빵: '🥐', '꿀 도넛': '🍩', 꼬치: '🍢', 꽃다발: '💐', '귀환 깃털': '🪶', 당근: '🥕',
+  방울버섯: '🍄', '모래 장미': '🏵️', 바람꽃: '🌸',
 };
 export const EDIBLE = {
   '은빛 송어': { en: 25, hp: 10 }, '무지개 붕어': { en: 35, hp: 15 }, '달빛 메기': { en: 50, hp: 25 },
   '통통 새우': { en: 30, hp: 15 }, '꼬마 문어': { en: 45, hp: 25 },
-  '회복 물약': { en: 10, hp: 70 }, 도토리빵: { en: 35, hp: 10 }, '꿀 도넛': { en: 25, hp: 25 }, 꼬치: { en: 30, hp: 20 }, 당근: { en: 15, hp: 8 },
+  방울버섯: { en: 20, hp: 12 }, '회복 물약': { en: 10, hp: 70 }, 도토리빵: { en: 35, hp: 10 }, '꿀 도넛': { en: 25, hp: 25 }, 꼬치: { en: 30, hp: 20 }, 당근: { en: 15, hp: 8 },
 };
 export const SELL = {
   '은빛 송어': 6, '무지개 붕어': 9, '달빛 메기': 14, '낡은 장화': 1, '통통 새우': 10, '꼬마 문어': 18, '모래 게': 12,
-  '빛나는 수정': 10, '고대 목재': 6, 이끼: 2, '끈적 젤리': 5, '낡은 톱니': 12, '불씨 광석': 16, '서리 결정': 22, '그림자 천': 26, '달빛 조각': 34, 당근: 3,
+  '빛나는 수정': 10, '고대 목재': 6, 이끼: 2, '끈적 젤리': 5, '낡은 톱니': 12, '불씨 광석': 16, '서리 결정': 22, '그림자 천': 26, '달빛 조각': 34, 당근: 3, 방울버섯: 7, '모래 장미': 15, 바람꽃: 6,
 };
 export const FISH = ['은빛 송어', '무지개 붕어', '달빛 메기', '통통 새우', '꼬마 문어', '모래 게'];
-export const GIFTABLE = ['꽃다발', '달빛 메기', '꼬마 문어', '무지개 붕어', '빛나는 수정', '꿀 도넛', '도토리빵', '은빛 송어', '통통 새우', '고대 목재', '이끼', '돌', '나무'];
-export const GIFT_POWER = { 꽃다발: 3, '달빛 메기': 2, '꼬마 문어': 2, '무지개 붕어': 2, '빛나는 수정': 2, '꿀 도넛': 2, 도토리빵: 2, '은빛 송어': 2, '통통 새우': 2 };
+export const GIFTABLE = ['바람꽃', '모래 장미', '꽃다발', '달빛 메기', '꼬마 문어', '무지개 붕어', '빛나는 수정', '꿀 도넛', '도토리빵', '은빛 송어', '통통 새우', '고대 목재', '이끼', '돌', '나무'];
+export const GIFT_POWER = { 바람꽃: 2, '모래 장미': 3, 꽃다발: 3, '달빛 메기': 2, '꼬마 문어': 2, '무지개 붕어': 2, '빛나는 수정': 2, '꿀 도넛': 2, 도토리빵: 2, '은빛 송어': 2, '통통 새우': 2 };
 export const NPC_QUEST_ITEMS = ['나무', '돌', '빛나는 수정', '고대 목재', '이끼', '은빛 송어', '무지개 붕어', '달빛 메기', '끈적 젤리', '도토리빵', '꼬치', '꿀 도넛', '꽃다발', '통통 새우'];
 // 물건을 어디서 구하는지 (주민의 안내, 할 일 목록의 힌트). go: 지도에서 안내할 곳 이름
 export const ITEM_SOURCE = {
@@ -157,6 +158,9 @@ export const ITEM_SOURCE = {
   꽃다발: { how: '광장 나리 꽃수레에서 ✨10에 사요', go: '나리 꽃수레' },
   '회복 물약': { how: '토토 상회에서 ✨12에 사요', go: '토토 상회' },
   '귀환 깃털': { how: '토토 상회에서 ✨15에 사요', go: '토토 상회' },
+  방울버섯: { how: '배 타고 방울버섯 섬에서 따요', go: '방울버섯 섬' },
+  '모래 장미': { how: '배 타고 노을 모래섬에서 캐요', go: '노을 모래섬' },
+  바람꽃: { how: '배 타고 바람꽃 언덕섬에서 따요', go: '바람꽃 언덕섬' },
 };
 
 // ================= 자기계발 =================
@@ -276,6 +280,15 @@ export const DUNGEONS = {
     node: { item: '서리 결정', color: '#dff6ff', em: '#4fc0ff' }, mobs: [['slime:ice', 3], ['bat:ice', 3], ['spider:ice', 3], ['wisp:ice', 2]], boss: 'spider:queen', drop: '서리 결정', hazard: 'ice', intro: '🧊 미끄러운 바닥' },
   light: { name: '그림자 등대', emoji: '🗼', lv: 12, tier: 4.8, layout: 'tower', floorC: '#39314a', wallC: '#5f5278', fog: '#0a0612', light: '#c9a0ff', patch: '#241c33', glow: '#c9a0ff',
     node: { item: '달빛 조각', color: '#fff3b0', em: '#ffd84a' }, mobs: [['wisp', 4], ['bat:shadow', 3], ['spider:shadow', 2], ['shroom:shadow', 2]], boss: 'wisp:keeper', drop: '그림자 천', intro: '✨ 빛 탄환 조심' },
+  // 바다 건너 섬 던전 (배 타고 가는 곳)
+  boo: { name: '유령의 집', emoji: '👻', lv: 2, tier: 1.4, layout: 'maze', floorC: '#4a3a5a', wallC: '#7a5a8a', fog: '#0e0814', light: '#ff9ad0', patch: '#2a1f38', glow: '#ff9ad0',
+    node: { item: '달빛 조각', color: '#fff3b0', em: '#ffd84a' }, mobs: [['wisp', 4], ['bat:shadow', 3], ['slime', 3]], boss: 'wisp:boo', drop: '그림자 천', intro: '👻 놀이섬의 유령의 집' },
+  spore: { name: '포자 굴', emoji: '🍄', lv: 4, tier: 2.1, layout: 'cave', floorC: '#3a3550', wallC: '#5a4a7a', fog: '#0a0814', light: '#7fffe0', patch: '#2f6a5a', glow: '#3fffe0',
+    node: { item: '방울버섯', color: '#c79aff', em: '#8f3aff' }, mobs: [['shroom', 3], ['shroom:glow', 3], ['slime:toxic', 2], ['bat', 2]], boss: 'shroom:king', drop: '방울버섯', hazard: 'poison', intro: '🟢 포자 웅덩이' },
+  tomb: { name: '모래 무덤', emoji: '🏺', lv: 7, tier: 3.0, layout: 'maze', floorC: '#8a6a44', wallC: '#c9a26a', fog: '#140c04', light: '#ffcf7a', patch: '#6a4a2a', glow: '#ffcf5a',
+    node: { item: '모래 장미', color: '#ffb39a', em: '#ff7a5a' }, mobs: [['beetle:sand', 4], ['spider:ember', 2], ['wisp', 2], ['bat', 2]], boss: 'beetle:gold', drop: '모래 장미', intro: '🏺 무덤의 황금 딱정벌레' },
+  gale: { name: '바람 탑', emoji: '🌀', lv: 10, tier: 4.1, layout: 'tower', floorC: '#5a7a8a', wallC: '#a8c8d6', fog: '#08141a', light: '#bfffee', patch: '#3a5a66', glow: '#7fffe0',
+    node: { item: '바람꽃', color: '#ff9ad0', em: '#ff5fc8' }, mobs: [['bat:wind', 4], ['wisp:wind', 3], ['spider:ice', 2]], boss: 'golem:wind', drop: '바람꽃', intro: '🌀 바람 탑 꼭대기의 골렘' },
   arena: { name: '도장 수련장', emoji: '🥋', lv: 1, tier: 1, layout: 'arena', floorC: '#c9b48a', wallC: '#8a2a22', fog: '#1a1410', light: '#ffe2a0', patch: '#b9a070', glow: '#ffd23f',
     node: null, mobs: [['slime', 3], ['bat', 2], ['beetle', 2], ['spider', 2]], boss: null, drop: null, intro: '3판 버티기!' },
 };
@@ -299,10 +312,17 @@ export const MON_VAR = {
   'wisp:ice': { name: '서리 도깨비불' },
   'wisp:keeper': { name: '등대지기 유령', hp: 11, dmg: 1.7, xp: 12, coin: 12, boss: true, ai: 'ranged', burst: true },
   'golem:magma': { name: '용암 골렘', lava: true },
+  'shroom:glow': { name: '빛 버섯돌이' }, 'shroom:king': { name: '왕 방울버섯', hp: 5.5, dmg: 1.8, xp: 10, coin: 10, boss: true, ai: 'slam', speed: 1.1 },
+  'beetle:sand': { name: '모래 딱정벌레' }, 'beetle:gold': { name: '황금 쇠똥왕', hp: 6, dmg: 1.4, xp: 9, coin: 10, boss: true, ai: 'charge', speed: 1.15 },
+  'bat:wind': { name: '바람박쥐' }, 'wisp:wind': { name: '바람 도깨비불' },
+  'wisp:boo': { name: '놀이섬 유령', hp: 7, dmg: 1.3, xp: 6, coin: 6, boss: true, ai: 'ranged', burst: true },
+  'golem:wind': { name: '바람 골렘', hp: 1.2, dmg: 0.8, xp: 1.8, coin: 1.6 },
 };
 
 // ================= 지역 이름 =================
 export function zoneAt(x, z) {
+  const iz = islandZone(x, z); if (iz) return iz;
+  if (Math.hypot(x, z) > 132) return '반짝 바다';
   if (Math.hypot(x, z) < 13) return '반딧불 광장';
   if (inCity(x, z)) {
     if (x < -24) return z < 0 ? '단련 거리' : '별빛 주택가';
@@ -349,4 +369,6 @@ export const QUESTS = [
   { id: 'friends', title: '이웃 6명과 친해지기', desc: '친밀도 ♥♥ 이상 (대화·선물·부탁)', type: 'friends', need: 6, reward: { coins: 60, xp: 100 } },
   { id: 'frost', title: '서리 굴의 여왕거미 물리치기', desc: '북서쪽 산 서리 굴 (Lv 9부터)', type: 'kill', target: 'spider:queen', need: 1, reward: { coins: 200, xp: 320 }, goal: 'gate:frost' },
   { id: 'light', title: '그림자 등대의 유령 물리치기', desc: '남쪽 바닷가 등대 (Lv 12부터)', type: 'kill', target: 'wisp:keeper', need: 1, reward: { coins: 300, xp: 500 }, goal: 'gate:light' },
+  { id: 'isles', title: '배 타고 새 섬 3곳 가 보기', desc: '남쪽 ⚓ 반딧불 항구에서 배를 타요', type: 'island', need: 3, reward: { coins: 60, xp: 120 } },
+  { id: 'isletreasure', title: '섬 보물 상자 하나 열기', desc: '버섯 위·유적 꼭대기·바람개비 위에 있어요', type: 'isleChest', need: 1, reward: { coins: 40, xp: 80 } },
 ];

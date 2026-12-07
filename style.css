@@ -197,6 +197,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .settings-form h2 { margin-top: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-weight: 600; }
 .check { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.music-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 10px; }
+.music-row .check { margin: 0; white-space: nowrap; }
+.music-row input[type=range] { flex: 1 1 110px; min-width: 90px; accent-color: #ffb84a; }
+.music-now { flex: 1 1 100%; font-size: 12px; opacity: 0.75; min-height: 1em; }
 
 .loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #fff; background: #141a2b; font-size: 1.1rem; transition: opacity .5s; z-index: 60; }
 .loading div { font-size: 3rem; animation: bob 1.2s infinite ease-in-out; }
@@ -768,6 +772,8 @@ body.is-touch .combo-hud { right: 30%; top: 30%; font-size: 2rem; }
 .prompt.offscreen { visibility: hidden; }
 body.is-touch .prompt { pointer-events: auto; cursor: pointer; padding: 4px 10px 4px 4px; font-size: .72rem; }
 
+/* 온라인 대전으로 가는 단추 */
+a.battle-link { white-space: nowrap; display: inline-block; border-radius: 12px; font-weight: 700; text-decoration: none; font-size: .9rem; line-height: 1.45; background: rgba(255, 120, 60, .78); }
 /* ===== v4.5 전투력·레벨업·미션 고르기·밤 할 일·물건 찾기 ===== */
 .hud-bottom .pow { margin-left: auto; background: linear-gradient(90deg, #ff7a2f, #ffb347); color: #3a1400; font-weight: 900; padding: 1px 9px; border-radius: 99px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5) inset; }
 .hud-bottom .pow + .coins { margin-left: 0; }
@@ -844,3 +850,16 @@ body.is-touch .bag-btn { width: clamp(44px, 6.6vmin, 62px); height: clamp(44px, 
 .pow-box .dun-recs i.ok { background: #c9efc0; color: #1f6a2a; }
 .pow-box .dun-recs i.hard { background: #ffd0d0; color: #9a1f1f; }
 @media (max-height: 500px), (max-width: 640px) { body.is-touch .hud-bottom { font-size: .78rem; gap: 3px; } body.is-touch .hud-bottom .coins, body.is-touch .hud-bottom .pow { padding: 1px 5px; } }
+
+/* v4.5: 스킬 훈련장 목표 (가운데 위, 작게) */
+.train-hud { position: fixed; top: 132px; left: 12px; pointer-events: none; background: rgba(20,24,40,.78); color: #fff; border: 2px solid rgba(255,255,255,.35); border-radius: 14px; padding: 6px 14px; font-size: .82rem; font-weight: 700; display: flex; flex-direction: column; gap: 2px; min-width: 190px; }
+.train-hud b { font-size: .9rem; text-align: center; }
+.train-hud .tg { opacity: .55; }
+.train-hud .tg.now { opacity: 1; color: #ffe68a; }
+.train-hud .tg.done { opacity: .8; color: #9fffa0; }
+.train-hud .tg.hits { opacity: .9; color: #ffb3a0; margin-top: 2px; }
+.train-hud small { color: #cfe6ff; font-weight: 600; padding-left: 18px; }
+.train-hud.hidden { display: none; }
+body.is-touch .train-hud { top: 84px; left: 6px; font-size: .7rem; padding: 4px 10px; min-width: 150px; }
+/* 파쿠르 중: 기술 단추를 흐리게 */
+body.skills-off .skill, body.skills-off #tDash, body.skills-off #tSpin, body.skills-off #tBolt { opacity: .3; filter: grayscale(1); }

@@ -220,7 +220,7 @@ function buildCourse(parent, heightAt, level, salt) {
   const bTop = h; const finTop = Math.max(10.5, hTop + 3.4);
   const bw = 2.6 * (0.7 + 0.3 * k);
   const [bx, bz] = nextSpot({ hw: bw / 2, hd: bw / 2 }, R(S.gapMin, S.gapMax));
-  const bouncer = pad(bx, bz, bw, bw, bTop, T.bounce, { extra: { bounce: Math.max(17, Math.sqrt(60 * (finTop - bTop + 1.0))) } });
+  const bouncer = pad(bx, bz, bw, bw, bTop, T.bounce, { extra: { bounce: Math.max(19, Math.sqrt(76 * (finTop - bTop + 1.0))) } }); // 도시 점프 중력(오를 때 38)에 맞춘 속도
   { const t = mesh(new THREE.TorusGeometry(0.95 * (0.7 + 0.3 * k), 0.14, 8, 24), '#e2533f'); t.rotation.x = Math.PI / 2; t.position.y = bTop + 0.1; bouncer.g.add(t);
     const d = mesh(new THREE.CylinderGeometry(0.9 * (0.7 + 0.3 * k), 0.9 * (0.7 + 0.3 * k), 0.08, 24), '#ffffff'); d.position.y = bTop + 0.08; d.castShadow = false; bouncer.g.add(d); bouncer.disc = d; bouncer.discY = bTop + 0.08; }
   // 도착 탑: 통통 발판 앞쪽에서, 탑 기둥이 다른 발판과 부딪치지 않는 자리를 고른다

@@ -254,6 +254,11 @@
         </select>
       </label>
       <label class="check"><input id="hqCheck" type="checkbox"> 고화질 (빛 번짐·반사·풀, 느리면 끄기)</label>
+      <div class="music-row">
+        <label class="check"><input id="musicCheck" type="checkbox"> 🎵 배경음악</label>
+        <input id="musicVol" type="range" min="0" max="100" step="5" aria-label="배경음악 음량">
+        <span id="musicNow" class="music-now"></span>
+      </div>
       <details id="keysBox" class="keys-box">
         <summary>⌨️ 조작 키 보기</summary>
         <div class="keys-grid keys-pc">

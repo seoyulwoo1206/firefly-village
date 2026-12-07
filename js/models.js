@@ -409,18 +409,35 @@ export function animateHumanoid(g, speed, dt, airborne = false) {
   }
   u.body.position.y = moving && !airborne ? Math.abs(c) * (0.04 + run * 0.05) : Math.sin(t * 1.7) * 0.012;
   u.torso.scale.y = 1 + (moving ? 0 : Math.sin(t * 1.7) * 0.012);
+  if (u.land > 0) { u.land = Math.max(0, u.land - dt * 7); u.body.position.y -= Math.sin(u.land * Math.PI) * 0.14; to(u.kneeL, 'x', 0.9 * u.land); to(u.kneeR, 'x', 0.9 * u.land); }
   u.head.rotation.x += ((moving ? -run * 0.1 : 0) - u.head.rotation.x) * k;
   u.head.rotation.z = moving ? s * 0.035 : 0;
   u.head.rotation.y += ((moving ? -u.torso.rotation.y * 0.6 : Math.sin(t * 0.45) * 0.14) - u.head.rotation.y) * k;
   if (u.swing > 0) {
-    // 휘두르기: 뒤로 젖혔다가 몸을 틀며 내리친다
-    u.swing = Math.max(0, u.swing - dt * 4);
-    const p = 1 - u.swing;
-    const wind = p < 0.3 ? p / 0.3 : 1; const hit = p < 0.3 ? 0 : (p - 0.3) / 0.7;
-    u.armR.rotation.x = -2.7 * wind + hit * 3.2;
-    u.armR.rotation.z = 0.25 * wind - hit * 0.45;
-    u.elbowR.rotation.x = -1.0 * wind + hit * 0.85;
-    u.torso.rotation.y = 0.45 * wind - hit * 0.95;
+    // 휘두르기 (1: 오른쪽에서 · 2: 되돌려 베기 · 3: 위에서 내려찍기 · 4: 찌르기)
+    u.swing = Math.max(0, u.swing - dt * (u.swingSpd ?? 4));
+    const p = 1 - u.swing; const kind = u.swingKind ?? 1;
+    const wind = p < 0.22 ? p / 0.22 : 1; const hit = p < 0.22 ? 0 : Math.min(1, (p - 0.22) / 0.35);
+    if (kind === 2) {
+      u.armR.rotation.x = -1.6 * wind + hit * 0.6; u.armR.rotation.z = -0.9 * wind + hit * 2.0;
+      u.elbowR.rotation.x = -0.8 * wind + hit * 0.6; u.torso.rotation.y = -0.6 * wind + hit * 1.2;
+    } else if (kind === 3) {
+      u.armR.rotation.x = -3.1 * wind + hit * 4.0; u.armR.rotation.z = 0.1;
+      u.elbowR.rotation.x = -0.6 * wind + hit * 0.6; u.torso.rotation.y = 0.1 * wind;
+      u.torso.rotation.x = -0.25 * wind + hit * 0.6;
+    } else if (kind === 4) {
+      u.armR.rotation.x = -0.6 * wind - hit * 1.0; u.armR.rotation.z = 0.05;
+      u.elbowR.rotation.x = -1.2 * wind + hit * 1.2; u.torso.rotation.y = 0.5 * wind - hit * 0.6;
+      u.torso.rotation.x = hit * 0.3;
+    } else {
+      u.armR.rotation.x = -2.7 * wind + hit * 3.2; u.armR.rotation.z = 0.25 * wind - hit * 0.45;
+      u.elbowR.rotation.x = -1.0 * wind + hit * 0.85; u.torso.rotation.y = 0.45 * wind - hit * 0.95;
+    }
+  } else if (u.chargePose > 0) {
+    // 모으기: 칼을 뒤로 젖히고 몸을 비튼다
+    const c = u.chargePose;
+    to(u.armR, 'x', -1.6 - c * 0.9); to(u.armR, 'z', 0.35); to(u.elbowR, 'x', -0.9);
+    u.torso.rotation.y += (0.8 * c - u.torso.rotation.y) * k; u.body.position.y = -0.08 * c;
   } else {
     to(u.armR, 'x', airborne ? -2.3 : moving ? s * amp * 0.95 : -Math.sin(t * 1.6) * 0.03);
     to(u.armR, 'z', airborne ? 0.45 : 0.07 + run * 0.08);

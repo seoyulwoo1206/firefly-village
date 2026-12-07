@@ -3300,7 +3300,8 @@ function updateCharge(dt) {
 }
 // 파쿠르 중에는 기술(구르기·회오리·반딧불 탄)을 끈다. 발판에서 실수로 굴러 떨어지지 않게.
 // 다른 발판 코스(던전 낭떠러지·섬)도 여기에 조건을 더하면 된다.
-function skillsOff() { // 파쿠르 놀이터·섬 발판·던전 낭떠러지 발판 위 (싸우는 넓은 섬 발판은 빼고), 발판에서 막 뛰어오른 동안
+function skillsOff() { // 도시 파쿠르 놀이터·섬 발판 위, 발판에서 막 뛰어오른 동안. 던전 낭떠러지에서는 기술을 쓸 수 있다
+  if (P.area === 'dungeon') return false;
   if (pk.on) return true;
   if (P.plat) return !(P.plat.hw >= 3);
   return !P.onGround && elapsed - (P.platAt ?? -9) < 1.2;

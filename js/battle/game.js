@@ -1,11 +1,11 @@
 // 별똥섬 대난투: 친구들과 함께하는 온라인 배틀 (공개 방 / 코드 비공개 방, 파밍, 줄어드는 안개, 관전)
 import * as THREE from '../../vendor/three.mjs';
-import { makeHumanoid, animateHumanoid, applyWear, makeLabel, mat } from '../models.js?v=4.5';
+import { makeHumanoid, animateHumanoid, applyWear, makeLabel, mat } from '../models.js?v=4.10';
 import { OUTFITS, WEARS, WEAR_SLOTS } from '../data.js?v=4.7';
 import { sfx } from '../sfx.js?v=4.5';
 import { music } from '../music.js?v=4.9';
 import { openChannel, openLobby, makeCode, cleanCode } from './net.js?v=1';
-import { buildArena, floorAt, pushOut, blocked, makeChest, makeBalloon, rngOf, ISLE_R, MAP_HALF } from './map.js?v=2';
+import { buildArena, floorAt, pushOut, blocked, makeChest, makeBalloon, rngOf, ISLE_R, MAP_HALF } from './map.js?v=3';
 import { weaponModel, itemModel } from './weapons3d.js?v=1';
 import { WEAPONS, USES, USE_ORDER, RARITY, itemIcon, itemName, itemColor, rollWeapon, rollUse, sanitizeItem } from './items.js?v=2';
 

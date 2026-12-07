@@ -768,6 +768,8 @@ body.is-touch .combo-hud { right: 30%; top: 30%; font-size: 2rem; }
 .prompt.offscreen { visibility: hidden; }
 body.is-touch .prompt { pointer-events: auto; cursor: pointer; padding: 4px 10px 4px 4px; font-size: .72rem; }
 
+/* 온라인 대전으로 가는 단추 */
+a.battle-link { white-space: nowrap; display: inline-block; border-radius: 12px; font-weight: 700; text-decoration: none; font-size: .9rem; line-height: 1.45; background: rgba(255, 120, 60, .78); }
 /* ===== v4.5 전투력·레벨업·미션 고르기·밤 할 일·물건 찾기 ===== */
 .hud-bottom .pow { margin-left: auto; background: linear-gradient(90deg, #ff7a2f, #ffb347); color: #3a1400; font-weight: 900; padding: 1px 9px; border-radius: 99px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.5) inset; }
 .hud-bottom .pow + .coins { margin-left: 0; }

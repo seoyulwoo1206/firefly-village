@@ -94,3 +94,13 @@ Claude가 하는 일:
 - `js/ai.js` Claude API 호출(구조화된 JSON 출력)과 체험 모드
 - `js/cloud.js`, `js/cloud-config.js` 닉네임 로그인과 클라우드 저장
 - `vendor/` three.js 0.187.0, Anthropic JS SDK (브라우저용 번들)
+
+## 온라인 대전: 별똥섬 대난투 (`battle.html`)
+
+반딧불 시 오른쪽 위 ⚔️ 단추로 들어가요. 서버 없이 브라우저끼리 직접 이어져요 (WebRTC, 신호는 공개 nostr 릴레이 · `vendor/trystero.mjs`).
+
+- 방: 🌍 공개(목록에서 입장) / 🔒 비공개(코드 5글자), 최대 12명, 🤖 연습 봇
+- 경기: 열기구에서 뛰어내리기 → 상자·바닥에서 무기(검·망치·활·지팡이, 등급 3단계)와 회복 물건 줍기 → 줄어드는 보랏빛 안개 → 마지막 한 명이 우승
+- 쓰러지면 남은 사람을 관전 (◀ ▶)
+- 코드: `js/battle/net.js`(연결·공개 방 목록) · `map.js`(판마다 새 섬) · `items.js` · `game.js`
+- 테스트: `battle.html?net=local`(같은 브라우저 탭끼리), `window.__battle` (`sim(초)`, `tp(x,z)`, `skip(초)`)

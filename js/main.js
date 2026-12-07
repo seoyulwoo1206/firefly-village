@@ -5,27 +5,27 @@ import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.1';
+} from './world.js?v=5.2';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=5.0';
+import { buildDungeon } from './dungeons.js?v=5.2';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.1';
-import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
-import { npcTalk, designBuilding, GameAIError } from './ai.js';
+} from './data.js?v=5.2';
+import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.2';
+import { npcTalk, designBuilding, GameAIError } from './ai.js?v=5.2';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.1';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.0';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.2';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.2';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -1775,6 +1775,10 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (minigame.active) { if ([' ', 'e', 'f', 'enter'].includes(k) || /^[1-9]$/.test(k)) { e.preventDefault(); if (!e.repeat) minigame.key(k); } return; }
   if (!$('help').classList.contains('hidden')) { if (['enter', ' ', 'escape', 'h'].includes(k)) { e.preventDefault(); closeHelp(); } return; }
+  if (pv.open) { // 미리보기 창: Enter = 이걸로, Esc = 닫기
+    if (k === 'enter') { e.preventDefault(); if (!e.repeat && !$('pvYes').disabled) closePreview(true); } else if (k === 'escape') closePreview(false);
+    return;
+  }
   keys.add(k);
   if (dialogNpc && ['1', '2', '3'].includes(k)) { $('dChoices').children[Number(k) - 1]?.click(); return; }
   if (dialogNpc && k === 'escape') { closeDialog(); return; }
@@ -1795,12 +1799,12 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'x' && P.area === 'dungeon') askLeaveDungeon();
   else if (k === 'h') openSettings(true);
   else if (k === 'j') toggleQuests();
-  else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? -1 : 1);
+  else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? 1 : -1);
   else if (k === 'q') useSkill('dash');
   else if (k === 'r') useSkill('spin');
   else if (k === 't') useSkill('bolt');
   else if (k === 'enter' && ghost) placeGhost();
-  else if (k === 'escape') { if (ghost) cancelGhost(); else PANELS.forEach((p) => $(p).classList.add('hidden')); }
+  else if (k === 'escape') { if (ghost || editPick) cancelGhost(); else PANELS.forEach((p) => $(p).classList.add('hidden')); }
   else if (/^[1-8]$/.test(k)) useSlot(Number(k) - 1);
 });
 window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'f') releaseHold(); });
@@ -1809,11 +1813,13 @@ window.addEventListener('blur', () => keys.clear());
 // 카메라: 마우스 드래그/한 손가락 드래그, 휠/두 손가락 핀치
 const pointers = new Map();
 let pinch0 = 0;
+let lastTouchUp = -1e9;
 canvas.addEventListener('pointerdown', (e) => {
   sfx.unlock();
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, t: performance.now() });
   canvas.setPointerCapture(e.pointerId);
-  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); if (ghost) ghost.grab = null; }
+  else if (ghost && isTouch) grabGhost(e); // 놓을 건물을 손가락으로 잡았으면 화면 대신 건물이 움직인다
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
@@ -1829,6 +1835,7 @@ canvas.addEventListener('pointermove', (e) => {
     pinch0 = d;
     return;
   }
+  if (ghost?.grab?.id === e.pointerId) { dragGhost(e.clientX, e.clientY); return; }
   if (document.pointerLockElement === canvas) return;
   const sens = e.pointerType === 'touch' ? 0.008 : 0.0065;
   cam.yaw -= dx * sens;
@@ -1840,9 +1847,12 @@ function endPointer(e) {
   if (pointers.size < 2) pinch0 = 0;
   if (P.holdId === e.pointerId && P.charge > 0) { releaseHold(); return; }
   if (P.holdId === e.pointerId) cancelHold();
+  if (e.pointerType !== 'mouse') lastTouchUp = performance.now();
+  if (ghost?.grab?.id === e.pointerId) { ghost.grab = null; return; }
   if (!p || p.moved > 10 || performance.now() - p.t > 350) return;
   if (e.pointerType === 'mouse') return; // 마우스 왼쪽 클릭은 아래 mousedown/mouseup에서 따로 처리
-  if (ghost) placeGhost();
+  if (editPick) pickBuilding(e.clientX, e.clientY);
+  else if (ghost) moveGhostTo(e.clientX, e.clientY); // 톡 누른 자리로 옮긴다 (짓기는 단추로)
 }
 canvas.addEventListener('pointerup', endPointer);
 // 마우스 왼쪽 버튼: 포인터 이벤트는 버튼이 여러 개 눌리면(오른쪽으로 화면을 돌리는 중) 왼쪽 클릭을 따로 알려 주지 않는다.
@@ -1851,7 +1861,7 @@ let mouseL = null;
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   mouseL = { t: performance.now(), x: e.clientX, y: e.clientY };
-  if (!ghost) startHold('mouseL');
+  if (!ghost && !editPick) startHold('mouseL');
 });
 window.addEventListener('mousemove', (e) => {
   if (!mouseL || document.pointerLockElement === canvas) return;
@@ -1863,9 +1873,12 @@ window.addEventListener('mouseup', (e) => {
   if (P.holdId === 'mouseL' && P.charge > 0) { releaseHold(); return; }
   if (P.holdId === 'mouseL') cancelHold();
   if (m.drag || performance.now() - m.t > 350) return;
-  if (ghost) placeGhost(); else attack();
+  const fromTouch = performance.now() - lastTouchUp < 800; // 손가락 톡 뒤에 따라오는 가짜 마우스 클릭 (위 endPointer에서 이미 처리함)
+  if (editPick) { if (!fromTouch) pickBuilding(e.clientX, e.clientY); }
+  else if (ghost) { if (fromTouch) return; if (isTouch) moveGhostTo(e.clientX, e.clientY); else placeGhost(); }
+  else attack();
 });
-canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch0 = 0; });
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch0 = 0; if (ghost?.grab?.id === e.pointerId) ghost.grab = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function setCamLock(on) {
   camLock = on;
@@ -1890,7 +1903,7 @@ function toggleCamLock() {
 let camRelock = false;
 function autoCamLock() {
   if (isTouch) return;
-  const needMouse = Boolean(dialogNpc) || minigame.active || PANELS.some(panelOpen) || !$('help').classList.contains('hidden') || $('settings').open || $('loginDlg').open;
+  const needMouse = Boolean(dialogNpc) || minigame.active || pv.open || PANELS.some(panelOpen) || !$('help').classList.contains('hidden') || $('settings').open || $('loginDlg').open;
   if (needMouse && camLock) { camRelock = true; if (document.pointerLockElement === canvas) document.exitPointerLock(); setCamLock(false); }
   else if (!needMouse && camRelock) { camRelock = false; lockCam(); }
 }
@@ -1905,14 +1918,16 @@ $('runBtn').addEventListener('click', () => setAutoRun(!autoRun));
 $('camBtn').addEventListener('click', toggleCamLock);
 $('tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); setAutoRun(!autoRun); });
 $('tCam').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamLock(); });
-canvas.addEventListener('wheel', (e) => { cam.dist = Math.min(26, Math.max(5, cam.dist + e.deltaY * 0.01)); }, { passive: true });
+canvas.addEventListener('wheel', (e) => {
+  if (ghost) { rotateGhost(e.deltaY > 0 ? -1 : 1, STEP5); return; } // 짓는 중에는 휠이 건물을 5°씩 돌린다
+  cam.dist = Math.min(26, Math.max(5, cam.dist + e.deltaY * 0.01));
+}, { passive: true });
 
 // ================= 입력 (폰) =================
 if (isTouch) {
   document.body.classList.add('is-touch');
   $('touchUI').classList.remove('hidden');
   $('prompt').querySelector('kbd').textContent = '✋';
-  $('buildHint').querySelector('span').textContent = '↻로 돌리고, 걸어서 옮긴 뒤 "여기에 짓기"';
   const base = $('joy'); const knob = $('knob');
   let jid = null;
   const setJoy = (e) => {
@@ -4171,93 +4186,373 @@ function onGreet(r) {
   residents.say(r, text, 2.4);
 }
 
+// ================= 짓기 전 미리보기 =================
+// 건물·별장·마당 시설을 고르면 다 지은 모습을 작은 화면에 따로 그려 보여 주고 "이걸로 지을까요?"를 묻는다.
+// 같은 화면으로 짓기 목록의 작은 사진도 찍는다.
+const pv = { open: false, r: null, scene: null, cam: null, pivot: null, sun: null, floor: null, model: null, anims: [], yaw: 0.6, drag: null, t: 0, R: 2, H: 2, onYes: null, onNo: null };
+function pvInit() {
+  if (pv.scene) return Boolean(pv.r);
+  pv.scene = new THREE.Scene();
+  const cv = $('pvCanvas');
+  try {
+    pv.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    pv.r.setPixelRatio(1);
+    pv.r.toneMapping = renderer.toneMapping; pv.r.toneMappingExposure = renderer.toneMappingExposure;
+    pv.r.shadowMap.enabled = true; pv.r.shadowMap.type = THREE.PCFSoftShadowMap;
+  } catch (err) { console.warn('미리보기 화면을 만들지 못했어요', err); pv.r = null; return false; }
+  pv.scene.add(new THREE.HemisphereLight('#ffffff', '#9fcf8a', 1.7));
+  pv.sun = new THREE.DirectionalLight('#fff1d6', 2.6); pv.sun.castShadow = true; pv.sun.shadow.mapSize.set(1024, 1024); pv.sun.shadow.bias = -0.0015;
+  pv.scene.add(pv.sun, pv.sun.target);
+  // 둥근 잔디 받침
+  pv.floor = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.3, 56), new THREE.MeshStandardMaterial({ color: '#86d268', roughness: 1 })); top.position.y = -0.15; top.receiveShadow = true;
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.86, 0.5, 56), new THREE.MeshStandardMaterial({ color: '#b98a5a', roughness: 1 })); soil.position.y = -0.55;
+  pv.floor.add(top, soil);
+  pv.pivot = new THREE.Group(); pv.pivot.add(pv.floor); pv.scene.add(pv.pivot);
+  pv.cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.3, 300);
+  cv.addEventListener('pointerdown', (e) => { pv.drag = e.clientX; cv.setPointerCapture?.(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (pv.drag === null) return; pv.yaw += (e.clientX - pv.drag) * 0.012; pv.drag = e.clientX; });
+  const end = () => { pv.drag = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  return true;
+}
+// 보여 줄 모양을 바꾸고, 크기에 맞춰 받침·해·카메라 거리를 잡는다
+function pvShow(model) {
+  if (pv.model) { pv.pivot.remove(pv.model); disposeTree(pv.model); }
+  pv.pivot.rotation.y = 0; pv.pivot.updateMatrixWorld(true);
+  model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.scale.setScalar(1);
+  pv.model = model; pv.pivot.add(model); model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const c = box.getCenter(new THREE.Vector3()); const sz = box.getSize(new THREE.Vector3());
+  model.position.set(-c.x, -Math.min(0, box.min.y), -c.z);
+  const R = Math.max(1.1, Math.hypot(sz.x, sz.z) / 2); const H = Math.max(0.8, box.max.y);
+  pv.R = R; pv.H = H;
+  pv.floor.scale.set(R * 1.2, 1, R * 1.2);
+  pv.sun.position.set(R * 1.4, H + R * 2.2, R * 1.8); pv.sun.target.position.set(0, H * 0.3, 0);
+  const k = R * 1.5 + H * 0.4; const sc = pv.sun.shadow.camera;
+  Object.assign(sc, { left: -k, right: k, top: k, bottom: -k, near: 0.5, far: (H + R * 2.2) * 2.5 }); sc.updateProjectionMatrix();
+}
+function pvSize(w, h) {
+  if (!pv.r) return;
+  pv.r.setSize(Math.max(8, w), Math.max(8, h), false);
+  const asp = w / h; const cam = pv.cam; cam.aspect = asp; cam.updateProjectionMatrix();
+  const t = Math.tan((cam.fov * Math.PI) / 360); const tilt = 0.36; // 내려다보는 각도
+  const need = Math.max((pv.R * 1.2) / (t * asp), (pv.H * 0.5 * Math.cos(tilt) + pv.R * 1.2 * Math.sin(tilt) + 0.3) / t) * 1.12;
+  cam.position.set(0, pv.H * 0.42 + need * Math.sin(tilt), need * Math.cos(tilt)); cam.lookAt(0, pv.H * 0.42, 0);
+}
+function openPreview({ title = '이걸로 지을까요?', name, desc = '', model, anims = [], costs = [], ok = true, yes = '이걸로 지을게요', no = '다른 거 볼래요', onYes, onNo }) {
+  if (!pvInit()) { if (ok) onYes?.(); return; } // 작은 화면을 못 만들면 묻지 않고 넘어간다
+  pv.open = true; pv.onYes = onYes; pv.onNo = onNo; pv.anims = anims; pv.yaw = 0.55; pv.t = 0; pv.drag = null;
+  keys.clear(); joy.x = 0; joy.y = 0;
+  setText('pvTitle', title); setText('pvName', name); setText('pvDesc', desc);
+  const cost = $('pvCost'); cost.replaceChildren();
+  for (const c of costs) cost.appendChild(el('span', c.ok ? null : 'short', c.text));
+  $('pvYes').textContent = ok ? yes : '재료가 모자라요'; $('pvYes').disabled = !ok;
+  $('pvNo').textContent = no;
+  $('pvPanel').classList.remove('hidden');
+  pvShow(model);
+  const cv = $('pvCanvas'); const k = Math.min(2, window.devicePixelRatio || 1);
+  pvSize(Math.round(cv.clientWidth * k), Math.round(cv.clientHeight * k));
+  pvTick(0);
+  sfx.door();
+}
+function closePreview(yes = false) {
+  if (!pv.open) return;
+  pv.open = false;
+  $('pvPanel').classList.add('hidden');
+  const f = yes ? pv.onYes : pv.onNo; pv.onYes = null; pv.onNo = null; pv.anims = [];
+  f?.();
+  setTimeout(pumpThumbs, 80);
+}
+function pvTick(dt) {
+  if (!pv.open || !pv.r) return;
+  pv.t += dt;
+  if (pv.drag === null) pv.yaw += dt * 0.4;
+  pv.pivot.rotation.y = pv.yaw;
+  for (const f of pv.anims) f(pv.t, dt);
+  pv.r.render(pv.scene, pv.cam);
+}
+$('pvYes').addEventListener('click', () => closePreview(true));
+$('pvNo').addEventListener('click', () => closePreview(false));
+$('pvPanel').addEventListener('pointerdown', (e) => { if (e.target === $('pvPanel')) closePreview(false); });
+// 짓기 목록의 작은 사진: 한 번 찍어 두고 다시 쓴다
+const thumbs = new Map();
+let thumbQueue = [];
+function pumpThumbs() {
+  if (pv.open || !thumbQueue.length || !pvInit()) return;
+  const { bp, img } = thumbQueue.shift();
+  if (!thumbs.has(bp.id)) {
+    pvShow(buildMesh(bp)); pv.pivot.rotation.y = 0.55; pvSize(128, 128);
+    pv.r.render(pv.scene, pv.cam);
+    try { thumbs.set(bp.id, $('pvCanvas').toDataURL('image/png')); } catch { /* 무시 */ }
+  }
+  if (thumbs.has(bp.id)) img.src = thumbs.get(bp.id);
+  if (thumbQueue.length) setTimeout(pumpThumbs, 16);
+}
+function previewBuilding(bp, fresh = false) {
+  const lack = bp.cost.some((c) => !has(c.item, c.qty));
+  openPreview({
+    title: fresh ? '✏️ 설계도가 나왔어요! 지을까요?' : '이걸로 지을까요?', name: bp.name, desc: bp.description, model: buildMesh(bp),
+    costs: bp.cost.map((c) => ({ text: `${ICON[c.item] ?? ''} ${c.item} ${save.inventory[c.item] ?? 0}/${c.qty}`, ok: has(c.item, c.qty) })),
+    ok: !lack, yes: '🔨 이걸로 지을게요', no: fresh ? '나중에 지을래요' : '다른 거 볼래요', onYes: () => startGhost(bp),
+  });
+}
+
 // ================= 짓기 =================
+// 고른 건물은 반투명 모양(ghost)으로 땅에 놓아 보고 짓는다.
+// PC: 마우스가 가리키는 땅을 따라다닌다. 휠(5°)이나 Q·R(15°, 누르고 있으면 계속)로 돌리고 클릭하면 짓는다.
+// 폰: 모양을 손가락으로 끌거나 땅을 톡 눌러 옮기고, ⟲ ⟳(누르고 있으면 계속)로 돌린 뒤 "여기에 짓기".
+// 이미 지은 건물도 다시 집어서 옮기거나 치울 수 있다 (재료는 돌려받는다).
+const BUILD_REACH = 26; // 내 자리에서 이만큼 떨어진 곳까지 놓을 수 있다
+const STEP15 = Math.PI / 12; const STEP5 = Math.PI / 36;
+const mouse = { x: 0, y: 0, on: false };
+window.addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = e.target === canvas; });
+let editPick = false; // 옮길 건물을 고르는 중
+let pickRing = null;
+const _ray = new THREE.Raycaster(); const _ndc = new THREE.Vector2();
+function aimRay(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  if (document.pointerLockElement === canvas) _ndc.set(0, 0); // 화면 고정 중에는 가운데 십자선
+  else _ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  camera.updateMatrixWorld();
+  _ray.setFromCamera(_ndc, camera);
+  return _ray.ray;
+}
+// 화면의 한 점이 가리키는 땅 (없으면 null)
+function groundUnder(cx, cy) {
+  const { origin: o, direction: d } = aimRay(cx, cy);
+  const gy = (x, z) => Math.max(heightAt(x, z), SEA_Y - 0.3);
+  let prev = 0;
+  for (let t = 0.75; t < 150; t += 0.75) {
+    if (o.y + d.y * t <= gy(o.x + d.x * t, o.z + d.z * t)) {
+      let a = prev; let b = t;
+      for (let i = 0; i < 8; i++) { const m = (a + b) / 2; if (o.y + d.y * m <= gy(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; }
+      return { x: o.x + d.x * b, z: o.z + d.z * b };
+    }
+    prev = t;
+  }
+  return null;
+}
 function renderBuildList() {
   const ul = $('buildList');
   ul.replaceChildren();
+  $('editBuildBtn').classList.toggle('hidden', !placed.length);
+  thumbQueue = [];
   for (const bp of allBlueprints()) {
     const li = el('li');
-    const btn = el('button', `build-item${bp.id.startsWith('custom') ? ' custom' : ''}`); btn.type = 'button';
-    const left = el('span', null, (bp.id.startsWith('custom') ? '✨ ' : '') + bp.name);
+    const custom = bp.id.startsWith('custom');
+    const btn = el('button', `build-item${custom ? ' custom' : ''}`); btn.type = 'button';
+    const img = document.createElement('img'); img.className = 'thumb'; img.alt = '';
+    if (thumbs.has(bp.id)) img.src = thumbs.get(bp.id); else thumbQueue.push({ bp, img });
+    const left = el('span', 'txt', (custom ? '✨ ' : '') + bp.name);
     left.appendChild(el('span', 'meta', bp.description));
     const cost = el('span', 'cost');
     bp.cost.forEach((c) => cost.appendChild(el('div', has(c.item, c.qty) ? null : 'short', `${ICON[c.item] ?? ''} ${save.inventory[c.item] ?? 0}/${c.qty}`)));
-    btn.append(left, cost);
-    btn.addEventListener('click', () => startGhost(bp));
+    btn.append(img, left, cost);
+    btn.addEventListener('click', () => previewBuilding(bp));
     li.appendChild(btn);
     ul.appendChild(li);
   }
+  setTimeout(pumpThumbs, 60);
 }
-function startGhost(bp) {
+function showBuildHint(mode) {
+  const h = $('buildHint');
+  h.classList.toggle('hidden', !mode); h.classList.toggle('pick', mode === 'pick');
+  $('removeBuildBtn').classList.toggle('hidden', mode !== 'move');
+  if (!mode) return;
+  $('placeBtn').textContent = mode === 'move' ? '여기에 놓기' : '여기에 짓기';
+  $('buildHintText').textContent = mode === 'pick' ? (isTouch ? '옮기거나 치울 건물을 눌러요' : '옮기거나 치울 건물을 클릭해요 · Esc 취소')
+    : isTouch ? '건물을 끌어서 옮기고 ⟲ ⟳로 돌려요' : `마우스로 옮기고 · 휠이나 Q·R로 돌리고 · 클릭하면 ${mode === 'move' ? '놓아요' : '지어요'} · Esc 취소`;
+}
+// moving: 이미 지은 건물을 집어 옮길 때 그 건물
+function startGhost(bp, moving = null) {
   if (P.area !== 'city') { toast('건물은 던전 밖에서만 지을 수 있어요.'); return; }
-  if (!canAfford(bp.cost)) { toast(`재료가 부족해요: ${bp.cost.filter((c) => !has(c.item, c.qty)).map((c) => `${c.item} ${c.qty - (save.inventory[c.item] ?? 0)}개 더`).join(', ')}`); return; }
+  if (!moving && !canAfford(bp.cost)) { toast(`재료가 부족해요: ${bp.cost.filter((c) => !has(c.item, c.qty)).map((c) => `${c.item} ${c.qty - (save.inventory[c.item] ?? 0)}개 더`).join(', ')}`); return; }
   cancelGhost();
   togglePanel('buildPanel', false);
   const mesh = buildMesh(bp, true);
   village.add(mesh);
-  ghost = { bp, mesh, rot: P.facing + Math.PI, valid: null };
-  $('buildHint').classList.remove('hidden');
+  const r = mesh.userData.radius;
+  ghost = {
+    bp, mesh, r, valid: null, moving, grab: null, spin: 0, spinT: 0, deg: null,
+    rot: moving ? moving.rec.rot : Math.round((P.facing + Math.PI) / STEP15) * STEP15,
+    x: moving ? moving.rec.x : player.position.x + Math.sin(P.facing) * (r + 2.2),
+    z: moving ? moving.rec.z : player.position.z + Math.cos(P.facing) * (r + 2.2),
+  };
+  if (moving) { moving.mesh.visible = false; moving.col.off = true; }
+  showBuildHint(moving ? 'move' : 'place');
   const p = lp();
-  if (inCity(p.x, p.z, 2) && !inRect(p.x, p.z, LOT, 3)) toast('🏗️ 도시 안에서는 동쪽 "내 집터"(울타리 친 잔디밭)에만 지을 수 있어요.');
+  if (!moving && inCity(p.x, p.z, 2) && !inRect(p.x, p.z, LOT, 3)) toast('🏗️ 도시 안에서는 동쪽 "내 집터"(울타리 친 잔디밭)에만 지을 수 있어요.');
+  updateGhost(0);
 }
-function rotateGhost(dir = 1) { if (ghost) ghost.rot += (Math.PI / 4) * dir; }
+// dir: +1 왼쪽(시계 반대), -1 오른쪽(시계). step 단위에 딱 맞춘다
+function rotateGhost(dir = -1, step = STEP15) { if (ghost) ghost.rot = Math.round((ghost.rot + dir * step) / step) * step; }
 function cancelGhost() {
+  if (editPick) { editPick = false; if (pickRing) pickRing.visible = false; showBuildHint(null); }
   if (!ghost) return;
-  village.remove(ghost.mesh);
+  if (ghost.moving) { ghost.moving.mesh.visible = true; ghost.moving.col.off = false; }
+  village.remove(ghost.mesh); disposeTree(ghost.mesh); ghost.mesh.traverse((o) => o.material?.dispose?.());
   ghost = null;
-  $('buildHint').classList.add('hidden');
+  showBuildHint(null);
 }
-function updateGhost() {
-  if (!ghost) return;
-  const r = ghost.mesh.userData.radius;
-  const dist = r + 2.2;
-  const x = player.position.x + Math.sin(P.facing) * dist;
-  const z = player.position.z + Math.cos(P.facing) * dist;
+// 그 자리에 지을 수 있는지와 놓일 높이
+function buildSpot(x, z, r) {
   const hs = [heightAt(x, z), heightAt(x + r * 0.7, z), heightAt(x - r * 0.7, z), heightAt(x, z + r * 0.7), heightAt(x, z - r * 0.7)];
-  ghost.mesh.position.set(x, Math.min(...hs), z);
-  ghost.mesh.rotation.y = ghost.rot;
+  const lo = Math.min(...hs);
   const k = r * 0.6;
   const inLot = x - k > LOT.x1 && x + k < LOT.x2 && z - k > LOT.z1 && z + k < LOT.z2;
   const inVilla = onVillaIsle(x, z) && !villaReserved(x, z, r * 0.7); // 무인도는 별장·시설 자리만 빼고 어디든
-  let valid = (inLot || inVilla || !inCity(x, z, r + 2)) && (inVilla || Math.hypot(x, z) < WORLD_R - 16) && Math.max(...hs) - Math.min(...hs) < 1.6 && Math.min(...hs) > (inVilla ? 0.45 : 0.1);
-  if (valid && !inLot && !inVilla && trailDist(x, z) < r + 2) valid = false;
-  if (valid) {
+  let ok = (inLot || inVilla || !inCity(x, z, r + 2)) && (inVilla || Math.hypot(x, z) < WORLD_R - 16) && Math.max(...hs) - lo < 1.6 && lo > (inVilla ? 0.45 : 0.1);
+  if (ok && !inLot && !inVilla && trailDist(x, z) < r + 2) ok = false;
+  if (ok && Math.hypot(x - player.position.x, z - player.position.z) < r * 0.85 + 0.7) ok = false; // 내가 서 있는 자리
+  if (ok) {
     for (const c of colliders.city) {
       if (c.off || (c.ref && !c.ref.alive)) continue;
-      if (c.hw !== undefined ? (Math.abs(c.x - x) < c.hw + r * 0.85 && Math.abs(c.z - z) < c.hd + r * 0.85) : Math.hypot(c.x - x, c.z - z) < c.r + r * 0.85) { valid = false; break; }
+      if (c.hw !== undefined ? (Math.abs(c.x - x) < c.hw + r * 0.85 && Math.abs(c.z - z) < c.hd + r * 0.85) : Math.hypot(c.x - x, c.z - z) < c.r + r * 0.85) { ok = false; break; }
     }
   }
-  if (valid) for (const g of Object.values(GATES)) if (Math.hypot(x - g.x, z - g.z) < 9 + r) valid = false;
-  if (valid !== ghost.valid) {
-    ghost.valid = valid;
-    ghost.mesh.traverse((o) => { if (o.material?.color) o.material.color.set(valid ? '#7fdcff' : '#ff6b6b'); });
-    $('placeBtn').disabled = !valid;
+  if (ok) for (const g of Object.values(GATES)) if (Math.hypot(x - g.x, z - g.z) < 9 + r) ok = false;
+  return { ok, y: lo };
+}
+function updateGhost(dt = 0.016) {
+  if (editPick) { updatePick(); return; }
+  if (!ghost) return;
+  // 자리: PC는 마우스가 가리키는 땅 (단추 위에 있을 때는 그대로 둔다)
+  if (!isTouch && (mouse.on || document.pointerLockElement === canvas)) { const hit = groundUnder(mouse.x, mouse.y); if (hit) { ghost.x = hit.x; ghost.z = hit.z; } }
+  const dx = ghost.x - player.position.x; const dz = ghost.z - player.position.z; const far = Math.hypot(dx, dz);
+  if (far > BUILD_REACH) { ghost.x = player.position.x + (dx / far) * BUILD_REACH; ghost.z = player.position.z + (dz / far) * BUILD_REACH; }
+  // 돌리기: 키나 단추를 누르고 있으면 계속 돈다
+  const held = ghost.spin || (keys.has('q') ? 1 : 0) - (keys.has('r') ? 1 : 0);
+  if (held) { ghost.spinT += dt; if (ghost.spinT > 0.3) ghost.rot += held * 1.5 * dt; } else ghost.spinT = 0;
+  const { ok, y } = buildSpot(ghost.x, ghost.z, ghost.r);
+  ghost.mesh.position.set(ghost.x, y, ghost.z);
+  ghost.mesh.rotation.y = ghost.rot;
+  if (ok !== ghost.valid) {
+    ghost.valid = ok;
+    ghost.mesh.traverse((o) => { if (o.material?.color) { o.material.color.set(ok ? '#7fdcff' : '#ff6b6b'); o.material.emissive?.set(ok ? '#2a6f9a' : '#8a2222'); } });
+    $('placeBtn').disabled = !ok;
   }
+  const deg = ((Math.round((-ghost.rot * 180) / Math.PI) % 360) + 360) % 360;
+  if (deg !== ghost.deg) { ghost.deg = deg; $('rotDeg').textContent = `${deg}°`; }
 }
 function placeGhost() {
   if (!ghost) return;
-  if (!ghost.valid) { toast(onVillaIsle(lp().x, lp().z) ? '여기엔 지을 수 없어요. 별장·마당 시설 자리와 길을 피해 평평한 땅에 지어요.' : '여기엔 지을 수 없어요. 동쪽 "내 집터"나 도시 밖 평평한 빈 땅, 무인도에 지어요.'); return; }
-  if (!canAfford(ghost.bp.cost)) { toast('재료가 부족해요.'); cancelGhost(); return; }
-  const bp = ghost.bp;
+  if (!ghost.valid) { sfx.fail(); toast(onVillaIsle(ghost.x, ghost.z) ? '여기엔 지을 수 없어요. 별장·마당 시설 자리와 길을 피해 평평한 땅에 지어요.' : '여기엔 지을 수 없어요. 동쪽 "내 집터"나 도시 밖 평평한 빈 땅, 무인도에 지어요.'); return; }
+  const { bp, moving, x, z, rot } = ghost;
+  const gy = heightAt(x, z);
+  if (moving) { // 옮기기: 값은 그대로, 자리만 바꾼다
+    ghost.moving = null; cancelGhost();
+    Object.assign(moving.rec, { x, z, rot });
+    moving.mesh.position.set(x, gy, z); moving.mesh.rotation.y = rot; moving.mesh.visible = true;
+    moving.col.x = x; moving.col.z = z; moving.col.off = false;
+    moving.grow = 0.75;
+    sfx.build(); ringFx(new THREE.Vector3(x, gy, z), '#ffffff', 4);
+    persist();
+    return;
+  }
+  if (!canAfford(bp.cost)) { toast('재료가 부족해요.'); cancelGhost(); return; }
   bp.cost.forEach((c) => addItem(c.item, -c.qty, true));
-  const rec = { id: bp.id, x: ghost.mesh.position.x, z: ghost.mesh.position.z, rot: ghost.rot };
+  const rec = { id: bp.id, x, z, rot };
   save.buildings.push(rec);
   cancelGhost();
   const b = addBuildingMesh(rec);
   if (b) { b.mesh.scale.setScalar(0.01); b.grow = 0; }
   sfx.build();
-  const gy = heightAt(rec.x, rec.z);
-  burst(new THREE.Vector3(rec.x, gy + 1, rec.z), '#e8d5b0', 24, 6);
-  ringFx(new THREE.Vector3(rec.x, gy, rec.z), '#ffffff', 5);
+  burst(new THREE.Vector3(x, gy + 1, z), '#e8d5b0', 24, 6);
+  ringFx(new THREE.Vector3(x, gy, z), '#ffffff', 5);
   banner(`🎉 ${bp.name} 완성!`, bp.sleep ? '여기서도 잘 수 있어요' : '');
   questEvent('build', bp.id);
   if (bp.id.startsWith('custom')) questEvent('buildCustom');
   gainXp(10 + bp.cost.reduce((s, c) => s + c.qty, 0));
   persist();
 }
-$('rotateBtn').addEventListener('click', () => rotateGhost());
+// 집어 든 건물을 치우고 재료를 돌려받는다
+function removeGhostBuilding() {
+  const b = ghost?.moving;
+  if (!b) return;
+  ghost.moving = null; cancelGhost();
+  b.bp.cost.forEach((c) => addItem(c.item, c.qty, true));
+  village.remove(b.mesh); disposeTree(b.mesh);
+  placed.splice(placed.indexOf(b), 1);
+  const ci = colliders.city.indexOf(b.col); if (ci >= 0) colliders.city.splice(ci, 1);
+  const si = save.buildings.indexOf(b.rec); if (si >= 0) save.buildings.splice(si, 1);
+  sfx.pickup();
+  toast(`🗑 ${b.bp.name} 치움 · 재료를 돌려받았어요`);
+  renderHotbar(); persist();
+}
+// ---- 폰: 손가락으로 끌어 옮기기 ----
+function ghostScreen() {
+  const v = new THREE.Vector3(ghost.x, ghost.mesh.position.y + Math.min(2, (ghost.mesh.userData.top ?? 2) / 2), ghost.z);
+  const dist = v.distanceTo(camera.position);
+  v.project(camera);
+  if (v.z > 1) return null;
+  const r = canvas.getBoundingClientRect();
+  const px = r.height / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(1, dist)); // 1m가 화면에서 몇 픽셀인지
+  return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, rad: Math.max(60, Math.min(190, ghost.r * px * 1.15)) };
+}
+function grabGhost(e) {
+  const s = ghostScreen();
+  if (!s || Math.hypot(e.clientX - s.x, e.clientY - s.y) > s.rad) return;
+  const hit = groundUnder(e.clientX, e.clientY);
+  if (hit) ghost.grab = { id: e.pointerId, ox: ghost.x - hit.x, oz: ghost.z - hit.z };
+}
+function dragGhost(cx, cy) {
+  const hit = groundUnder(cx, cy);
+  if (hit && ghost?.grab) { ghost.x = hit.x + ghost.grab.ox; ghost.z = hit.z + ghost.grab.oz; }
+}
+function moveGhostTo(cx, cy) {
+  const hit = groundUnder(cx, cy);
+  if (hit && ghost) { ghost.x = hit.x; ghost.z = hit.z; sfx.pickup(); }
+}
+// ---- 지은 건물 다시 집기 ----
+function startPick() {
+  if (!placed.length || P.area !== 'city') return;
+  cancelGhost();
+  togglePanel('buildPanel', false);
+  editPick = true;
+  showBuildHint('pick');
+}
+function buildingUnder(cx, cy) {
+  const ray = aimRay(cx, cy);
+  let best = null; let bd = Infinity;
+  for (const b of placed) { // 건물 몸통을 직접 가리켰는지
+    const hit = _ray.intersectObject(b.mesh, true)[0];
+    if (hit && hit.distance < bd) { bd = hit.distance; best = b; }
+  }
+  if (best) return best;
+  const g = groundUnder(cx, cy); // 아니면 가리킨 땅에서 가장 가까운 건물
+  if (!g) return null;
+  for (const b of placed) { const d = Math.hypot(b.rec.x - g.x, b.rec.z - g.z) - b.col.r; if (d < 1 && d < bd) { bd = d; best = b; } }
+  void ray;
+  return best;
+}
+function updatePick() {
+  const b = !isTouch && (mouse.on || document.pointerLockElement === canvas) ? buildingUnder(mouse.x, mouse.y) : null;
+  if (!b) { if (pickRing) pickRing.visible = false; return; }
+  if (!pickRing) {
+    pickRing = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
+    pickRing.rotation.x = -Math.PI / 2; pickRing.renderOrder = 5; village.add(pickRing);
+  }
+  const s = b.col.r + 0.7 + Math.sin(elapsed * 5) * 0.08;
+  pickRing.visible = true; pickRing.scale.set(s, s, 1); pickRing.position.set(b.rec.x, heightAt(b.rec.x, b.rec.z) + 0.25, b.rec.z);
+}
+function pickBuilding(cx, cy) {
+  const b = buildingUnder(cx, cy);
+  if (!b) { toast('내가 지은 건물을 눌러요.'); return; }
+  editPick = false; if (pickRing) pickRing.visible = false;
+  sfx.pickup();
+  startGhost(b.bp, b);
+}
+for (const [id, dir] of [['rotLBtn', 1], ['rotateBtn', -1]]) {
+  const b = $(id);
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); rotateGhost(dir); if (ghost) { ghost.spin = dir; ghost.spinT = 0; } });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (ghost) ghost.spin = 0; });
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 $('cancelBuildBtn').addEventListener('click', cancelGhost);
 $('placeBtn').addEventListener('click', placeGhost);
+$('removeBuildBtn').addEventListener('click', removeGhostBuilding);
+$('editBuildBtn').addEventListener('click', startPick);
 
 $('designForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -4271,9 +4566,10 @@ $('designForm').addEventListener('submit', async (e) => {
     save.custom.push(bp);
     persist();
     $('designInput').value = '';
-    status.textContent = `"${bp.name}" 설계 완료! 목록 맨 아래에서 골라 지어 봐요.`;
+    status.textContent = `"${bp.name}" 설계 완료! 목록 맨 아래에 들어갔어요.`;
     sfx.quest();
     renderBuildList();
+    previewBuilding(bp, true);
   } catch (err) {
     console.error(err);
     status.textContent = `⚠️ ${err instanceof GameAIError ? err.message : '설계에 실패했어요. 다시 해 주세요.'}`;
@@ -4336,6 +4632,24 @@ function villaBuyDeco(d) {
   gainXp(12);
   renderVilla(); renderHotbar(); persist();
 }
+// 짓기 전에 다 지은 모습을 보여 주고 묻는다
+const payList = (coins, mats) => [{ text: `✨ ${save.coins}/${coins}`, ok: save.coins >= coins }, ...Object.entries(mats ?? {}).map(([k, v]) => ({ text: `${ICON[k] ?? ''} ${k} ${save.inventory[k] ?? 0}/${v}`, ok: has(k, v) }))];
+function previewVillaLevel() {
+  const lv = save.villa.lv + 1; const next = VILLA_LEVELS[lv];
+  if (!next) return;
+  const m = villa.preview({ lv });
+  openPreview({
+    title: save.villa.lv ? '이렇게 키울까요?' : '이걸로 지을까요?', name: `${next.emoji} ${next.name}`, desc: next.perk, model: m.group, anims: m.anims,
+    costs: payList(next.coins, next.mats), ok: canPay(next.coins, next.mats), yes: save.villa.lv ? '🔨 이렇게 키울게요' : '🔨 이걸로 지을게요', no: '나중에 할래요', onYes: villaBuild,
+  });
+}
+function previewVillaDeco(d) {
+  const m = villa.preview({ deco: d.id });
+  openPreview({
+    title: '이걸 마당에 둘까요?', name: `${d.emoji} ${d.name}`, desc: d.desc, model: m.group, anims: m.anims,
+    costs: payList(d.coins, d.mats), ok: canPay(d.coins, d.mats), yes: '🪴 마당에 둘게요', onYes: () => villaBuyDeco(d),
+  });
+}
 function villaPaint(kind, id) {
   if (save.villa[kind] === id) return;
   save.villa[kind] = id; villa.apply(save.villa); sfx.pickup(); renderVilla(); persist();
@@ -4353,7 +4667,7 @@ function renderVilla() {
   }
   h3(V.lv ? '🔨 별장 키우기' : '🔨 별장 짓기');
   if (next) {
-    body.appendChild(itemRow({ icon: next.emoji, name: V.lv ? `${next.name}(으)로 키우기` : `${next.name} 짓기`, desc: matsText(next.mats), price: next.coins, disabled: !canPay(next.coins, next.mats), onClick: villaBuild }));
+    body.appendChild(itemRow({ icon: next.emoji, name: V.lv ? `${next.name}(으)로 키우기` : `${next.name} 짓기`, desc: matsText(next.mats), price: next.coins, onClick: previewVillaLevel }));
     const lack = short(next.coins, next.mats);
     body.appendChild(el('p', 'hint', lack ? `모자란 것: ${lack} · 나무와 돌은 이 섬에서도 나와요` : `✨ ${next.perk}`));
   } else body.appendChild(itemRow({ icon: L.emoji, name: L.name, desc: '가장 멋진 별장이에요!', right: '✔', own: true, disabled: true }));
@@ -4361,7 +4675,7 @@ function renderVilla() {
     h3('🪴 마당 꾸미기');
     for (const d of VILLA_DECOS) {
       const own = V.deco.includes(d.id);
-      const row = itemRow({ icon: d.emoji, name: d.name, desc: d.desc, price: d.coins, right: own ? '✔' : undefined, own, disabled: own || !canPay(d.coins, d.mats), onClick: () => villaBuyDeco(d) });
+      const row = itemRow({ icon: d.emoji, name: d.name, desc: d.desc, price: d.coins, right: own ? '✔' : undefined, own, disabled: own, onClick: () => previewVillaDeco(d) });
       if (!own) row.querySelector('.txt').appendChild(el('span', 'meta', matsText(d.mats)));
       body.appendChild(row);
     }
@@ -5024,7 +5338,7 @@ function step(dt) {
   currentTarget = canAct() ? nearestInteractable() : null;
   const t = currentTarget;
   // 가게·지도 같은 창이나 도움말이 떠 있을 땐 말풍선이 그 위에 겹치지 않게 숨긴다
-  const showT = Boolean(t && !ghost && !PANELS.some((id) => id !== 'invPanel' && panelOpen(id)) && $('help').classList.contains('hidden') && $('dialog').classList.contains('hidden'));
+  const showT = Boolean(t && !ghost && !editPick && !pv.open && !PANELS.some((id) => id !== 'invPanel' && panelOpen(id)) && $('help').classList.contains('hidden') && $('dialog').classList.contains('hidden'));
   if (showT) {
     $('prompt').classList.remove('hidden');
     $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || t.kind === 'funleave' || (t.kind === 'isleChest' && chestOpen(t.chest)) || Boolean(t.quiet)); // 늘 하던 일은 작게
@@ -5151,6 +5465,7 @@ function step(dt) {
       fireGeo.attributes.position.needsUpdate = true;
     }
     for (const b of placed) for (const l of b.lights) l.intensity = night * 3;
+    setBuildNight(night);
     grassField?.update(elapsed);
     water?.update(elapsed);
   } else if (D) {
@@ -5209,7 +5524,7 @@ function step(dt) {
   if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   camera.lookAt(hx, player.position.y + 2.1, hz);
 
-  updateGhost();
+  updateGhost(dt);
   updateHud();
   // 기술 쿨타임
   for (const [sk, id] of [['dash', 'skDash'], ['spin', 'skSpin'], ['bolt', 'skBolt']]) $(id).lastElementChild.style.height = `${(P.cd[sk] / SKILLS[sk].cd) * 100}%`;
@@ -5261,6 +5576,7 @@ function loop() {
   step(dt);
   if (hq) composer.render(); else renderer.render(scene, camera);
   wardTick(dt);
+  pvTick(dt);
   requestAnimationFrame(loop);
 }
 
@@ -5372,7 +5688,7 @@ else
 // 테스트용
 window.__game = {
   music, scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
+  get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, previewBuilding, previewVillaLevel, previewVillaDeco, closePreview, pv, startGhost, placeGhost, cancelGhost, rotateGhost, startPick, pickBuilding, groundUnder, moveGhostTo, removeGhostBuilding, get ghost() { return ghost; }, get editPick() { return editPick; }, thumbs, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },

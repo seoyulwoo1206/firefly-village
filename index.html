@@ -67,11 +67,29 @@
   <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="promptText"></span></div>
 
   <div id="buildHint" class="build-hint card hidden">
-    <span>Q·R 회전 · 클릭이나 Enter로 짓기 · Esc 취소</span>
+    <span id="buildHintText">마우스로 옮기고 · 휠이나 Q·R로 돌리고 · 클릭하면 지어요</span>
     <div class="row">
-      <button id="rotateBtn" type="button" class="ghost">↻ 회전</button>
+      <button id="rotLBtn" type="button" class="ghost rot" title="왼쪽으로 돌리기 (Q)" aria-label="왼쪽으로 돌리기">⟲</button>
+      <b id="rotDeg" class="rot-deg">0°</b>
+      <button id="rotateBtn" type="button" class="ghost rot" title="오른쪽으로 돌리기 (R)" aria-label="오른쪽으로 돌리기">⟳</button>
+      <button id="removeBuildBtn" type="button" class="ghost hidden" title="재료를 돌려받고 치워요">🗑 치우기</button>
       <button id="cancelBuildBtn" type="button" class="ghost">취소</button>
       <button id="placeBtn" type="button">여기에 짓기</button>
+    </div>
+  </div>
+
+  <!-- 짓기 전 미리보기: "이걸로 지을까요?" -->
+  <div id="pvPanel" class="pv hidden">
+    <div class="pv-card" role="dialog" aria-labelledby="pvTitle">
+      <h2 id="pvTitle">이걸로 지을까요?</h2>
+      <div class="pv-view"><canvas id="pvCanvas"></canvas><small>↔ 끌어서 돌려 보기</small></div>
+      <b id="pvName" class="pv-name"></b>
+      <p id="pvDesc" class="pv-desc"></p>
+      <div id="pvCost" class="pv-cost"></div>
+      <div class="row">
+        <button id="pvNo" type="button" class="ghost">다른 거 볼래요</button>
+        <button id="pvYes" type="button">이걸로 지을게요</button>
+      </div>
     </div>
   </div>
 
@@ -119,13 +137,13 @@
   <!-- 짓기 -->
   <aside id="buildPanel" class="panel side-panel hidden">
     <div class="panel-head"><h2>🔨 무엇을 지을까?</h2><button class="x" data-close="buildPanel" type="button">✕</button></div>
-    <ul id="buildList" class="build-list"></ul>
-    <h3>✏️ Claude에게 설계 부탁하기</h3>
     <form id="designForm" class="inline-form">
-      <input id="designInput" type="text" maxlength="120" placeholder="예: 지붕에 풍차가 달린 빵집">
+      <input id="designInput" type="text" maxlength="120" placeholder="✏️ Claude에게 부탁: 풍차 달린 빵집">
       <button id="designBtn" type="submit">설계</button>
     </form>
     <p class="hint" id="designStatus">말로 설명하면 Claude가 3D 설계도를 그려 줘요.</p>
+    <button id="editBuildBtn" type="button" class="ghost edit-build hidden">✋ 지은 건물 옮기기 · 치우기</button>
+    <ul id="buildList" class="build-list"></ul>
   </aside>
 
   <!-- 가게·시설 -->

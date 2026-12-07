@@ -709,23 +709,52 @@ export function animateCritter(g, mode, speed, dt, t) {
 }
 
 // 둥근 나무: 부드러운 잎 덩어리 여러 개
+// 나무 종류: 색·모양이 다르고, 단단함(hp)과 나오는 재료가 다르다 (main.js가 TREE_KINDS를 본다)
+export const TREE_KINDS = {
+  birch: { name: '자작나무', hp: 6, wood: [2, 2], leaf: '#e8d24a', map: '#d9c94a' },
+  round: { name: '참나무', hp: 8, wood: [2, 3], leaf: '#5aad55', map: '#3f8f45' },
+  blossom: { name: '벚나무', hp: 8, wood: [2, 3], leaf: '#ffb7c9', map: '#f29ab4', bonus: '벚꽃잎', bonusP: 0.8 },
+  pine: { name: '소나무', hp: 10, wood: [3, 4], leaf: '#2f6e45', map: '#2a6a44', bonus: '송진', bonusP: 0.7 },
+  maple: { name: '단풍나무', hp: 12, wood: [3, 4], leaf: '#e2533f', map: '#d9552f', bonus: '단풍잎', bonusP: 0.8 },
+  ancient: { name: '천년 고목', hp: 16, wood: [4, 5], leaf: '#1f6a6a', map: '#1c5a5a', bonus: '고대 목재', bonusP: 1, bonusN: 2 },
+  gold: { name: '황금나무', hp: 20, wood: [4, 6], leaf: '#ffd23f', map: '#ffcf2f', bonus: '고대 목재', bonusP: 1, bonusN: 1, coins: 25 },
+};
+export function pickTreeKind(rng = Math.random) {
+  const r = rng();
+  return r < 0.2 ? 'pine' : r < 0.32 ? 'blossom' : r < 0.46 ? 'maple' : r < 0.6 ? 'birch' : r < 0.66 ? 'ancient' : r < 0.685 ? 'gold' : 'round';
+}
 export function makeTree(rng = Math.random, kind = null) {
   const g = new THREE.Group();
-  const t = kind ?? (rng() < 0.25 ? 'pine' : rng() < 0.15 ? 'blossom' : 'round');
-  const h = 1.8 + rng() * 1.4;
-  const trunk = m(new THREE.CylinderGeometry(0.22, 0.36, h, 10), mat('#7b5234', { roughness: 0.95 }));
+  const t = kind ?? pickTreeKind(rng);
+  const big = t === 'ancient' ? 1.35 : t === 'gold' ? 1.15 : 1;
+  const h = (t === 'birch' ? 2.6 + rng() * 1.2 : 1.8 + rng() * 1.4) * big;
+  const tw = t === 'birch' ? 0.6 : t === 'ancient' ? 1.7 : 1;
+  const trunkC = { birch: '#efe9dc', ancient: '#4a3626', gold: '#a8782f', maple: '#6a3f2a', blossom: '#6b4a3a' }[t] ?? '#7b5234';
+  const trunk = m(new THREE.CylinderGeometry(0.22 * tw, 0.36 * tw, h, 10), mat(trunkC, { roughness: 0.95 }));
   trunk.position.y = h / 2; g.add(trunk);
+  if (t === 'birch') for (let i = 0; i < 4; i++) { // 자작나무 검은 줄무늬
+    const band = m(new THREE.CylinderGeometry(0.2, 0.21, 0.07, 8, 1, false, rng() * 6, 2.2), mat('#2a2622')); band.position.y = h * (0.2 + i * 0.2); g.add(band);
+  }
+  if (t === 'ancient') for (let i = 0; i < 4; i++) { // 굵은 뿌리
+    const a = i * 1.57 + rng(); const root = m(new THREE.ConeGeometry(0.28, 1.3, 7), mat(trunkC, { roughness: 0.95 }));
+    root.position.set(Math.cos(a) * 0.6, 0.35, Math.sin(a) * 0.6); root.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); g.add(root);
+  }
   if (t === 'pine') {
     for (let i = 0; i < 4; i++) {
       const c = m(new THREE.ConeGeometry(1.5 - i * 0.3, 1.5, 12), mat(i % 2 ? '#2f6e45' : '#367d4e'));
       c.position.y = h + i * 0.85; g.add(c);
     }
   } else {
-    const greens = t === 'blossom' ? ['#ffb7c9', '#ffc9d6', '#f7a1b8'] : ['#5aad55', '#4f9a4a', '#6bbf5f', '#479447'];
-    for (let i = 0; i < 6; i++) {
-      const r = 0.7 + rng() * 0.6;
-      const leaf = m(new THREE.IcosahedronGeometry(r, 2), mat(greens[Math.floor(rng() * greens.length)], { roughness: 0.85 }));
-      leaf.position.set((rng() - 0.5) * 1.6, h + 0.4 + rng() * 1.2, (rng() - 0.5) * 1.6);
+    const pal = {
+      blossom: ['#ffb7c9', '#ffc9d6', '#f7a1b8'], maple: ['#e2533f', '#f07a2f', '#c93a2a', '#f2a03a'], birch: ['#e8d24a', '#d9c23a', '#f2e06a', '#c9d24a'],
+      ancient: ['#1f6a6a', '#1a5a5e', '#2a7a70', '#164a52'], gold: ['#ffd23f', '#ffe68a', '#f2b82f'],
+    }[t] ?? ['#5aad55', '#4f9a4a', '#6bbf5f', '#479447'];
+    const opts = t === 'gold' ? { roughness: 0.4, metalness: 0.3, emissive: '#b8860b', emissiveIntensity: 0.5 } : { roughness: 0.85 };
+    const n = t === 'ancient' ? 9 : t === 'birch' ? 5 : 6; const spread = (t === 'birch' ? 1.1 : 1.6) * big;
+    for (let i = 0; i < n; i++) {
+      const r = (t === 'birch' ? 0.55 + rng() * 0.45 : 0.7 + rng() * 0.6) * big;
+      const leaf = m(new THREE.IcosahedronGeometry(r, 2), mat(pal[Math.floor(rng() * pal.length)], opts));
+      leaf.position.set((rng() - 0.5) * spread, h + 0.4 + rng() * 1.2 * big, (rng() - 0.5) * spread);
       g.add(leaf);
     }
     if (t === 'round' && rng() < 0.35) {

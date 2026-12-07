@@ -4171,7 +4171,7 @@ function drawMapShapes(g) {
       g.stroke();
     } else if (b.roof.t === 'dome') { g.fillStyle = 'rgba(255,255,255,.35)'; circle(b.x, cz, Math.min(w, d) * 0.3); g.fill(); }
     // 문 앞 표시
-    const P2 = PLACES[b.id]; if (P2 && !b.home) { g.fillStyle = '#fff6d0'; circle(P2.x, P2.z, 0.55); g.fill(); }
+    const P2 = PLACES[b.id]; if (P2 && !b.home) { g.fillStyle = 'rgba(255,246,208,.8)'; circle(P2.x, P2.z, 0.32); g.fill(); }
   }
   // 던전 입구
   for (const gt of Object.values(GATES)) { g.fillStyle = '#e7c8ff'; circle(gt.x, gt.z, 3.1); g.fill(); g.fillStyle = '#7a2ad6'; circle(gt.x, gt.z, 2.6); g.fill(); g.fillStyle = '#12081e'; circle(gt.x, gt.z, 1.4); g.fill(); }
@@ -4294,19 +4294,31 @@ function drawBigMap() {
   bm.setTransform(1, 0, 0, 1, 0, 0);
   bm.textAlign = 'center'; bm.textBaseline = 'middle'; bm.lineJoin = 'round';
   const grow = 1 + Math.min(zm - 1, 3) * 0.14; // 확대하면 글자도 조금 커진다
+  // 이름표는 먼저 그린 것과 겹치면 그리지 않는다 (확대하면 자리가 생겨서 더 많이 보인다)
+  const boxes = [];
   const text = (t, x, z, size, fill = '#fff', dy = 0) => {
-    if (!seen(x, z, 80)) return;
-    bm.font = `900 ${size * k * grow}px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`; bm.lineWidth = 4 * k; bm.strokeStyle = 'rgba(18,14,30,.85)';
-    bm.strokeText(t, X(x), Z(z) + dy * k * grow); bm.fillStyle = fill; bm.fillText(t, X(x), Z(z) + dy * k * grow);
+    if (!seen(x, z, 80)) return false;
+    const px = size * k * grow;
+    bm.font = `900 ${px}px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+    const cx = X(x); const cy = Z(z) + dy * k * grow;
+    const hw = bm.measureText(t).width / 2 + 3 * k; const hh = px * 0.62;
+    for (const b of boxes) if (Math.abs(b[0] - cx) < b[2] + hw && Math.abs(b[1] - cy) < b[3] + hh) return false;
+    boxes.push([cx, cy, hw, hh]);
+    bm.lineWidth = 3.5 * k; bm.strokeStyle = 'rgba(18,14,30,.85)';
+    bm.strokeText(t, cx, cy); bm.fillStyle = fill; bm.fillText(t, cx, cy);
+    return true;
   };
+  { const g0 = goalPos(); if (g0) text('❗', g0.x, g0.z, 14, '#ffd23f'); } // 미션 목적지는 가장 먼저 자리 잡는다
   for (const b of BUILDINGS) {
     if (b.home && !b.mine) { if (zm >= 3) text(b.emoji, b.x, b.z, 13); continue; }
-    text(b.emoji, b.x, b.z, 15, '#fff', zm >= 1.8 ? -7 : 0);
-    if (zm >= 1.8) text(b.name, b.x, b.z, 10.5, '#fff', 9); // 확대하면 가게 이름이 보인다
+    const names = s * (b.face === 'E' || b.face === 'W' ? b.d : b.w) > 62 * k; // 건물이 이름이 들어갈 만큼 크게 보일 때만 이름
+    text(b.emoji, b.x, b.z, 14, '#fff', names ? -7 : 0);
+    if (names) text(b.name, b.x, b.z, 10, '#fff', 8);
   }
-  if (zm >= 1.8) for (const id of ['flower', 'skewer']) { const p = PLACES[id]; text(`${p.emoji} ${p.name}`, p.x, p.z, 10); }
+  if (s > 9 * k) for (const id of ['flower', 'skewer']) { const p = PLACES[id]; text(p.emoji, p.x, p.z, 11); }
   for (const [name, x, z] of MAP_LABELS) {
     const small = name.includes('거리') || name.includes('가') || name.includes('터') || name.includes('광장');
+    if (small && name !== '내 집터' && s > 4.2 * k) continue; // 가게 이름이 보일 만큼 확대하면 거리 이름은 뺀다
     if (small && zm >= 1.8 && name === '반딧불 광장') { text(name, x, z + 7.5, 11, '#fff8d8'); continue; }
     text(name, x, z + (name === '반딧불 광장' ? 5 : 0), small ? 11 : 15, '#fff8d8');
   }
@@ -4328,11 +4340,13 @@ function drawBigMap() {
   if (P.area !== 'city') { bm.font = `900 ${18 * k}px sans-serif`; bm.lineWidth = 4 * k; bm.strokeStyle = 'rgba(18,14,30,.85)'; bm.strokeText('던전 탐험 중이에요', W / 2, 30 * k); bm.fillStyle = '#ffd27a'; bm.fillText('던전 탐험 중이에요', W / 2, 30 * k); drawMapScale(W, k, s); return; }
   for (const n of residents.list) {
     if (n.state === 'inside' || !seen(n.x, n.z)) continue;
-    bm.fillStyle = save.npcs[n.id].quest ? '#ffd23f' : '#fff'; bm.strokeStyle = '#000'; bm.lineWidth = 1 * k; bm.beginPath(); bm.arc(X(n.x), Z(n.z), 3 * k * grow, 0, Math.PI * 2); bm.fill(); bm.stroke();
-    if (zm >= 2.6) text(`${n.emoji}${n.name}`, n.x, n.z, 9, '#fff', -11); // 많이 확대하면 주민 이름도
+    const todo = Boolean(save.npcs[n.id].quest);
+    if (!todo && s < 3.2 * k) continue; // 멀리서 볼 땐 부탁 있는 주민만
+    bm.fillStyle = todo ? '#ffd23f' : 'rgba(255,255,255,.9)'; bm.strokeStyle = 'rgba(0,0,0,.7)'; bm.lineWidth = 1 * k; bm.beginPath(); bm.arc(X(n.x), Z(n.z), (todo ? 3 : 2) * k * grow, 0, Math.PI * 2); bm.fill(); bm.stroke();
+    if (s > 9 * k) text(`${n.emoji}${n.name}`, n.x, n.z, 9, '#fff', -11); // 많이 확대하면 주민 이름도
   }
   const goal = goalPos();
-  if (goal) { bm.strokeStyle = '#ffd23f'; bm.lineWidth = 3 * k; bm.beginPath(); bm.arc(X(goal.x), Z(goal.z), 10 * k, 0, Math.PI * 2); bm.stroke(); text('❗', goal.x, goal.z, 14, '#ffd23f'); }
+  if (goal) { bm.strokeStyle = '#ffd23f'; bm.lineWidth = 3 * k; bm.beginPath(); bm.arc(X(goal.x), Z(goal.z), 10 * k, 0, Math.PI * 2); bm.stroke(); }
   const p = lp();
   if (pin) { // 내가 고른 곳: 길을 따라가는 파란 선과 화살표, 그리고 핀
     const pts = planRoute(p.x, p.z, pin.x, pin.z);

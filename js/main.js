@@ -4,18 +4,18 @@ import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeT
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
-  trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt,
-} from './world.js?v=4.11';
+  trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
+} from './world.js?v=5.0';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=4.7';
+import { buildDungeon } from './dungeons.js?v=5.0';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=4.11';
+} from './data.js?v=5.0';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js?v=4.5';
@@ -24,7 +24,8 @@ import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.11';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.0';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.0';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -49,7 +50,7 @@ function freshSave() {
     wear: { hat: null, face: null, neck: null, back: null, top: null, bottom: null, hair: null }, closet: [],
     buffs: {}, met: [], registered: false, rank: 0,
     bounty: { day: 0, list: [] }, dun: {}, daily: { day: 0, cook: 0, deliver: 0 }, crate: null,
-    buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [], isles: { seen: [], chest: {} },
+    buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [], isles: { seen: [], chest: {} }, villa: freshVilla(),
     quest: { idx: 0, prog: 0, done: [], progs: {}, pick: null },
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
@@ -79,6 +80,8 @@ function normalize(s) {
   pkr.max = Math.max(1, pkr.max | 0); pkr.level = Math.max(1, Math.min(pkr.max, pkr.level | 0));
   out.parkour = pkr;
   out.isles = { ...(s.isles ?? {}), seen: Array.isArray(s.isles?.seen) ? [...s.isles.seen] : [], chest: { ...(s.isles?.chest ?? {}) } };
+  out.villa = { ...freshVilla(), ...(s.villa ?? {}), deco: [...(s.villa?.deco ?? [])], used: { ...(s.villa?.used ?? {}) } };
+  out.villa.lv = Math.max(0, Math.min(VILLA_LEVELS.length - 1, out.villa.lv | 0));
   out.stats = newStats();
   // 미션: 예전엔 순서대로 하나씩이었다 → 끝낸 미션 목록 + 미션마다 진행도로 옮긴다
   if (!Array.isArray(out.quest.done)) out.quest = { ...out.quest, done: QUESTS.slice(0, out.quest.idx | 0).map((q) => q.id), progs: QUESTS[out.quest.idx | 0] ? { [QUESTS[out.quest.idx | 0].id]: out.quest.prog | 0 } : {}, pick: null };
@@ -197,6 +200,8 @@ let city = null;
 let residents = null;
 let parkour = null; // 파쿠르 놀이터 (발판 목록)
 let isles = null; // 바다 건너 섬들 (발판·배·보물 상자)
+let villa = null; // 무인도 별장 (js/villa.js)
+const VILLA_I = islandById(VILLA_ISLE);
 // 내가 몰 수 있는 꼬마 자동차
 const CAR_HOME = { x: 25.5, z: 20, yaw: Math.PI };
 const car = { mesh: null, x: CAR_HOME.x, z: CAR_HOME.z, yaw: CAR_HOME.yaw, v: 0, steer: 0, col: { x: CAR_HOME.x, z: CAR_HOME.z, r: 1.6, h: 1.6 } };
@@ -285,6 +290,11 @@ function buildWorld() {
   for (const I of ISLANDS) createIslandTerrain(village, I);
   isles = buildIslands(village, seeded(4242));
   for (const c of isles.colliders) colliders.city.push(c);
+  // 무인도 별장: 섬의 나무·바위·소라, 지어 둔 별장과 마당 시설
+  villa = createVilla(village, { plats: isles.near(VILLA_I.x, VILLA_I.z) });
+  for (const c of villa.colliders) colliders.city.push(c);
+  for (const f of villa.forage) addNode('forage', 'city', f.x, f.z, f.mesh, 0.55, f.item);
+  villa.apply(save.villa);
   { const frng = seeded(99); for (const f of isles.forage) { const m = makeForage(f.item, frng); m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); compact(m); addNode('forage', 'city', f.x, f.z, m, 0.55, f.item); } }
   car.mesh = makeCar('#e2533f');
   car.mesh.rotation.order = 'YXZ';
@@ -343,7 +353,8 @@ function buildWorld() {
   shadowOn(deco);
   village.add(mergeStatic(deco, 90));
   // 숲·거리의 모든 나무는 똑같이 벨 수 있다. 멀리 있는 나무는 묶어서 가볍게 그리고, 처음 치는 순간 혼자 서는 나무로 바뀐다
-  for (const t of [...wildTrees, ...city.trees, ...isles.trees]) addSleepingTree(t);
+  for (const r of villa.rocks) placeRock(r.x, r.z);
+  for (const t of [...wildTrees, ...city.trees, ...isles.trees, ...villa.trees]) addSleepingTree(t);
   for (const key of treeChunks.keys()) rebuildTreeChunk(key);
 
   // 꽃
@@ -704,6 +715,7 @@ function updateHud() {
 const CRAFT_USE = {};
 for (const list of [SWORDS, AXES, ARMORS, RODS]) for (const g of list) for (const k of Object.keys(g.mats ?? {})) (CRAFT_USE[k] ??= []).push(g.name);
 const BUILD_USE = new Set(CATALOG.flatMap((b) => b.cost.map((c) => c.item)));
+const VILLA_USE = new Set([...VILLA_LEVELS, ...VILLA_DECOS].flatMap((b) => Object.keys(b.mats ?? {})));
 const TAG_CLASS = { 먹기: 'eat', 쓰기: 'eat', 재료: 'mat', 선물: 'gift', 팔기: 'sell' };
 function itemInfo(name) {
   const lines = []; let tag = '';
@@ -711,6 +723,7 @@ function itemInfo(name) {
   if (name === '귀환 깃털') { tag = '쓰기'; lines.push('던전 안에서 쓰면 바로 밖으로 나와요'); }
   if (e) { tag = '먹기'; lines.push(`먹으면 ❤️+${e.hp} ⚡+${e.en}`); }
   if (BUILD_USE.has(name)) { tag ||= '재료'; lines.push('내 집터에서 건물 지을 때 써요'); }
+  if (VILLA_USE.has(name)) { tag ||= '재료'; lines.push('무인도 별장을 짓고 꾸밀 때 써요'); }
   if (CRAFT_USE[name]) { tag ||= '재료'; lines.push(`${CRAFT_USE[name].slice(0, 2).join(', ')} 만들 때 써요`); }
   if (GIFT_POWER[name]) { tag ||= '선물'; lines.push(`주민에게 선물하면 ♥+${GIFT_POWER[name]}`); }
   else if (GIFTABLE.includes(name)) lines.push('주민에게 선물할 수 있어요');
@@ -780,7 +793,7 @@ const gearTexts = () => [
   `👕 ${outfitOf().name}`,
 ];
 
-const PANELS = ['invPanel', 'buildPanel', 'placePanel', 'statPanel', 'mapPanel', 'ferryPanel'];
+const PANELS = ['invPanel', 'buildPanel', 'placePanel', 'statPanel', 'mapPanel', 'ferryPanel', 'villaPanel'];
 let placeId = null;
 function togglePanel(id, show) {
   const e = $(id);
@@ -792,6 +805,7 @@ function togglePanel(id, show) {
     if (id === 'invPanel') renderInventory();
     if (id === 'placePanel') renderPlace();
     if (id === 'ferryPanel') renderFerry();
+    if (id === 'villaPanel') renderVilla();
     if (id === 'statPanel') renderStats();
     if (id === 'mapPanel') { $('mapSearch').value = ''; renderFinder(); if (mapView.zoom > 1 && P.area === 'city') { const p = lp(); mapView.cx = p.x; mapView.cz = p.z; } drawBigMap(); requestAnimationFrame(drawBigMap); }
   }
@@ -909,6 +923,7 @@ function questProgress(q) {
   if (q.type === 'floor') return save.dun[q.target]?.best ?? 0;
   if (q.type === 'meet') return save.met.length;
   if (q.type === 'island') return save.isles.seen.length;
+  if (q.type === 'villa') return save.villa.lv;
   if (q.type === 'do' && q.target === 'register') return save.registered ? 1 : 0;
   if (q.type === 'build' && placed.length) return q.need;
   if (q.type === 'buildCustom' && placed.some((b) => b.rec.id.startsWith('custom'))) return q.need;
@@ -975,6 +990,7 @@ function questTarget(q = currentQuest()) {
   }
   if (q.type === 'build' || q.type === 'buildCustom') return { x: 36, z: 14, name: '내 집터', emoji: '🔨' };
   if (q.type === 'island' || q.type === 'isleChest') return { x: HARBOR.land.x, z: HARBOR.land.z, name: HARBOR.name, emoji: '⛵' };
+  if (q.type === 'villa') { const d = villa.doorPos; return landOf(x, z) === VILLA_ISLE ? { x: d.x, z: d.z, name: '내 별장', emoji: '🏝️' } : { x: HARBOR.land.x, z: HARBOR.land.z, name: `${HARBOR.name} → 🏝️ ${VILLA_I.name}`, emoji: '⛵' }; }
   if (q.type === 'learn') { const p = PLACES.dojo; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
   return null;
 }
@@ -2115,7 +2131,7 @@ function renderFerry() {
     const secs = Math.round(voyagePath(D, T).getLength() / SAIL_SPEED);
     body.appendChild(itemRow({
       icon: T.id === 'main' ? '🏙️' : T.emoji, name: T.id === 'main' ? '반딧불 시로 돌아가기' : `${T.name}${seen ? '' : ' ❔'}`,
-      desc: T.id === 'main' ? '큰 섬 남쪽 항구' : `${'⭐'.repeat(T.stars)} Lv ${T.lv}${save.level < T.lv ? ' ⚠️' : ''} · ${T.desc.split(' · ')[0]}`, right: `${secs}초`,
+      desc: T.id === 'main' ? '큰 섬 남쪽 항구' : !T.stars ? T.desc : `${'⭐'.repeat(T.stars)} Lv ${T.lv}${save.level < T.lv ? ' ⚠️' : ''} · ${T.desc.split(' · ')[0]}`, right: `${secs}초`,
       onClick: () => startVoyage(D, T),
     }));
   }
@@ -2178,9 +2194,9 @@ function arriveAt(to) {
   if (to.id === 'main') banner('⚓ 반딧불 항구', '반딧불 시에 돌아왔어요');
   else if (!save.isles.seen.includes(to.id)) {
     save.isles.seen.push(to.id);
-    sfx.quest(); banner(`${to.emoji} ${to.name}`, `새 섬 발견! · 난이도 ${'⭐'.repeat(to.stars)} (던전 Lv ${to.lv})`);
+    sfx.quest(); banner(`${to.emoji} ${to.name}`, to.stars ? `새 섬 발견! · 난이도 ${'⭐'.repeat(to.stars)} (던전 Lv ${to.lv})` : `새 섬 발견! · ${to.desc}`);
     setTimeout(() => { gainXp(30); checkQuestDone(); persist(); }, 2800); // 발견 이름이 먼저 보이게
-  } else banner(`${to.emoji} ${to.name}`, `난이도 ${'⭐'.repeat(to.stars)} · 던전 Lv ${to.lv}`);
+  } else banner(`${to.emoji} ${to.name}`, to.stars ? `난이도 ${'⭐'.repeat(to.stars)} · 던전 Lv ${to.lv}` : to.desc);
   persist();
 }
 
@@ -2479,6 +2495,8 @@ function updateIsles(dt, night) {
   isles.update(elapsed, dt, night);
   isles.seaLoot.forEach((L, i) => { L.g.visible = seaLootReady(i); });
   for (const c of isles.chests) { const open = chestOpen(c); c.beam.visible = !open; c.lid.rotation.x += ((open ? -1.9 : 0) - c.lid.rotation.x) * Math.min(1, dt * 6); }
+  villa.update(elapsed, dt, night, !villaDay('garden'));
+  if (panelOpen('villaPanel')) { const p = lp(); const d = villa.doorPos; if (P.ride || P.area !== 'city' || Math.hypot(d.x - p.x, d.z - p.z) > 7) $('villaPanel').classList.add('hidden'); }
   if (panelOpen('ferryPanel') && ferryFrom) { const p = lp(); if (P.ride || Math.hypot(ferryFrom.boat.x - p.x, ferryFrom.boat.z - p.z) > 7) $('ferryPanel').classList.add('hidden'); }
 }
 
@@ -2689,6 +2707,7 @@ function nearestInteractable() {
       if (d < 2.6) consider(d + 0.3, { kind: 'bed', label: `🌙 ${b.bp.name}에서 자기` });
     }
     if (crate) { const d = Math.hypot(crate.x - x, crate.z - z); if (d < 3.4) consider(d - 2, { kind: 'crate', label: '⭐ 별똥 상자 열기' }); }
+    if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
     { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
   } else if (D) {
     const de = Math.hypot(x - D.exit.x, z - D.exit.z);
@@ -2880,9 +2899,11 @@ function sleep() {
   sfx.sleep();
   fadeTo(() => {
     save.day += 1; save.clock = 0.045; save.hp = maxHp(); save.energy = maxEn();
-    if (P.area === 'city') wakeAtHome();
+    const atVilla = P.area === 'city' && save.villa.lv > 0 && onVillaIsle(lp().x, lp().z); // 무인도에서 자면 별장 앞에서 깬다
+    if (atVilla) { const w = villa.wake; teleport('city', w.x, w.z, w.yaw); } else if (P.area === 'city') wakeAtHome();
     newDay();
-    banner(`☀️ ${save.day}일차`, '❤️ ⚡ 회복');
+    if (atVilla) { const pct = villaBonus(); if (buffVal('xp') < pct / 100) save.buffs.xp = { id: 'xp', name: `경험치 +${pct}%`, icon: '🏝️', val: pct / 100, until: nowT() + 0.5 }; banner(`☀️ ${save.day}일차`, `🏝️ 별장에서 푹 잤어요 · ⭐ 경험치 +${pct}% (반나절)`); }
+    else banner(`☀️ ${save.day}일차`, '❤️ ⚡ 회복');
     persist();
   });
 }
@@ -4092,8 +4113,9 @@ function updateGhost() {
   ghost.mesh.rotation.y = ghost.rot;
   const k = r * 0.6;
   const inLot = x - k > LOT.x1 && x + k < LOT.x2 && z - k > LOT.z1 && z + k < LOT.z2;
-  let valid = (inLot || !inCity(x, z, r + 2)) && Math.hypot(x, z) < WORLD_R - 16 && Math.max(...hs) - Math.min(...hs) < 1.6 && Math.min(...hs) > 0.1;
-  if (valid && !inLot && trailDist(x, z) < r + 2) valid = false;
+  const inVilla = onVillaIsle(x, z) && !villaReserved(x, z, r * 0.7); // 무인도는 별장·시설 자리만 빼고 어디든
+  let valid = (inLot || inVilla || !inCity(x, z, r + 2)) && (inVilla || Math.hypot(x, z) < WORLD_R - 16) && Math.max(...hs) - Math.min(...hs) < 1.6 && Math.min(...hs) > (inVilla ? 0.45 : 0.1);
+  if (valid && !inLot && !inVilla && trailDist(x, z) < r + 2) valid = false;
   if (valid) {
     for (const c of colliders.city) {
       if (c.off || (c.ref && !c.ref.alive)) continue;
@@ -4109,7 +4131,7 @@ function updateGhost() {
 }
 function placeGhost() {
   if (!ghost) return;
-  if (!ghost.valid) { toast('여기엔 지을 수 없어요. 동쪽 "내 집터"나 도시 밖 평평한 빈 땅에 지어요.'); return; }
+  if (!ghost.valid) { toast(onVillaIsle(lp().x, lp().z) ? '여기엔 지을 수 없어요. 별장·마당 시설 자리와 길을 피해 평평한 땅에 지어요.' : '여기엔 지을 수 없어요. 동쪽 "내 집터"나 도시 밖 평평한 빈 땅, 무인도에 지어요.'); return; }
   if (!canAfford(ghost.bp.cost)) { toast('재료가 부족해요.'); cancelGhost(); return; }
   const bp = ghost.bp;
   bp.cost.forEach((c) => addItem(c.item, -c.qty, true));
@@ -4154,6 +4176,100 @@ $('designForm').addEventListener('submit', async (e) => {
     btn.disabled = false;
   }
 });
+
+// ================= 무인도 별장 =================
+// 파도소리 무인도의 별장 터에서 재료와 ✨로 별장을 짓고(4단계), 마당 시설을 들이고, 벽·지붕 색을 고른다. 모양은 js/villa.js
+const villaDay = (k) => save.villa.used[k] === save.day; // 오늘 이미 쓴 시설
+const villaBonus = () => Math.min(30, 4 + 2 * villaCozy(save.villa)); // 별장에서 자고 난 아침 경험치 보너스(%)
+function villaLabel(sp) {
+  if (sp.id === 'door') return save.villa.lv ? `${VILLA_LEVELS[save.villa.lv].emoji} 내 별장` : '🔨 별장 짓기';
+  if (sp.id === 'hammock') return sp.deco.use;
+  return villaDay(sp.id) ? `${sp.deco.emoji} 내일 또 와요` : sp.deco.use;
+}
+function villaUse(id) {
+  if (id === 'door') { sfx.door(); togglePanel('villaPanel', true); return; }
+  const d = VILLA_DECOS.find((q) => q.id === id); if (!d) return;
+  const at = decoPos(d); const pos = new THREE.Vector3(at.x, VILLA_PLOT.y + 1.2, at.z);
+  if (id === 'hammock') {
+    if (save.energy >= maxEn()) { toast('🌴 기운이 가득해요. 지금은 안 쉬어도 돼요.'); return; }
+    advanceClock(1); save.energy = Math.min(maxEn(), save.energy + 30); sfx.pickup(); floatText(pos, '⚡+30', '#8fe0ff'); toast('🌴 해먹에서 한숨 잤어요. 기운 +30');
+    persist(); return;
+  }
+  if (villaDay(id)) { sfx.fail(); toast(`${d.emoji} 오늘은 이미 했어요. 내일 또 와요!`); return; }
+  save.villa.used[id] = save.day;
+  if (id === 'fire') { save.energy = Math.min(maxEn(), save.energy + 25); sfx.pickup(); burst(pos, '#ffb13f', 14, 3); floatText(pos, '⚡+25', '#ffd27a'); toast('🔥 모닥불이 따뜻해요. 기운 +25'); }
+  else if (id === 'garden') { addItem('당근', 3); if (Math.random() < 0.35) addItem('꽃다발', 1); sfx.pickup(); burst(pos, '#7fd36a', 12, 3); gainStat('vit', 2, true); }
+  else if (id === 'bath') { save.hp = maxHp(); save.energy = maxEn(); sfx.sleep(); burst(pos, '#bff4ff', 22, 4); ringFx(new THREE.Vector3(pos.x, VILLA_PLOT.y + 0.4, pos.z), '#bff4ff', 3); toast('♨️ 따뜻한 물에 피로가 싹! 체력·기운 전부 회복'); }
+  renderHotbar(); persist();
+}
+function villaBuild() {
+  const next = VILLA_LEVELS[save.villa.lv + 1];
+  if (!next || !canPay(next.coins, next.mats)) { sfx.fail(); return; }
+  pay(next.coins, next.mats);
+  save.villa.lv += 1;
+  togglePanel('villaPanel', false);
+  villa.apply(save.villa, true);
+  { const d = villa.wake; const p = lp(); if (Math.hypot(p.x - villa.center.x, p.z - villa.center.z) < 9) teleport('city', d.x, d.z, d.yaw); } // 새로 선 벽에 끼지 않게 문 앞으로
+  const c = new THREE.Vector3(villa.center.x, VILLA_PLOT.y + 1.5, villa.center.z);
+  sfx.build(); burst(c, '#e8d5b0', 40, 8); ringFx(new THREE.Vector3(c.x, VILLA_PLOT.y + 0.1, c.z), '#ffffff', 9); shake = 0.3;
+  banner(`${next.emoji} ${next.name} 완성!`, next.perk, 'win');
+  const lvNow = save.villa.lv;
+  setTimeout(() => { gainXp(20 + 10 * lvNow); checkQuestDone(); renderQuests(); persist(); }, 2800); // 완성 알림이 먼저 보이게
+  renderHotbar(); persist();
+}
+function villaBuyDeco(d) {
+  if (save.villa.deco.includes(d.id) || !save.villa.lv || !canPay(d.coins, d.mats)) { sfx.fail(); return; }
+  const at = decoPos(d);
+  for (const b of placed) if (Math.hypot(b.rec.x - at.x, b.rec.z - at.z) < d.r + b.col.r) { sfx.fail(); toast('그 자리에 내가 지은 건물이 있어요.'); return; }
+  pay(d.coins, d.mats);
+  save.villa.deco.push(d.id);
+  villa.apply(save.villa);
+  const c = new THREE.Vector3(at.x, VILLA_PLOT.y + 1, at.z);
+  sfx.build(); burst(c, '#fff3c4', 20, 5); ringFx(new THREE.Vector3(c.x, VILLA_PLOT.y + 0.1, c.z), '#ffffff', 4);
+  { const p = lp(); const dd = Math.hypot(p.x - c.x, p.z - c.z); if (d.r && dd < d.r + 0.6) { const w = villa.wake; teleport('city', w.x, w.z, w.yaw); } }
+  toast(`${d.emoji} ${d.name} 완성! 아늑함 ♥${villaCozy(save.villa)}`);
+  gainXp(12);
+  renderVilla(); renderHotbar(); persist();
+}
+function villaPaint(kind, id) {
+  if (save.villa[kind] === id) return;
+  save.villa[kind] = id; villa.apply(save.villa); sfx.pickup(); renderVilla(); persist();
+}
+function renderVilla() {
+  const V = save.villa; const L = VILLA_LEVELS[V.lv]; const next = VILLA_LEVELS[V.lv + 1];
+  setText('villaTitle', V.lv ? `${L.emoji} 내 별장` : '🏝️ 내 별장 터');
+  setText('villaSub', V.lv ? `${L.name} · 아늑함 ♥${villaCozy(V)}` : '아무도 없는 섬, 여기가 내 별장 자리!');
+  const body = $('villaBody'); body.replaceChildren();
+  const h3 = (t) => body.appendChild(el('h3', null, t));
+  const short = (coins, mats) => [save.coins < coins ? `✨ ${coins - save.coins}` : '', ...Object.entries(mats ?? {}).filter(([k, v]) => !has(k, v)).map(([k, v]) => `${ICON[k] ?? ''}${k} ${v - (save.inventory[k] ?? 0)}`)].filter(Boolean).join(', ');
+  if (V.lv) {
+    const h = hourNow(); const canSleep = h >= 18 || h < 5 || save.energy < 30;
+    body.appendChild(itemRow({ icon: '🌙', name: '별장에서 푹 자기', desc: canSleep ? `아침에 ⭐ 경험치 +${villaBonus()}% (반나절)` : '저녁 6시부터 잘 수 있어요', right: '무료', disabled: !canSleep, onClick: () => { togglePanel('villaPanel', false); sleep(); } }));
+  }
+  h3(V.lv ? '🔨 별장 키우기' : '🔨 별장 짓기');
+  if (next) {
+    body.appendChild(itemRow({ icon: next.emoji, name: V.lv ? `${next.name}(으)로 키우기` : `${next.name} 짓기`, desc: matsText(next.mats), price: next.coins, disabled: !canPay(next.coins, next.mats), onClick: villaBuild }));
+    const lack = short(next.coins, next.mats);
+    body.appendChild(el('p', 'hint', lack ? `모자란 것: ${lack} · 나무와 돌은 이 섬에서도 나와요` : `✨ ${next.perk}`));
+  } else body.appendChild(itemRow({ icon: L.emoji, name: L.name, desc: '가장 멋진 별장이에요!', right: '✔', own: true, disabled: true }));
+  if (V.lv) {
+    h3('🪴 마당 꾸미기');
+    for (const d of VILLA_DECOS) {
+      const own = V.deco.includes(d.id);
+      const row = itemRow({ icon: d.emoji, name: d.name, desc: d.desc, price: d.coins, right: own ? '✔' : undefined, own, disabled: own || !canPay(d.coins, d.mats), onClick: () => villaBuyDeco(d) });
+      if (!own) row.querySelector('.txt').appendChild(el('span', 'meta', matsText(d.mats)));
+      body.appendChild(row);
+    }
+    for (const [kind, title, list] of [['wall', '🎨 벽 색', VILLA_WALLS], ['roof', '🎨 지붕 색', VILLA_ROOFS]]) {
+      h3(title);
+      const row = el('div', 'villa-colors');
+      for (const c of list) { const b = el('button', `villa-color${V[kind] === c.id ? ' on' : ''}`); b.type = 'button'; b.title = c.name; b.setAttribute('aria-label', c.name); b.style.background = c.c; b.addEventListener('click', () => villaPaint(kind, c.id)); row.appendChild(b); }
+      body.appendChild(row);
+    }
+  }
+  h3('🏗️ 섬에 건물 더 짓기');
+  body.appendChild(itemRow({ icon: '🔨', name: '내 건물 짓기', desc: 'Claude가 설계한 건물도 이 섬에 지어요', right: isTouch ? '🔨' : 'B', onClick: () => togglePanel('buildPanel', true) }));
+}
 
 // ================= 지도 =================
 const MAP_M = 310; const MAP_PX = 2048; const MAP_N = 1100; // 바다 건너 섬까지 보이게
@@ -4464,6 +4580,7 @@ function drawBigMap() {
     text(`${I.emoji} ${I.name}${seenI ? '' : ' ❔'}`, I.x, I.z - I.r * 0.55, 15, '#fff8d8');
     if (zm >= 1.6) for (const p of I.pois) text(p.name, p.x, p.z, 10.5, '#fff');
   }
+  if (save.villa.lv) text(VILLA_LEVELS[save.villa.lv].emoji, villa.center.x, villa.center.z, 17);
   for (const c of isles.chests) if (!chestOpen(c)) text('🎁', c.x, c.z, 14);
   isles.seaLoot.forEach((L, i) => { if (seaLootReady(i)) text('🧰', L.x, L.z, 12); });
   { const G0 = isles.race.gates[0]; text('🏁', G0.x, G0.z, 14); }
@@ -4803,7 +4920,7 @@ function step(dt) {
   const showT = Boolean(t && !ghost && !PANELS.some((id) => id !== 'invPanel' && panelOpen(id)) && $('help').classList.contains('hidden') && $('dialog').classList.contains('hidden'));
   if (showT) {
     $('prompt').classList.remove('hidden');
-    $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || t.kind === 'funleave' || (t.kind === 'isleChest' && chestOpen(t.chest))); // 늘 하던 일은 작게
+    $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || t.kind === 'funleave' || (t.kind === 'isleChest' && chestOpen(t.chest)) || Boolean(t.quiet)); // 늘 하던 일은 작게
     setText('promptText', t.kind === 'node' ? `${t.label} (${isTouch ? '⚔️' : '클릭'})` : t.label);
   } else $('prompt').classList.add('hidden');
   // E 안내는 화면 아래가 아니라 대상 머리 위에 말풍선으로 띄운다 (3D 표시 자리를 화면 좌표로 옮김)
@@ -4817,6 +4934,7 @@ function step(dt) {
     else if (t.kind === 'isleChest') targetMark.position.set(t.chest.x, t.chest.y + 2, t.chest.z);
     else if (t.kind === 'ride') targetMark.position.set(t.ride.board.x, heightAt(t.ride.board.x, t.ride.board.z) + 3.2, t.ride.board.z);
     else if (t.kind === 'tram') targetMark.position.set(city.tram.position.x, 5.4, city.tram.position.z);
+    else if (t.pos) targetMark.position.set(t.pos.x, t.pos.y, t.pos.z);
     else targetMark.position.set(player.position.x, player.position.y + 3.7, player.position.z);
     targetMark.position.y += Math.sin(elapsed * 6) * 0.12;
     placePrompt(targetMark.position);
@@ -5146,7 +5264,7 @@ else
 // 테스트용
 window.__game = {
   music, scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, SKY, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
+  get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, SKY, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },

@@ -1,7 +1,7 @@
 // Claude API 연결 부분. 키는 사용자가 넣은 것만 쓰고, 이 파일에는 어떤 키도 없다.
 // 키가 없으면 mock* 함수가 대신 답한다(체험 모드).
 import { MATERIALS } from './buildings.js';
-import { NPC_QUEST_ITEMS, ITEM_SOURCE } from './data.js?v=4.7';
+import { NPC_QUEST_ITEMS, ITEM_SOURCE } from './data.js?v=4.11';
 
 const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
 도시에는 시청, 도토리 은행, 모험가 길드, 부엉이 도서관, 우체국, 튼튼 체육관, 검바람 도장, 쿵쿵 대장간, 옷가게 "실과 바늘", 달그락 식당, 포리 빵집, 토토 상회가 있고, 남쪽엔 달맞이 공원과 연못, 서쪽엔 속삭임 숲과 새벽 농장, 동쪽엔 돌무지 언덕, 남쪽 끝엔 모래톱 해변과 등대가 있다.

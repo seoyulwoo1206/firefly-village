@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=4.10">
+  <link rel="stylesheet" href="style.css?v=5.0">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -140,6 +140,13 @@
     <div class="panel-head"><h2 id="ferryTitle">⛵ 배 타는 곳</h2><button class="x" data-close="ferryPanel" type="button">✕</button></div>
     <p class="place-sub"><span>어디로 갈까요?</span></p>
     <div id="ferryBody"></div>
+  </aside>
+
+  <!-- 무인도 별장 -->
+  <aside id="villaPanel" class="panel side-panel hidden">
+    <div class="panel-head"><h2 id="villaTitle">🏝️ 내 별장</h2><button class="x" data-close="villaPanel" type="button">✕</button></div>
+    <p class="place-sub"><span id="villaSub"></span></p>
+    <div id="villaBody"></div>
   </aside>
 
   <!-- 내 성장 -->
@@ -296,6 +303,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=4.10"></script>
+  <script type="module" src="js/main.js?v=5.0"></script>
 </body>
 </html>

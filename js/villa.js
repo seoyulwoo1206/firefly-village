@@ -15,7 +15,7 @@ export const VILLA_LEVELS = [
   { name: '이층 바닷가 별장', emoji: '🏡', coins: 420, mats: { 나무: 26, 돌: 14, '고대 목재': 4, '빛나는 수정': 4 }, perk: '계단으로 올라가는 옥상 테라스' },
   { name: '바다 전망 저택', emoji: '🏰', coins: 900, mats: { 나무: 36, 돌: 20, '고대 목재': 8, '빛나는 수정': 8, '서리 결정': 3 }, perk: '깃발 달린 전망 탑' },
 ];
-// 마당 시설. x, z는 별장 터 가운데에서 잰 자리 (동쪽 +x가 부두 쪽)
+// 마당 시설. x, z는 별장 터 가운데에서 잰 자리 (+x가 부두 쪽)
 export const VILLA_DECOS = [
   { id: 'fire', name: '모닥불', emoji: '🔥', coins: 20, mats: { 나무: 4, 돌: 3 }, desc: '불 쬐면 기운 +25 (하루 한 번)', use: '🔥 불 쬐기', x: 6.5, z: 6.5, r: 1.5 },
   { id: 'garden', name: '텃밭', emoji: '🥕', coins: 30, mats: { 나무: 3, 이끼: 2 }, desc: '매일 당근이 자라요', use: '🥕 텃밭 거두기', x: 5.5, z: -10.5, r: 2.6 },
@@ -39,11 +39,14 @@ export const freshVilla = () => ({ lv: 0, deco: [], wall: 'cream', roof: 'red', 
 // 아늑함: 별장 단계와 시설 수. 별장에서 자면 아침 보너스가 커진다
 export const villaCozy = (v) => (v?.lv ?? 0) * 2 + (v?.deco?.length ?? 0);
 
-const HOUSE = { x: VP.x - 6, z: VP.z }; // 집 가운데. 앞(문)이 동쪽 부두를 본다
-const toW = (lx, lz) => [HOUSE.x + lz, HOUSE.z - lx]; // 집 좌표(앞이 +z) → 월드
+const DIR = islandById(VILLA_ISLE).seaSide; // 부두가 있는 쪽 (+1 동쪽, -1 서쪽). 집 앞과 마당이 그쪽을 본다
+const HOUSE = { x: VP.x - DIR * 6, z: VP.z }; // 집 가운데
+const toW = (lx, lz) => [HOUSE.x + DIR * lz, HOUSE.z - DIR * lx]; // 집 좌표(앞이 +z) → 월드
+// 마당 시설 자리 (월드)
+export const decoPos = (d) => ({ x: VP.x + DIR * d.x, z: VP.z + DIR * d.z });
 // 건물을 새로 지을 수 없는 자리: 별장과 시설 자리, 부두로 가는 길
 export function villaReserved(x, z, r = 0) {
-  const dx = x - VP.x; const dz = z - VP.z;
+  const dx = (x - VP.x) * DIR; const dz = (z - VP.z) * DIR;
   if (dx > -11.5 - r && dx < 1.6 + r && Math.abs(dz) < 8 + r) return true;
   if (dx > 0 && dx < 24 && Math.abs(dz) < 1.8 + r) return true;
   for (const d of VILLA_DECOS) if (d.r && Math.hypot(dx - d.x, dz - d.z) < d.r + r + 0.6) return true;
@@ -380,8 +383,8 @@ function makeShell(rng) {
 function buildNature(parent, I, rng) {
   const deco = new THREE.Group(); const cols = []; const trees = []; const rocks = []; const forage = [];
   const taken = [];
-  const dockPad = (x, z) => x > I.dock.x1 - 5 && z > I.dock.z1 - 5 && z < I.dock.z2 + 5;
-  const onPath = (x, z) => x > VP.x && x < I.dock.x1 + 4 && Math.abs(z - VP.z) < 4;
+  const dockPad = (x, z) => x > I.dock.x1 - 5 && x < I.dock.x2 + 5 && z > I.dock.z1 - 5 && z < I.dock.z2 + 5;
+  const onPath = (x, z) => x > Math.min(VP.x, I.dock.x1) - 4 && x < Math.max(VP.x, I.dock.x2) + 4 && Math.abs(z - VP.z) < 4;
   const spot = (minH, maxH, pad, inner = 1.0, near = null) => {
     for (let k = 0; k < 80; k++) {
       let x; let z;
@@ -479,7 +482,7 @@ export function createVilla(parent, { plats = [] } = {}) {
     info = v.lv >= 3 ? manor(house, S, v.lv >= 4) : v.lv === 2 ? terrace(house, S) : v.lv === 1 ? cabin(house, S) : emptyLot(house, S);
     house.traverse((o) => { if (o.userData.flag) flag = o; });
     compact(house);
-    house.position.set(HOUSE.x, VP.y, HOUSE.z); house.rotation.y = Math.PI / 2;
+    house.position.set(HOUSE.x, VP.y, HOUSE.z); house.rotation.y = DIR * Math.PI / 2;
     root.add(house);
     if (pop) grow = 0;
     houseCols.forEach((c, i) => { const d = info.cols[i]; if (d) { const [wx, wz] = toW(d.x, d.z); setCol(c, d, wx, wz, true); } else c.off = true; });
@@ -499,10 +502,10 @@ export function createVilla(parent, { plats = [] } = {}) {
       const out = DECO_BUILD[d.id](g, S, anims, st) ?? {};
       if (st.crops) crops = st.crops;
       compact(g);
-      g.position.set(VP.x + d.x, VP.y, VP.z + d.z); yard.add(g);
+      const at = decoPos(d); g.position.set(at.x, VP.y, at.z); if (DIR < 0) g.rotation.y = Math.PI; yard.add(g);
       const defs = out.cols ?? (d.r ? [{ x: 0, z: 0, r: d.r * (d.id === 'garden' ? 0.8 : 0.62) }] : []);
-      cs.forEach((c, i) => { const q = defs[i]; if (q) setCol(c, q, VP.x + d.x + q.x, VP.z + d.z + q.z, false); else c.off = true; });
-      if (out.fire) { fireOn = true; fireL.position.set(VP.x + d.x, VP.y + out.fire.y, VP.z + d.z); }
+      cs.forEach((c, i) => { const q = defs[i]; if (q) setCol(c, q, at.x + DIR * q.x, at.z + DIR * q.z, false); else c.off = true; });
+      if (out.fire) { fireOn = true; fireL.position.set(at.x, VP.y + out.fire.y, at.z); }
     }
     root.add(yard);
   }
@@ -510,7 +513,7 @@ export function createVilla(parent, { plats = [] } = {}) {
   function spots() {
     const [dx, dz] = toW(info.door.x, info.door.z);
     const list = [{ id: 'door', x: dx, z: dz, y: VP.y + (state.lv ? 3.0 : 2.6), r: 2.6 }];
-    if (state.lv > 0) for (const d of VILLA_DECOS) if (d.use && state.deco.includes(d.id)) list.push({ id: d.id, x: VP.x + d.x, z: VP.z + d.z, y: VP.y + 2.6, r: d.r + 1.6, deco: d });
+    if (state.lv > 0) for (const d of VILLA_DECOS) if (d.use && state.deco.includes(d.id)) list.push({ id: d.id, ...decoPos(d), y: VP.y + 2.6, r: d.r + 1.6, deco: d });
     return list;
   }
   function update(t, dt, night, cropsReady = true) {
@@ -528,7 +531,7 @@ export function createVilla(parent, { plats = [] } = {}) {
     root, colliders, trees: nature.trees, rocks: nature.rocks, forage: nature.forage, apply, spots, update,
     get doorPos() { const [x, z] = toW(info.door.x, info.door.z); return { x, z }; },
     // 별장 앞에서 깨어날 자리와 바라볼 방향 (집을 본다)
-    get wake() { const [x, z] = toW(info.door.x, info.door.z + 1.2); return { x, z, yaw: -Math.PI / 2 }; },
+    get wake() { const [x, z] = toW(info.door.x, info.door.z + 1.2); return { x, z, yaw: -DIR * Math.PI / 2 }; },
     center: { x: HOUSE.x, z: HOUSE.z },
   };
 }

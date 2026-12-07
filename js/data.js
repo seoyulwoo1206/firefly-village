@@ -282,14 +282,16 @@ export const DUNGEONS = {
   light: { name: '그림자 등대', emoji: '🗼', lv: 12, tier: 4.8, layout: 'tower', floorC: '#39314a', wallC: '#5f5278', fog: '#0a0612', light: '#c9a0ff', patch: '#241c33', glow: '#c9a0ff',
     node: { item: '달빛 조각', color: '#fff3b0', em: '#ffd84a' }, mobs: [['wisp', 4], ['bat:shadow', 3], ['spider:shadow', 2], ['shroom:shadow', 2]], boss: 'wisp:keeper', drop: '그림자 천', intro: '✨ 빛 탄환 조심' },
   // 바다 건너 섬 던전 (배 타고 가는 곳)
-  boo: { name: '유령의 집', emoji: '👻', lv: 2, tier: 1.4, layout: 'maze', floorC: '#4a3a5a', wallC: '#7a5a8a', fog: '#0e0814', light: '#ff9ad0', patch: '#2a1f38', glow: '#ff9ad0',
-    node: { item: '달빛 조각', color: '#fff3b0', em: '#ffd84a' }, mobs: [['wisp', 4], ['bat:shadow', 3], ['slime', 3]], boss: 'wisp:boo', drop: '그림자 천', intro: '👻 놀이섬의 유령의 집' },
-  spore: { name: '포자 굴', emoji: '🍄', lv: 4, tier: 2.1, layout: 'cave', floorC: '#3a3550', wallC: '#5a4a7a', fog: '#0a0814', light: '#7fffe0', patch: '#2f6a5a', glow: '#3fffe0',
+  boo: { name: '유령의 집', emoji: '👻', lv: 2, tier: 1.3, layout: 'maze', floorC: '#4a3a5a', wallC: '#7a5a8a', fog: '#0e0814', light: '#ff9ad0', patch: '#2a1f38', glow: '#ff9ad0',
+    node: { item: '달빛 조각', color: '#fff3b0', em: '#ffd84a' }, mobs: [['wisp', 3], ['bat:shadow', 2], ['slime', 3]], boss: 'wisp:boo', drop: '그림자 천', intro: '👻 놀이섬의 유령의 집' },
+  spore: { name: '포자 굴', emoji: '🍄', lv: 6, tier: 2.8, layout: 'cave', floorC: '#3a3550', wallC: '#5a4a7a', fog: '#0a0814', light: '#7fffe0', patch: '#2f6a5a', glow: '#3fffe0',
     node: { item: '방울버섯', color: '#c79aff', em: '#8f3aff' }, mobs: [['shroom', 3], ['shroom:glow', 3], ['slime:toxic', 2], ['bat', 2]], boss: 'shroom:king', drop: '방울버섯', hazard: 'poison', intro: '🟢 포자 웅덩이' },
-  tomb: { name: '모래 무덤', emoji: '🏺', lv: 7, tier: 3.0, layout: 'maze', floorC: '#8a6a44', wallC: '#c9a26a', fog: '#140c04', light: '#ffcf7a', patch: '#6a4a2a', glow: '#ffcf5a',
-    node: { item: '모래 장미', color: '#ffb39a', em: '#ff7a5a' }, mobs: [['beetle:sand', 4], ['spider:ember', 2], ['wisp', 2], ['bat', 2]], boss: 'beetle:gold', drop: '모래 장미', intro: '🏺 무덤의 황금 딱정벌레' },
-  gale: { name: '바람 탑', emoji: '🌀', lv: 10, tier: 4.1, layout: 'tower', floorC: '#5a7a8a', wallC: '#a8c8d6', fog: '#08141a', light: '#bfffee', patch: '#3a5a66', glow: '#7fffe0',
-    node: { item: '바람꽃', color: '#ff9ad0', em: '#ff5fc8' }, mobs: [['bat:wind', 4], ['wisp:wind', 3], ['spider:ice', 2]], boss: 'golem:wind', drop: '바람꽃', intro: '🌀 바람 탑 꼭대기의 골렘' },
+  tomb: { name: '모래 무덤', emoji: '🏺', lv: 11, tier: 4.4, layout: 'maze', floorC: '#8a6a44', wallC: '#c9a26a', fog: '#140c04', light: '#ffcf7a', patch: '#6a4a2a', glow: '#ffcf5a',
+    node: { item: '모래 장미', color: '#ffb39a', em: '#ff7a5a' }, mobs: [['beetle:sand', 5], ['spider:ember', 3], ['wisp', 2], ['bat', 2]], boss: 'beetle:gold', drop: '모래 장미', intro: '🏺 무덤의 황금 딱정벌레' },
+  gale: { name: '바람 탑', emoji: '🌀', lv: 16, tier: 6.0, layout: 'tower', floorC: '#5a7a8a', wallC: '#a8c8d6', fog: '#08141a', light: '#bfffee', patch: '#3a5a66', glow: '#7fffe0',
+    node: { item: '바람꽃', color: '#ff9ad0', em: '#ff5fc8' }, mobs: [['bat:wind', 5], ['wisp:wind', 4], ['spider:ice', 4]], boss: 'golem:wind', drop: '바람꽃', intro: '🌀 바람 탑 꼭대기의 골렘' },
+  sky: { name: '구름 신전', emoji: '☁️', lv: 20, tier: 7.6, layout: 'tower', floorC: '#8a9ac8', wallC: '#e8eefc', fog: '#101830', light: '#ffe9a0', patch: '#5a6aa8', glow: '#ffe27a',
+    node: { item: '달빛 조각', color: '#fff3b0', em: '#ffd84a' }, mobs: [['bat:wind', 6], ['wisp:wind', 5], ['spider:ice', 4], ['beetle:sand', 3]], boss: 'golem:sky', drop: '달빛 조각', intro: '☁️ 하늘 끝의 폭풍 수호자' },
   arena: { name: '도장 수련장', emoji: '🥋', lv: 1, tier: 1, layout: 'arena', floorC: '#c9b48a', wallC: '#8a2a22', fog: '#1a1410', light: '#ffe2a0', patch: '#b9a070', glow: '#ffd23f',
     node: null, mobs: [['slime', 3], ['bat', 2], ['beetle', 2], ['spider', 2]], boss: null, drop: null, intro: '3판 버티기!' },
 };
@@ -318,6 +320,7 @@ export const MON_VAR = {
   'bat:wind': { name: '바람박쥐' }, 'wisp:wind': { name: '바람 도깨비불' },
   'wisp:boo': { name: '놀이섬 유령', hp: 7, dmg: 1.3, xp: 6, coin: 6, boss: true, ai: 'ranged', burst: true },
   'golem:wind': { name: '바람 골렘', hp: 1.2, dmg: 0.8, xp: 1.8, coin: 1.6 },
+  'golem:sky': { name: '폭풍 수호자', hp: 1.5, dmg: 0.9, xp: 2.4, coin: 2.2, speed: 1.15 },
 };
 
 // ================= 지역 이름 =================

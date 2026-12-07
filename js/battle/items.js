@@ -14,7 +14,7 @@ export const WEAPONS = {
 };
 
 export const USES = {
-  bandage: { icon: '🩹', name: '붕대', heal: 20, cap: 75, time: 1.3, max: 8, tip: '체력 +20 (75까지)' },
+  bandage: { icon: '🩹', name: '붕대', heal: 25, cap: 100, time: 1.3, max: 8, tip: '체력 +25 (빨리 감아요)' },
   potion: { icon: '🧪', name: '회복 물약', heal: 50, cap: 100, time: 2.0, max: 3, tip: '체력 +50' },
   shield: { icon: '🛡️', name: '방패 물약', shield: 50, time: 2.0, max: 3, tip: '보호막 +50' },
 };

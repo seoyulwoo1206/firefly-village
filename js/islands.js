@@ -2,13 +2,34 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES } from './world.js?v=5.0';
+import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY } from './world.js?v=5.0';
 
 const mesh = (geo, color, opts) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, opts) : color); m.castShadow = true; m.receiveShadow = true; return m; };
 const keep = (o) => { o.userData.keep = true; return o; };
 
 // ================= 배 =================
 // 둥근 선체(위에서 본 모양을 깎아 내밀기) + 갑판 + 작은 조타실 + 돛대와 깃발. 앞이 +z
+// 작은 물 위 비행기 (프로펠러 하나, 물에 뜨는 다리 둘)
+export function makePlane(body = '#ff6f4a', wing = '#fff2d8', trim = '#3fa9ff') {
+  const g = new THREE.Group();
+  const fus = mesh(new THREE.CapsuleGeometry(0.62, 3.0, 8, 16).rotateX(Math.PI / 2), body, { roughness: 0.45 }); fus.scale.set(1, 0.95, 1); fus.position.y = 0.55; g.add(fus);
+  const nose = mesh(new THREE.CylinderGeometry(0.42, 0.6, 0.5, 14).rotateX(Math.PI / 2), trim); nose.position.set(0, 0.55, 2.3); g.add(nose);
+  const prop = new THREE.Group(); prop.position.set(0, 0.55, 2.62); g.add(prop);
+  for (let i = 0; i < 3; i++) { const b = box(0.16, 1.5, 0.05, '#3a3a44'); b.position.y = 0.6; const h = new THREE.Group(); h.rotation.z = (i / 3) * Math.PI * 2; h.add(b); prop.add(h); }
+  const spin = mesh(new THREE.SphereGeometry(0.2, 10, 8), '#ffd23f'); prop.add(spin);
+  const mw = box(8.2, 0.14, 1.35, wing); mw.position.set(0, 1.28, 0.55); g.add(mw);
+  for (const s of [-1, 1]) { const tip = box(0.5, 0.16, 1.35, trim); tip.position.set(s * 3.9, 1.28, 0.55); g.add(tip); const st = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), '#5a5a66'); st.position.set(s * 1.5, 0.55, 0.5); st.rotation.z = s * 0.5; g.add(st); }
+  const tail = box(2.6, 0.1, 0.8, wing); tail.position.set(0, 0.75, -2.05); g.add(tail);
+  const fin = box(0.1, 1.1, 0.9, trim); fin.position.set(0, 1.2, -2.1); g.add(fin);
+  const glass = mesh(new THREE.SphereGeometry(0.55, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#bfe8ff', { transparent: true, opacity: 0.45, roughness: 0.1 }); glass.position.set(0, 1.0, 0.25); glass.scale.set(0.9, 0.7, 0.7); g.add(glass);
+  for (const s of [-1, 1]) {
+    const fl = mesh(new THREE.CapsuleGeometry(0.26, 2.6, 6, 10).rotateX(Math.PI / 2), wing); fl.position.set(s * 1.15, -0.5, 0.3); g.add(fl);
+    for (const z of [-0.5, 1.0]) { const leg = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), '#5a5a66'); leg.position.set(s * 1.0, -0.05, z); leg.rotation.z = -s * 0.3; g.add(leg); }
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.prop = prop;
+  return g;
+}
 export function makeBoat(hull = '#ece6da', stripe = '#e2533f', flag = '#ffd23f') {
   const g = new THREE.Group();
   const L = 3.3; const B = 1.3;
@@ -212,7 +233,7 @@ export function buildIslands(parent, rng) {
   const boatColors = { fun: ['#ece6da', '#ff6fa3', '#3fa9ff'], main: ['#ece6da', '#e2533f', '#ffd23f'], shroom: ['#ece6da', '#8f6aff', '#ff7eb6'], dune: ['#ece6da', '#e08a2f', '#3fa3d6'], wind: ['#ece6da', '#2f9f6a', '#ffd84a'], lone: ['#ece6da', '#2fa7c9', '#ffffff'] };
   for (const D of [HARBOR, ...ISLANDS]) {
     const b = makeBoat(...boatColors[D.id]); b.position.set(D.boat.x, SEA_Y + 0.1, D.boat.z); b.rotation.y = D.boat.yaw; live.add(b); boats[D.id] = b;
-    const sign = makeLabel(D.id === 'main' ? '⛵ 배 타는 곳' : `⛵ ${D.emoji} ${D.name}`, '#fff6c8', 'rgba(20,60,110,0.62)', true);
+    const sign = makeLabel(D.id === 'main' ? '⛵ 배 타는 곳' : `⛵ ${D.emoji} ${D.name} ${'⭐'.repeat(D.stars ?? 0)}`, '#fff6c8', 'rgba(20,60,110,0.62)', true);
     // 표지판은 부두 뭍 쪽 끝 위에 (지나가는 길을 가리지 않게)
     const sx = D.id === 'main' ? 20 : D.seaSide > 0 ? D.dock.x1 + 1 : D.dock.x2 - 1; const sz = D.id === 'main' ? 108 : (D.dock.z1 + D.dock.z2) / 2;
     sign.scale.set(4.4, 1.1, 1); sign.position.set(sx, DOCK_Y + 4.6, sz); live.add(sign); signs.push(sign);
@@ -701,6 +722,56 @@ export function buildIslands(parent, rng) {
     const sign = makeLabel('🎯 게임 부스', '#fff6c8', 'rgba(60,40,120,0.7)', true); sign.scale.set(3.6, 0.9, 1); sign.position.set(G.x, heightAt(G.x, G.z) + 4.4, G.z); live.add(sign); signs.push(sign);
   }
 
+  // ================= 구름 하늘섬 (비행기로만 갈 수 있는, 가장 어려운 곳) =================
+  const skyPlats = []; const skyPlane = makePlane(); const skyPad = { x: SKY.x - 9, z: SKY.z + 3, y: SKY.y };
+  {
+    const S = SKY; const top = S.y;
+    const grass = mesh(new THREE.CylinderGeometry(S.r, S.r * 0.9, 1.4, 40), '#8fe0a0', { roughness: 0.9 }); grass.position.set(S.x, top - 0.7, S.z); deco.add(grass);
+    const rockG = new THREE.ConeGeometry(S.r * 0.92, 20, 14, 3); rockG.rotateX(Math.PI);
+    { const p = rockG.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (Math.sin(p.getX(i) * 1.7 + p.getY(i) * 2.3) * 0.5 + Math.sin(p.getZ(i) * 2.1) * 0.5) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } rockG.computeVertexNormals(); }
+    const rock = mesh(rockG, '#8a7a9a', { roughness: 1, flatShading: true }); rock.position.set(S.x, top - 11.3, S.z); deco.add(rock);
+    skyPlats.push(circlePlat(S.x, S.z, S.r - 0.3, top, 1.4));
+    // 떠 있는 돌 조각, 구름
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3; const d = S.r * (0.5 + rng() * 0.7); const r = makeRock(rng, '#9a8aaa'); r.scale.setScalar(1.5 + rng() * 2); r.position.set(S.x + Math.cos(a) * d, top - 8 - rng() * 12, S.z + Math.sin(a) * d); deco.add(r); }
+    const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.92 });
+    const makeCloud = (sc = 1) => { const g = new THREE.Group(); for (const [x, y, z, r] of [[0, 0, 0, 1.5], [1.4, 0.2, 0.3, 1.1], [-1.3, 0.1, -0.2, 1.2], [0.4, 0.6, -0.5, 1.0], [-0.4, 0.3, 0.7, 0.9]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), cloudMat); m.position.set(x, y, z); m.scale.y = 0.6; g.add(m); } g.scale.setScalar(sc); return g; };
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const c = makeCloud(2.2 + rng() * 1.6); const d = S.r + 5 + rng() * 9; const y0 = top - 5 - rng() * 5; c.position.set(S.x + Math.cos(a) * d, y0, S.z + Math.sin(a) * d); keep(c); live.add(c); anims.push((t) => { c.position.y = y0 + Math.sin(t * 0.4 + i) * 0.6; }); }
+    // 수정 나무, 꽃밭, 반짝이 기둥
+    const crystalMat = new THREE.MeshStandardMaterial({ color: '#bfe8ff', emissive: '#5fc8ff', emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.2 }); glows.push(crystalMat);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.2; const d = S.r - 2.5 - (i % 2) * 2; const g = new THREE.Group(); const h = 2.4 + rng() * 2.4;
+      const c1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), crystalMat); c1.scale.y = h / 1.2; c1.position.y = h * 0.55; g.add(c1);
+      const c2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), crystalMat); c2.scale.y = 1.8; c2.position.set(0.6, 0.6, 0.2); c2.rotation.z = -0.4; g.add(c2);
+      g.position.set(S.x + Math.cos(a) * d, top, S.z + Math.sin(a) * d); deco.add(g); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.8; const t = makeTree(rng, 'blossom'); t.position.set(S.x + Math.cos(a) * 6.5, top - 0.2, S.z + Math.sin(a) * 6.5); t.scale.setScalar(1.1 + rng() * 0.4); deco.add(t); }
+    for (let i = 0; i < 60; i++) { const a = rng() * 6.28; const d = Math.sqrt(rng()) * (S.r - 1.5); const f = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), mat(['#ff9ad0', '#fff2a0', '#b8a0ff', '#ffffff'][i % 4])); f.position.set(S.x + Math.cos(a) * d, top + 0.12, S.z + Math.sin(a) * d); deco.add(f); }
+    const lab = makeLabel(`${S.emoji} ${S.name} ${'⭐'.repeat(S.stars)}`, '#fff6c8', 'rgba(60,90,180,0.7)', true); lab.scale.set(6.4, 1.5, 1); lab.position.set(S.x, top + 9, S.z); live.add(lab); signs.push(lab);
+    // 비행기 내리는 곳
+    const pad = mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.08, 28), '#fff2d8'); pad.position.set(skyPad.x, top + 0.04, skyPad.z); deco.add(pad);
+    const padRing = mesh(new THREE.TorusGeometry(2.6, 0.14, 8, 28), '#ff7eb6'); padRing.rotation.x = Math.PI / 2; padRing.position.set(skyPad.x, top + 0.1, skyPad.z); deco.add(padRing);
+    skyPlane.position.set(skyPad.x, top + 0.75, skyPad.z); skyPlane.rotation.y = Math.PI / 2; keep(skyPlane); live.add(skyPlane);
+    // 구름 신전 입구
+    { const G = SKY.gate; const g = new THREE.Group(); g.position.set(G.x, top, G.z); g.rotation.y = G.rot;
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(3.1, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#030305' })); hole.position.set(0, 0.02, -0.2); g.add(hole);
+      for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; const r = makeRock(rng, '#e8eefc'); r.scale.setScalar(1.7); r.position.set(Math.cos(a) * 3.5, Math.sin(a) * 3.9, 0); g.add(r); }
+      const gem = mesh(new THREE.OctahedronGeometry(0.6, 0), '#ffe27a', { emissive: '#ffd23f', emissiveIntensity: 1.4, roughness: 0.2 }); gem.position.set(0, 4.8, 0.6); g.add(gem);
+      deco.add(g); }
+    // 구름 발판 길 → 별 조각섬 (보물)
+    const steps = 9; let px = S.x + S.r + 1.6; let pz = S.z + 2; let py = top + 0.6;
+    for (let i = 0; i < steps; i++) {
+      const r = i % 3 === 2 ? 1.25 : 1.6; const c = makeCloud(r / 1.5); c.position.set(px, py - 0.75, pz); deco.add(c);
+      skyPlats.push(circlePlat(px, pz, r, py, 0.8));
+      const a = 0.25 + Math.sin(i * 1.7) * 0.8; const gap = 2.2 + (i % 3) * 0.3; const nr = (i + 1) % 3 === 2 ? 1.25 : 1.6;
+      px += Math.cos(a) * (r + nr + gap); pz += Math.sin(a) * (r + nr + gap); py += 1.1;
+    }
+    const ir = 5; px += 3.2; const iy = py - 0.2;
+    const islet = mesh(new THREE.CylinderGeometry(ir, ir * 0.85, 1.2, 24), '#a8ecc0'); islet.position.set(px, iy - 0.6, pz); deco.add(islet);
+    const isletRock = mesh(new THREE.ConeGeometry(ir * 0.85, 7, 10).rotateX(Math.PI), '#8a7a9a', { flatShading: true }); isletRock.position.set(px, iy - 4.7, pz); deco.add(isletRock);
+    skyPlats.push(circlePlat(px, pz, ir - 0.2, iy, 1.2));
+    const star = mesh(new THREE.OctahedronGeometry(1.1, 0), '#ffe27a', { emissive: '#ffd23f', emissiveIntensity: 1.2 }); star.position.set(px, iy + 5, pz); keep(star); live.add(star); anims.push((t) => { star.rotation.y = t; star.position.y = iy + 5 + Math.sin(t * 1.5) * 0.4; });
+    chests.push({ id: 'sky', x: px, z: pz, y: iy, yaw: Math.PI });
+    for (const p of skyPlats) plats.push(p);
+  }
+
   // ================= 바다 놀거리: 떠다니는 보물, 부표 레이스 =================
   const seaLoot = [];
   {
@@ -744,10 +815,11 @@ export function buildIslands(parent, rng) {
   root.add(mergeStatic(deco, 40));
 
   return {
-    root, colliders, trees, plats, forage, chests, boats, sailBoat, signs, rides, seaLoot, race,
+    root, colliders, trees, plats, forage, skyPlane, skyPad, chests, boats, sailBoat, signs, rides, seaLoot, race,
     // 섬 근처에 있으면 그 섬의 발판들 (아니면 null)
     near(x, z) {
       for (const I of ISLANDS) if (Math.hypot(x - I.x, z - I.z) < I.r + 12) return byIsland[I.id];
+      if (Math.hypot(x - SKY.x, z - SKY.z) < 90) return skyPlats;
       return null;
     },
     update(t, dt, night) {

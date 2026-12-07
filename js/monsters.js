@@ -329,6 +329,7 @@ const PALETTES = {
   'bat:wind': { key: 'W', base: '#7ab8a8', dark: '#2a4a44', eye: '#e0fff8', wing: '#a8e6d6', wingGlow: '#2a8a78' },
   'wisp:wind': { color: '#a8ffd8' },
   'wisp:boo': { color: '#eef2ff', crown: true, scale: 2.2 },
+  'golem:sky': { key: 'K', rock: '#f0f4ff', rockDark: '#6a78b8', moss: '#ffe27a', mossDark: '#c89a2a', mossGlow: '#fff0a0', glowC: '#fffbe0', glow: '#ffd23f' },
   'golem:wind': { key: 'W', rock: '#b8ccd6', rockDark: '#4a5a66', moss: '#9af0d0', mossDark: '#2a8a78', mossGlow: '#5fffe0', glowC: '#e0fff8', glow: '#7fffe0' },
   'golem:magma': { key: 'M', rock: '#4a3a36', rockDark: '#141010', moss: '#ff8a3a', mossDark: '#a02a00', mossGlow: '#ff4a00', glowC: '#ffd27a', glow: '#ff5a1a' },
   'shroom:shadow': { cap: '#4a2f7a', capGlow: '#6a3aa0', dot: '#c9a0ff', stem: '#cfc4e0', eye: '#c9a0ff' },

@@ -378,38 +378,82 @@ export function applyWear(g, o, w = {}) {
 
 export function setToolLook(g, level, plus = 0) { equipSword(g, level, plus); }
 
-export function animateHumanoid(g, speed, dt, airborne = false) {
+// ex: { vy 세로 속도, turn 돌아야 할 각도(라디안), roll 구르기 진행 0~1 (없으면 null) } — 안 줘도 된다
+export function animateHumanoid(g, speed, dt, airborne = false, ex = {}) {
   const u = g.userData;
   const moving = speed > 0.1;
   const run = Math.min(1, Math.max(0, speed) / 10);
-  u.walk += dt * Math.max(speed, 0) * 1.5;
+  u.walk += dt * Math.max(speed, 0) * (1.55 - run * 0.2);
   const ph = u.walk; const s = moving ? Math.sin(ph) : 0; const c = moving ? Math.cos(ph) : 0;
-  const amp = moving ? 0.5 + run * 0.45 : 0;
+  const amp = moving ? 0.55 + run * 0.6 : 0;
   const t = performance.now() / 1000;
   const k = Math.min(1, dt * 16);
-  const to = (obj, ax, v) => { obj.rotation[ax] += (v - obj.rotation[ax]) * k; };
-  if (airborne) {
-    to(u.legL, 'x', -0.75); to(u.kneeL, 'x', 1.15); to(u.legR, 'x', 0.3); to(u.kneeR, 'x', 0.55);
-    to(u.armL, 'x', -2.3); to(u.armL, 'z', -0.45); to(u.elbowL, 'x', -0.35);
-    to(u.torso, 'x', 0.12); to(u.torso, 'y', 0);
+  const to = (obj, ax, v, kk = k) => { obj.rotation[ax] += (v - obj.rotation[ax]) * kk; };
+  // 속도가 붙을 때는 앞으로 쏠리고, 멈출 때는 뒤로 버틴다 (관성)
+  const acc = dt > 0 ? (speed - (u.prevSpd ?? 0)) / dt : 0; u.prevSpd = speed;
+  u.accLean = (u.accLean ?? 0) + (Math.max(-0.3, Math.min(0.24, acc * 0.012)) - (u.accLean ?? 0)) * Math.min(1, dt * 7);
+  // 방향을 틀 때는 도는 쪽으로 몸이 기운다
+  const turn = Math.max(-1, Math.min(1, (ex.turn ?? 0) * 1.2)) * (0.25 + run * 0.75);
+  u.bank = (u.bank ?? 0) + (turn * 0.3 - (u.bank ?? 0)) * Math.min(1, dt * 9);
+  const vy = ex.vy ?? 0;
+  if (ex.roll != null) {
+    // 구르기: 몸을 말고 앞으로 한 바퀴
+    to(u.legL, 'x', -1.9, 1); to(u.legR, 'x', -1.7, 1); to(u.kneeL, 'x', 2.1, 1); to(u.kneeR, 'x', 2.0, 1);
+    to(u.armL, 'x', -1.5); to(u.armL, 'z', -0.3); to(u.elbowL, 'x', -1.6);
+    to(u.torso, 'x', 0.75); to(u.torso, 'y', 0);
+  } else if (airborne) {
+    if (vy > 2) { // 뛰어오르는 중: 몸을 쭉 펴고 한쪽 무릎을 올린다
+      to(u.legL, 'x', -1.05); to(u.kneeL, 'x', 1.5); to(u.legR, 'x', 0.45); to(u.kneeR, 'x', 0.2);
+      to(u.armL, 'x', -2.6); to(u.armL, 'z', -0.3); to(u.elbowL, 'x', -0.25);
+      to(u.torso, 'x', -0.06 + run * 0.12);
+    } else { // 떨어지는 중: 다리를 모으고 팔을 벌려 균형
+      to(u.legL, 'x', -0.5); to(u.kneeL, 'x', 0.95); to(u.legR, 'x', -0.25); to(u.kneeR, 'x', 0.75);
+      to(u.armL, 'x', -0.9); to(u.armL, 'z', -1.15); to(u.elbowL, 'x', -0.5);
+      to(u.torso, 'x', 0.2 + run * 0.1);
+    }
+    to(u.torso, 'y', 0);
   } else {
-    // 다리: 앞으로 나올 때 무릎이 접힌다
-    to(u.legL, 'x', s * amp); to(u.legR, 'x', -s * amp);
-    to(u.kneeL, 'x', moving ? 0.1 + Math.max(0, -c) * 1.15 * amp : 0.04);
-    to(u.kneeR, 'x', moving ? 0.1 + Math.max(0, c) * 1.15 * amp : 0.04);
-    // 팔: 다리와 반대로 흔들고, 달릴수록 팔꿈치를 접는다
-    to(u.armL, 'x', moving ? -s * amp * 0.95 : Math.sin(t * 1.6) * 0.03);
-    to(u.armL, 'z', -0.07 - run * 0.08);
-    to(u.elbowL, 'x', moving ? -(0.3 + run * 0.95) - Math.max(0, s) * 0.25 : -0.16);
-    to(u.torso, 'x', moving ? 0.05 + run * 0.16 : 0);
-    to(u.torso, 'y', s * amp * 0.2);
+    // 다리: 보폭이 크고, 뒤로 찰 때 무릎이 깊게 접힌다
+    to(u.legL, 'x', s * amp - run * 0.12); to(u.legR, 'x', -s * amp - run * 0.12);
+    to(u.kneeL, 'x', moving ? 0.12 + Math.max(0, -c) * (1.15 + run * 0.55) * amp : 0.04);
+    to(u.kneeR, 'x', moving ? 0.12 + Math.max(0, c) * (1.15 + run * 0.55) * amp : 0.04);
+    // 팔: 다리와 반대로 크게 흔들고, 달릴수록 팔꿈치를 접는다
+    to(u.armL, 'x', moving ? -s * amp * 1.1 : Math.sin(t * 1.6) * 0.04);
+    to(u.armL, 'z', -0.07 - run * 0.14 + (moving ? 0 : Math.sin(t * 0.8) * 0.02));
+    to(u.elbowL, 'x', moving ? -(0.35 + run * 1.15) - Math.max(0, s) * 0.3 : -0.16);
+    to(u.torso, 'x', (moving ? 0.07 + run * 0.3 : 0) + u.accLean);
+    to(u.torso, 'y', s * amp * 0.28);
   }
-  u.body.position.y = moving && !airborne ? Math.abs(c) * (0.04 + run * 0.05) : Math.sin(t * 1.7) * 0.012;
-  u.torso.scale.y = 1 + (moving ? 0 : Math.sin(t * 1.7) * 0.012);
-  if (u.land > 0) { u.land = Math.max(0, u.land - dt * 7); u.body.position.y -= Math.sin(u.land * Math.PI) * 0.14; to(u.kneeL, 'x', 0.9 * u.land); to(u.kneeR, 'x', 0.9 * u.land); }
-  u.head.rotation.x += ((moving ? -run * 0.1 : 0) - u.head.rotation.x) * k;
-  u.head.rotation.z = moving ? s * 0.035 : 0;
-  u.head.rotation.y += ((moving ? -u.torso.rotation.y * 0.6 : Math.sin(t * 0.45) * 0.14) - u.head.rotation.y) * k;
+  to(u.torso, 'z', -u.bank * 0.5 + (moving && !airborne ? c * 0.035 * run : 0));
+  // 몸 전체: 걸음마다 통통, 틀 때 기울기, 숨쉬기와 무게 옮기기
+  u.body.rotation.z += (-u.bank - u.body.rotation.z) * Math.min(1, dt * 10);
+  u.body.position.x = !moving && !airborne ? Math.sin(t * 0.8) * 0.012 : 0;
+  u.body.position.z = 0;
+  u.body.position.y = moving && !airborne ? Math.abs(c) * (0.05 + run * 0.09) - run * 0.05 : Math.sin(t * 1.7) * 0.014;
+  u.torso.scale.y = 1 + (moving ? 0 : Math.sin(t * 1.7) * 0.014);
+  // 뛰어오를 땐 길쭉하게, 착지하면 납작하게 눌렸다 돌아온다
+  const stretch = ex.roll != null ? 0 : airborne ? Math.max(-0.04, Math.min(0.07, vy * 0.006)) : 0;
+  u.stretch = (u.stretch ?? 0) + (stretch - (u.stretch ?? 0)) * Math.min(1, dt * 14);
+  if (u.land > 0) {
+    u.land = Math.max(0, u.land - dt * 5.5);
+    const L = Math.sin(Math.min(1, u.land) * Math.PI) * Math.min(1.4, Math.max(1, u.land + 0.4));
+    u.body.position.y -= L * 0.2;
+    to(u.kneeL, 'x', 1.25 * L, 1); to(u.kneeR, 'x', 1.25 * L, 1); to(u.legL, 'x', -0.6 * L, 1); to(u.legR, 'x', -0.6 * L, 1);
+    to(u.torso, 'x', 0.35 * L); to(u.armL, 'z', -0.5 * L); to(u.armL, 'x', 0.3 * L);
+    u.stretch = -0.07 * L;
+  }
+  u.body.scale.set(1 - u.stretch * 0.5, 1 + u.stretch, 1 - u.stretch * 0.5);
+  if (ex.roll != null) { // 허리 높이를 중심으로 한 바퀴 돈다
+    const a = ex.roll * Math.PI * 2; const R = 0.82;
+    u.body.rotation.x = a; u.rolling = true;
+    const y0 = R - Math.cos(a) * R; const yHead = y0 + 1.45 * Math.cos(a); // 발 쪽 끝과 머리 쪽 끝 높이
+    u.body.position.y = y0 - (Math.min(y0, yHead) - 0.3) * Math.sin(ex.roll * Math.PI); // 낮은 쪽이 늘 땅 바로 위에 오게: 땅에 붙어 구른다
+    u.body.scale.setScalar(0.86);
+    u.body.position.z = -Math.sin(a) * R;
+  } else if (u.rolling) { u.rolling = false; u.body.rotation.x = 0; }
+  u.head.rotation.x += ((moving ? -run * 0.22 : 0) - u.accLean * 0.5 - u.head.rotation.x) * k;
+  u.head.rotation.z = (moving ? s * 0.035 : 0) + u.bank * 0.5;
+  u.head.rotation.y += ((moving ? -u.torso.rotation.y * 0.6 - u.bank * 0.8 : Math.sin(t * 0.45) * 0.14) - u.head.rotation.y) * k;
   if (u.swing > 0) {
     // 휘두르기 (1: 오른쪽에서 · 2: 되돌려 베기 · 3: 위에서 내려찍기 · 4: 찌르기)
     u.swing = Math.max(0, u.swing - dt * (u.swingSpd ?? 4));
@@ -428,17 +472,27 @@ export function animateHumanoid(g, speed, dt, airborne = false) {
       u.torso.rotation.x = hit * 0.3;
     } else {
       u.armR.rotation.x = -2.7 * wind + hit * 3.2; u.armR.rotation.z = 0.25 * wind - hit * 0.45;
-      u.elbowR.rotation.x = -1.0 * wind + hit * 0.85; u.torso.rotation.y = 0.45 * wind - hit * 0.95;
+      u.elbowR.rotation.x = -1.0 * wind + hit * 0.85; u.torso.rotation.y = 0.6 * wind - hit * 1.25;
     }
+    // 온몸으로 휘두른다: 한 발 내딛고, 허리를 숙이고, 왼팔은 뒤로 젖혀 균형
+    const lunge = Math.sin(Math.min(1, p / 0.7) * Math.PI);
+    if (!airborne && ex.roll == null) {
+      if (!moving) { u.legL.rotation.x = -0.6 * lunge; u.kneeL.rotation.x = 0.55 * lunge; u.legR.rotation.x = 0.5 * lunge; u.kneeR.rotation.x = 0.25 * lunge; }
+      u.body.position.y -= 0.11 * lunge;
+      if (kind === 1 || kind === 2) u.torso.rotation.x = (moving ? 0.07 + run * 0.3 : 0) + 0.3 * hit - 0.1 * (1 - hit) * wind;
+    }
+    u.armL.rotation.x = 0.7 * lunge; u.armL.rotation.z = -0.55 * lunge; u.elbowL.rotation.x = -0.5 * lunge;
+    u.head.rotation.y = -u.torso.rotation.y * 0.7; // 눈은 계속 앞을 본다
   } else if (u.chargePose > 0) {
     // 모으기: 칼을 뒤로 젖히고 몸을 비튼다
     const c = u.chargePose;
     to(u.armR, 'x', -1.6 - c * 0.9); to(u.armR, 'z', 0.35); to(u.elbowR, 'x', -0.9);
     u.torso.rotation.y += (0.8 * c - u.torso.rotation.y) * k; u.body.position.y = -0.08 * c;
   } else {
-    to(u.armR, 'x', airborne ? -2.3 : moving ? s * amp * 0.95 : -Math.sin(t * 1.6) * 0.03);
-    to(u.armR, 'z', airborne ? 0.45 : 0.07 + run * 0.08);
-    to(u.elbowR, 'x', airborne ? -0.35 : moving ? -(0.3 + run * 0.95) - Math.max(0, -s) * 0.25 : -0.16);
+    const up = airborne && vy > 2; const tuck = ex.roll != null;
+    to(u.armR, 'x', tuck ? -1.5 : airborne ? (up ? -2.6 : -0.9) : moving ? s * amp * 1.1 : -Math.sin(t * 1.6) * 0.04);
+    to(u.armR, 'z', tuck ? 0.3 : airborne ? (up ? 0.3 : 1.15) : 0.07 + run * 0.14);
+    to(u.elbowR, 'x', tuck ? -1.6 : airborne ? (up ? -0.25 : -0.5) : moving ? -(0.35 + run * 1.15) - Math.max(0, -s) * 0.3 : -0.16);
   }
   // 망토는 달리면 뒤로 날리고, 날개는 파닥인다
   if (u.cape) to(u.cape, 'x', airborne ? 0.75 : 0.1 + run * 0.7 + Math.sin(t * 2.2) * 0.04 + (moving ? Math.sin(ph * 2) * 0.05 : 0));
@@ -637,7 +691,7 @@ export function animateCritter(g, mode, speed, dt, t) {
   if (mode === 'walk') {
     u.walkT += dt * (3.2 + speed * 1.6);
     const s = Math.sin(u.walkT);
-    ax = s * 0.7; bx = -s * 0.7; fz = s * 0.22; bob = Math.abs(Math.cos(u.walkT)) * 0.07; roll = s * 0.06;
+    ax = s * 0.95; bx = -s * 0.95; fz = s * 0.28; bob = Math.abs(Math.cos(u.walkT)) * 0.11; roll = s * 0.1;
   } else if (mode === 'work') { bx = -1.6 + Math.sin(t * 7) * 0.9; bob = Math.sin(t * 7) * 0.02; }
   else if (mode === 'wave') { bx = -2.7; armZ = Math.sin(t * 9) * 0.35; bob = Math.sin(t * 3) * 0.02; }
   else if (mode === 'exercise') { bob = -0.12 + Math.sin(t * 4) * 0.14; ax = -2.4 + Math.sin(t * 4) * 0.5; bx = ax; }
@@ -651,6 +705,7 @@ export function animateCritter(g, mode, speed, dt, t) {
   u.footL.position.y = 0.12 + Math.max(0, fz) * 0.5; u.footR.position.y = 0.12 + Math.max(0, -fz) * 0.5;
   u.torso.position.y += (bob - u.torso.position.y) * Math.min(1, dt * 14);
   u.torso.rotation.z = roll;
+  u.torso.rotation.x += ((mode === 'walk' ? 0.08 + Math.min(0.1, speed * 0.03) : 0) - u.torso.rotation.x) * k; // 걸을 땐 살짝 앞으로
 }
 
 // 둥근 나무: 부드러운 잎 덩어리 여러 개

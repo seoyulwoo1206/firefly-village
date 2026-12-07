@@ -1,11 +1,11 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.5';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.10';
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt,
-} from './world.js?v=4.9.4';
+} from './world.js?v=4.11';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
 import { buildDungeon } from './dungeons.js?v=4.7';
@@ -15,7 +15,7 @@ import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=4.9.4';
+} from './data.js?v=4.11';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js?v=4.5';
@@ -24,7 +24,7 @@ import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.9.4';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.11';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -1934,6 +1934,11 @@ function toggleQuests(closed = !$('quests').classList.contains('closed')) {
 $('qToggle').addEventListener('click', () => { sfx.unlock(); toggleQuests(); });
 function closeHelp() { $('help').classList.add('hidden'); store.set(HELP_KEY, '1'); sfx.unlock(); }
 $('helpClose').addEventListener('click', closeHelp);
+// 오른쪽 위 ☰ 메뉴: 작은 단추들을 하나로 접어 두고, 누르면 큰 단추 목록이 펼쳐진다
+function toggleMenu(open = !$('menuRow').classList.contains('open')) { $('menuRow').classList.toggle('open', open); $('menuBtn').classList.toggle('on', open); $('menuBtn').setAttribute('aria-expanded', String(open)); }
+$('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); sfx.unlock(); toggleMenu(); });
+$('menuRow').addEventListener('click', (e) => { if (e.target.id !== 'muteBtn') toggleMenu(false); });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menuRow, #menuBtn')) toggleMenu(false); });
 $('findBtn').addEventListener('click', () => { sfx.unlock(); togglePanel('mapPanel', true); setTimeout(() => { $('mapSearch').focus(); }, 60); });
 $('muteBtn').addEventListener('click', () => { sfx.setMuted(!sfx.muted); music.setMuted(sfx.muted); $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊'; });
 $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊';
@@ -4775,7 +4780,7 @@ function step(dt) {
   let diff = P.facing - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * (P.area === 'dungeon' ? 28 : 18));
-  animateHumanoid(player, moving, dt, !P.onGround);
+  animateHumanoid(player, moving, dt, !P.onGround, { vy: P.vy, turn: P.spinT > 0 ? 0 : diff, roll: P.dashT > 0 ? Math.min(1, 1 - P.dashT / DASH_T) : null });
   // 일하는 자세: 채집 중엔 계속 휘두르고 몸을 숙인다
   if (P.work) {
     const w = P.work;
@@ -4784,8 +4789,8 @@ function step(dt) {
     else if (P.attackCd <= 0) hitNode(w);
   }
   const ub = player.userData.body;
-  const lean = P.dashT > 0 ? 0.55 * Math.sin(Math.PI * Math.min(1, (1 - P.dashT / DASH_T) * 1.3)) + 0.1 : P.work ? 0.15 + Math.sin(elapsed * 12) * 0.03 : P.busy ? 0.12 : 0;
-  ub.rotation.x += (lean - ub.rotation.x) * Math.min(1, dt * (P.dashT > 0 ? 30 : 10));
+  const lean = P.work ? 0.15 + Math.sin(elapsed * 12) * 0.03 : P.busy ? 0.12 : 0;
+  if (!(P.dashT > 0)) ub.rotation.x += (lean - ub.rotation.x) * Math.min(1, dt * 10); // 구르는 동안은 models.js가 한 바퀴 돌린다
   if (P.busy && !P.work) { player.userData.armR.rotation.x = -1.3 + Math.sin(elapsed * 6) * 0.08; player.userData.armL.rotation.x = -1.2; }
   if (moving && P.onGround) { P.stepT += dt * moving; if (P.stepT > 2.6) { P.stepT = 0; sfx.step(); } }
   }
@@ -5145,6 +5150,6 @@ window.__game = {
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
-  errors: [],
+  errors: [], renderer,
 };
 loop();

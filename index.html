@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=4.9.4">
+  <link rel="stylesheet" href="style.css?v=4.11">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -42,13 +42,14 @@
 
   <!-- 미니맵 + 메뉴 -->
   <div class="top-right">
-    <div class="menu-row">
-      <button id="accountBtn" class="icon-btn account hidden" type="button" title="로그인">🔑 로그인</button>
-      <span id="modeBadge" class="badge">체험 모드</span>
-      <a id="battleBtn" class="icon-btn battle-link" href="battle.html" title="친구들과 온라인 대전 (별똥섬 대난투)">⚔️</a>
-      <button id="findBtn" class="icon-btn" type="button" title="찾기: 물건을 어디서 구하는지, 가게·주민 위치">🔍</button>
-      <button id="muteBtn" class="icon-btn" type="button" title="소리">🔊</button>
-      <button id="settingsBtn" class="icon-btn" type="button" title="설정">⚙️</button>
+    <button id="menuBtn" class="icon-btn menu-btn" type="button" title="메뉴" aria-expanded="false">☰</button>
+    <div id="menuRow" class="menu-row">
+      <button id="accountBtn" class="icon-btn account hidden" type="button" data-label="내 계정" title="로그인">🔑 로그인</button>
+      <span id="modeBadge" class="badge" data-label="Claude 연결">체험 모드</span>
+      <a id="battleBtn" class="icon-btn battle-link" href="battle.html" data-label="온라인 대전" title="친구들과 온라인 대전 (별똥섬 대난투)">⚔️</a>
+      <button id="findBtn" class="icon-btn" type="button" data-label="찾기" title="찾기: 물건을 어디서 구하는지, 가게·주민 위치">🔍</button>
+      <button id="muteBtn" class="icon-btn" type="button" data-label="소리" title="소리">🔊</button>
+      <button id="settingsBtn" class="icon-btn" type="button" data-label="설정" title="설정">⚙️</button>
     </div>
     <div class="map-wrap card" title="눌러서 큰 지도 열기 (M)"><canvas id="minimap" width="300" height="300"></canvas><span class="map-zoom">🔍</span><span id="mapLabel" class="map-label">반딧불 광장</span></div>
     <div id="quests" class="quests card">
@@ -295,6 +296,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=4.9.4"></script>
+  <script type="module" src="js/main.js?v=4.11"></script>
 </body>
 </html>

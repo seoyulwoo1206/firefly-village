@@ -188,6 +188,25 @@ export const TRACKS = {
       { t: 'drum', vol: 0.4, kit: { c: '..o...o...o...o.' } },
     ],
   },
+  isle_fun: {
+    name: '반짝 놀이섬', gain: 2, bpm: 152, beats: 3, key: 60, scale: MAJ, rev: 0.22, nightMod: true,
+    chords: '0 0 4 4 4 4+ 0 0 0 0 3 3 4 4+ 0 0',
+    parts: [
+      { t: 'mel', inst: 'bell', vol: 0.6, on: '1101', bars: [
+        '4 _ 7 _ 9 _', '11 _ _ _ 9 _', '8 _ 6 _ 4 _', '8 _ _ _ . .',
+        '4 _ 6 _ 8 _', '10 _ _ _ 8 _', '9 _ 7 _ 4 _', '7 _ _ _ . .',
+        '9 _ 9 8 9 _', '11 _ _ _ 9 _', '12 _ 12 11 12 _', '14 _ _ _ 12 _',
+        '11 _ 10 _ 8 _', '6 _ 8 _ 10 _', '9 _ 7 _ 4 _', '7 _ _ _ . .'] },
+      { t: 'mel', inst: 'reed', vol: 0.3, on: '0110', pan: 0.25, bars: [
+        '2 _ _ _ _ _', '4 _ _ _ _ _', '4 _ _ _ _ _', '6 _ _ _ _ _',
+        '6 _ _ _ _ _', '8 _ _ _ _ _', '7 _ _ _ _ _', '4 _ _ _ . .',
+        '4 _ _ _ _ _', '7 _ _ _ _ _', '7 _ _ _ _ _', '5 _ _ _ _ _',
+        '6 _ _ _ _ _', '8 _ _ _ _ _', '7 _ _ _ _ _', '4 _ _ _ . .'] },
+      { t: 'chord', inst: 'marimba', vol: 0.45, pan: -0.2, bars: '. x x' },
+      { t: 'arp', inst: 'pizz', vol: 0.85, oct: -2, bars: ['0 . .', '2 . .'] },
+      { t: 'drum', vol: 0.55, kit: { k: 'x..', h: '.xo', c: 'oxxoxx' } },
+    ],
+  },
   // ---------- 던전 (적이 덤비면 타악기가 더해진다) ----------
   dun_moss: {
     name: '이끼 동굴', gain: 1.2, bpm: 96, key: 57, scale: DOR, rev: 0.4,
@@ -259,6 +278,63 @@ export const TRACKS = {
       { t: 'arp', inst: 'sbass', vol: 0.5, oct: -2, min: 1, bars: '0 . 0 0 . 0 0 .' },
     ],
   },
+  dun_boo: {
+    name: '유령의 집', gain: 1.5, bpm: 100, key: 57, scale: HAR, rev: 0.42,
+    chords: '0 0 3 0 5 3 4 4',
+    parts: [
+      { t: 'mel', inst: 'flute', vol: 0.5, on: '110', bars: [
+        '4 _ _ 2 4 _ _ .', '7 _ 6 _ 4 _ . .', '5 _ _ 3 5 _ _ .', '4 _ 2 _ 0 _ . .',
+        '9 _ _ 7 9 _ _ .', '10 _ 9 _ 7 _ 5 _', '8 _ 6 _ 4 _ 6 _', '8 _ _ _ . . . .'] },
+      { t: 'arp', inst: 'bell', vol: 0.3, oct: 1, pan: 0.3, bars: '. 2 . 1 . 2 . 3' },
+      { t: 'arp', inst: 'pizz', vol: 0.7, oct: -1, bars: '0 . 2 . 0 . 2 .' },
+      { t: 'chord', inst: 'glass', vol: 0.26, bars: 'x _ _ _' },
+      { t: 'drum', vol: 0.7, min: 1, kit: { t: 'x.....x.x.......', r: '....x.......x...', h: '..x...x...x...x.' } },
+      { t: 'arp', inst: 'sbass', vol: 0.5, oct: -1, min: 1, bars: '0 . 0 . 0 . 0 0' },
+    ],
+  },
+  dun_spore: {
+    name: '포자 굴', gain: 1.65, bpm: 108, key: 61, scale: DOR, rev: 0.4, swing: 0.25,
+    chords: '0 3 0 3 0 6 3 0',
+    parts: [
+      { t: 'mel', inst: 'bell', vol: 0.5, on: '101', bars: [
+        '7 . 4 . 2 . 4 .', '7 . 5 . 3 . 5 .', '9 . 7 . 4 . 7 .', '10 _ _ _ . . 7 _',
+        '11 . 9 . 7 . 4 .', '10 . 8 . 6 . 8 .', '7 . 5 . 7 . 10 .', '9 _ _ _ . . . .'] },
+      { t: 'arp', inst: 'marimba', vol: 0.6, oct: -1, pan: -0.25, bars: '0 . 2 0 . 3 2 .' },
+      { t: 'chord', inst: 'glass', vol: 0.3, bars: 'x _ _ _' },
+      { t: 'arp', inst: 'pizz', vol: 0.7, oct: -2, bars: '0 . . . 0 . 2 .' },
+      { t: 'drum', vol: 0.45, prob: 0.3, amb: true, rev: 0.6, kit: { d: 'x..x.x..' } },
+      { t: 'drum', vol: 0.7, min: 1, kit: { k: 'x.....x.x.......', b: '..x.x.....x.x...', h: 'x.o.x.o.x.o.x.o.' } },
+      { t: 'arp', inst: 'sbass', vol: 0.5, oct: -2, min: 1, bars: '0 . 0 0 . 0 . 0' },
+    ],
+  },
+  dun_tomb: {
+    name: '모래 무덤', gain: 1.15, bpm: 80, key: 57, scale: PHD, rev: 0.45,
+    chords: '0 0 1 0 0 6 1 0',
+    parts: [
+      { t: 'mel', inst: 'flute', vol: 0.55, on: '110', bars: [
+        '0 _ _ _ 2 _ 1 0', '4 _ _ _ . . . .', '5 _ _ _ 3 _ 1 _', '2 _ 1 _ 0 _ . .',
+        '4 _ _ _ 7 _ 8 7', '8 _ 6 _ 10 _ 8 _', '8 _ 7 6 5 _ 3 _', '2 _ _ _ 0 _ . .'] },
+      { t: 'arp', inst: 'harp', vol: 0.45, oct: -1, pan: 0.25, bars: '0 . . 2 . . 3 .' },
+      { t: 'chord', inst: 'pad', vol: 0.3, oct: -1, voice: [0, 2], bars: 'x _ _ _' },
+      { t: 'arp', inst: 'bass', vol: 0.7, oct: -1, bars: '0 _ _ _ _ _ _ _' },
+      { t: 'drum', vol: 0.45, kit: { B: 'x.....x.........', b: '............x.o.' } },
+      { t: 'drum', vol: 0.7, min: 1, kit: { t: 'x.......x.x.....', b: '..x.x.....x...x.', c: 'x.x.x.x.x.x.x.x.' } },
+    ],
+  },
+  dun_gale: {
+    name: '바람 탑', gain: 1.1, bpm: 116, key: 62, scale: DOR, rev: 0.36,
+    chords: '0 6 3 0 0 6 2 4',
+    parts: [
+      { t: 'mel', inst: 'flute', vol: 0.55, on: '011', bars: [
+        '7 _ _ 4 7 _ 9 _', '8 _ _ 6 8 _ 10 _', '12 _ 10 _ 7 _ 10 _', '11 _ _ _ 9 _ . .',
+        '7 _ _ 4 7 _ 9 _', '13 _ _ 10 8 _ 10 _', '11 _ 9 _ 6 _ 9 _', '8 _ _ _ 11 _ . .'] },
+      { t: 'arp', inst: 'harp', vol: 0.5, pan: -0.25, bars: '0 1 2 3 2 1 0 1 2 3 2 1 0 1 2 1' },
+      { t: 'chord', inst: 'glass', vol: 0.28, bars: 'x _ _ _' },
+      { t: 'arp', inst: 'bass', vol: 0.65, oct: -2, bars: '0 _ _ 0 _ _ 0 _' },
+      { t: 'drum', vol: 0.35, kit: { c: 'xoxoxoxoxoxoxoxo' } },
+      { t: 'drum', vol: 0.7, min: 1, kit: { k: 'x.....x.x.....x.', T: '....x.......x.oo' } },
+    ],
+  },
   dun_arena: {
     name: '도장 수련장', bpm: 128, key: 62, scale: MIN, rev: 0.2,
     chords: '0 0 6 0 0 5 6 0',
@@ -288,6 +364,33 @@ export const TRACKS = {
         '7 _ 7 4 7 _ 9 _', '11 _ 14 _ 11 _ 9 _', '10 _ 12 _ 14 _ 12 10', '11 _ _ _ 13# _ _ _'] },
       { t: 'drum', vol: 0.85, max: 1, kit: { k: 'x.....x.x.....x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' } },
       { t: 'drum', vol: 0.9, min: 2, kit: { k: 'x..x..x.x..x..x.', s: '....x.......x..o', h: 'xoxoxoxoxoxoxoxo', t: ['................', '..............xx'] } },
+    ],
+  },
+  // ---------- 온라인 대전 ----------
+  battle_lobby: {
+    name: '대기실', gain: 1.2, bpm: 104, key: 65, scale: MAJ, rev: 0.2,
+    chords: '0+ 5+ 3+ 4 0+ 5+ 1+ 4',
+    parts: [
+      { t: 'mel', inst: 'marimba', vol: 0.85, on: '1101', bars: [
+        '9 _ 7 9 . 7 4 _', '7 _ 5 7 . 5 9 _', '10 _ 9 7 . 5 7 _', '8 _ _ _ 6 _ 4 _',
+        '9 _ 7 9 . 11 9 _', '12 _ 11 9 . 7 9 _', '10 _ 8 10 . 8 5 _', '4 _ 6 _ 8 _ . .'] },
+      { t: 'chord', inst: 'ep', vol: 0.55, pan: 0.2, bars: '. x . . x . . x' },
+      { t: 'arp', inst: 'bass', vol: 0.8, oct: -2, bars: '0 _ . 0 2 _ . .' },
+      { t: 'drum', vol: 0.6, kit: { k: 'x.....x...x.....', r: '....x.......x...', h: 'o.x.o.x.o.x.o.x.' } },
+    ],
+  },
+  battle: {
+    name: '별똥섬 대난투', gain: 1.4, bpm: 138, key: 64, scale: MIN, rev: 0.18, urgent: true,
+    chords: '0 6 5 6 0 6 5 4^',
+    parts: [
+      { t: 'mel', inst: 'lead', vol: 0.5, oct: -1, on: '1101', bars: [
+        '4 _ 7 _ 9 _ 7 4', '6 _ 8 _ 10 _ 8 6', '7 _ 9 _ 12 _ 9 7', '10 _ _ _ 8 _ 6 _',
+        '11 _ 9 _ 7 _ 9 11', '13 _ 10 _ 8 _ 10 _', '12 _ 9 _ 7 _ 9 _', '8 _ _ _ 11 _ 13# _'] },
+      { t: 'arp', inst: 'sbass', vol: 0.75, oct: -2, bars: '0 . 0 0 . 0 0 .' },
+      { t: 'chord', inst: 'pad', vol: 0.28, bars: 'x _ _ _' },
+      { t: 'arp', inst: 'chip', vol: 0.24, pan: 0.3, min: 1, bars: '0 2 1 2 3 2 1 2 0 2 1 2 3 2 1 2' },
+      { t: 'drum', vol: 0.8, max: 0, kit: { k: 'x...x...x...x...', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' } },
+      { t: 'drum', vol: 0.85, min: 1, kit: { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'xoxoxoxoxoxoxoxo', T: ['................', '............x.xo'] } },
     ],
   },
 };
@@ -647,6 +750,7 @@ export const music = {
     if (!want || want.key !== key) { want = { id, key, night, shift, hold: o.hold }; wantSince = performance.now(); }
     want.intensity = o.intensity ?? 0;
   },
+  has: (id) => Boolean(TRACKS[id]),
   unlock,
   get volume() { return vol; },
   setVolume(v) { vol = Math.min(1, Math.max(0, v)); save(); if (vol > 0) unlock(); },

@@ -131,15 +131,21 @@ export function makeHumanoid({ skin = '#f0c29c', shirt = '#4f8fd6', pants = '#3b
     return [sh, elbow];
   };
   const [armL, elbowL] = arm(-1); const [armR, elbowR] = arm(1);
-  // 오른손 도구 (도끼 겸 검)
+  // 오른손 도끼 (나무·돌 캘 때만 꺼낸다)
   const tool = new THREE.Group();
   const handle = m(new THREE.CylinderGeometry(0.03, 0.036, 0.72, 8), mat('#8b5a2b')); tool.add(handle);
-  const guard = m(new THREE.BoxGeometry(0.05, 0.05, 0.2), mat('#c9a227', { metalness: 0.6, roughness: 0.35 })); guard.position.y = 0.16; tool.add(guard);
-  const blade = m(new THREE.BoxGeometry(0.045, 0.3, 0.34), new THREE.MeshStandardMaterial({ color: '#cfd6de', metalness: 0.8, roughness: 0.25 }));
-  blade.position.set(0, 0.3, 0.12); tool.add(blade);
+  const axeHead = m(new THREE.BoxGeometry(0.05, 0.2, 0.26), new THREE.MeshStandardMaterial({ color: '#9aa2ac', metalness: 0.8, roughness: 0.3 }));
+  axeHead.position.set(0, 0.28, 0.1); tool.add(axeHead);
+  const axeEdge = m(new THREE.CylinderGeometry(0.13, 0.13, 0.052, 16, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: '#dfe6ee', metalness: 0.85, roughness: 0.2 }));
+  axeEdge.rotation.z = Math.PI / 2; axeEdge.rotation.y = Math.PI / 2; axeEdge.position.set(0, 0.28, 0.2); tool.add(axeEdge);
   tool.position.set(0, -0.45, 0.22); tool.rotation.x = Math.PI / 2;
+  tool.visible = false;
   elbowR.add(tool);
-  g.userData = { body, torso, head, armL, armR, elbowL, elbowR, legL, legR, kneeL, kneeR, walk: 0, swing: 0, blade, tool, hatG, hairG, hair0: hair, wearG: {}, cape: null, wings: null };
+  // 칼 자리: 등(오른쪽 어깨 위로 손잡이가 나온다)과 오른손
+  const backSlot = new THREE.Group(); backSlot.position.set(0.05, 0.38, -0.3); backSlot.rotation.set(0.12, 0, Math.PI + 0.62); torso.add(backSlot);
+  const handSlot = new THREE.Group(); handSlot.position.set(0, -0.45, 0.04); handSlot.rotation.x = Math.PI / 2; elbowR.add(handSlot);
+  g.userData = { body, torso, head, armL, armR, elbowL, elbowR, legL, legR, kneeL, kneeR, walk: 0, swing: 0, blade: axeHead, tool, backSlot, handSlot, sword: null, sheath: null, drawn: false, hatG, hairG, hair0: hair, wearG: {}, cape: null, wings: null };
+  equipSword(g, 0, 0);
   return g;
 }
 
@@ -370,16 +376,7 @@ export function applyWear(g, o, w = {}) {
   });
 }
 
-export function setToolLook(g, level) {
-  const colors = ['#cfd6de', '#9fb4c8', '#9ff0ff', '#ff9a4a', '#c9a0ff'];
-  const glow = ['#000', '#000', '#2fb8ff', '#ff5a1a', '#8a4dff'];
-  const b = g.userData.blade;
-  const i = Math.min(level, 4);
-  b.material.color.set(colors[i]);
-  b.material.emissive = new THREE.Color(glow[i]);
-  b.material.emissiveIntensity = i >= 2 ? 1.2 : 0;
-  b.scale.set(1, 1 + i * 0.12, 1 + i * 0.1);
-}
+export function setToolLook(g, level, plus = 0) { equipSword(g, level, plus); }
 
 export function animateHumanoid(g, speed, dt, airborne = false) {
   const u = g.userData;
@@ -744,4 +741,101 @@ export function makeLabel(text, color = '#ffffff', bg = 'rgba(0,0,0,0.45)', dept
   s.scale.set(3.2, 0.8, 1);
   s.renderOrder = 10;
   return s;
+}
+
+// ================= 칼 (등에 차고 있다가 공격할 때 뽑는다) =================
+// tier: 칼 종류 0~4 (나무·강철·반딧불·불꽃·달그림자), plus: 강화 단계 0~10.
+// 종류가 오를수록 칼날 모양·손잡이·코등이가 화려해지고, 강화할수록 금장식·보석·빛이 붙는다.
+const SWORD_LOOK = [
+  { len: 0.78, w: 0.075, blade: '#b98a52', edge: null, guard: '#6b4426', grip: '#4a2f1a', pommel: '#6b4426', shape: 'wood', metal: 0 },
+  { len: 0.92, w: 0.07, blade: '#e6ebf2', edge: null, guard: '#a8adb6', grip: '#5a3a22', pommel: '#a8adb6', shape: 'straight', metal: 0.5 },
+  { len: 1.0, w: 0.074, blade: '#dff6ff', edge: '#3fd0ff', guard: '#e0b54a', grip: '#2a4a6a', pommel: '#e0b54a', shape: 'leaf', metal: 0.5, gem: '#5fe0ff' },
+  { len: 1.06, w: 0.085, blade: '#ffd0a8', edge: '#ff6a1a', guard: '#3a2a26', grip: '#6a1a12', pommel: '#c9a227', shape: 'flame', metal: 0.45, gem: '#ff8a2a', wings: true },
+  { len: 1.16, w: 0.072, blade: '#e8dcff', edge: '#9a5aff', guard: '#2a2240', grip: '#1a1428', pommel: '#c9b8ff', shape: 'moon', metal: 0.5, gem: '#c9a0ff', wings: true, rune: true },
+];
+function bladeShape(L, len, w) {
+  const s = new THREE.Shape();
+  if (L.shape === 'wood') { s.moveTo(-w, 0); s.lineTo(-w, len * 0.9); s.quadraticCurveTo(0, len * 1.02, w, len * 0.9); s.lineTo(w, 0); }
+  else if (L.shape === 'leaf') { s.moveTo(-w * 0.8, 0); s.quadraticCurveTo(-w * 1.5, len * 0.55, -w * 0.4, len * 0.9); s.lineTo(0, len); s.lineTo(w * 0.4, len * 0.9); s.quadraticCurveTo(w * 1.5, len * 0.55, w * 0.8, 0); }
+  else if (L.shape === 'flame') {
+    s.moveTo(-w, 0);
+    for (let i = 1; i <= 5; i++) s.quadraticCurveTo(-w * (i % 2 ? 1.5 : 0.6), len * (i - 0.5) / 6, -w * (1 - i * 0.12), len * i / 6);
+    s.lineTo(0, len);
+    for (let i = 5; i >= 1; i--) s.lineTo(w * (1 - i * 0.12), len * i / 6), s.quadraticCurveTo(w * (i % 2 ? 1.5 : 0.6), len * (i - 0.5) / 6, w * (1 - (i - 1) * 0.12), len * (i - 1) / 6);
+    s.lineTo(w, 0);
+  } else if (L.shape === 'moon') { s.moveTo(-w, 0); s.quadraticCurveTo(-w * 1.2, len * 0.6, -w * 2.2, len); s.quadraticCurveTo(w * 0.2, len * 0.75, w, len * 0.55); s.lineTo(w, 0); }
+  else { s.moveTo(-w, 0); s.lineTo(-w, len * 0.85); s.lineTo(0, len); s.lineTo(w, len * 0.85); s.lineTo(w, 0); }
+  return s;
+}
+export function makeSword(tier = 0, plus = 0) {
+  const L = SWORD_LOOK[Math.max(0, Math.min(4, tier))];
+  const g = new THREE.Group();
+  const len = L.len * (1 + plus * 0.012);
+  const gold = mat('#ffd23f', { metalness: 0.85, roughness: 0.25 });
+  // 칼날 (얇게 밀어낸 모양 + 모서리를 둥글게)
+  const geo = new THREE.ExtrudeGeometry(bladeShape(L, len, L.w), { depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.014, bevelSegments: 2, curveSegments: 6 });
+  geo.translate(0, 0, -0.011);
+  const glow = L.edge ? 0.5 + plus * 0.12 : plus >= 6 ? 0.25 : 0;
+  const bladeMat = new THREE.MeshStandardMaterial({ color: L.blade, metalness: L.metal, roughness: L.metal ? 0.22 : 0.75, emissive: L.edge ?? (plus >= 6 ? '#ffd23f' : '#000000'), emissiveIntensity: glow });
+  const blade = m(geo, bladeMat); blade.position.y = 0.1; g.add(blade);
+  // 가운데 홈(풀러): 강철부터. 강화 3단계부터 금빛 줄
+  if (tier >= 1) {
+    const ful = m(new THREE.BoxGeometry(L.w * 0.35, len * 0.6, 0.05), plus >= 3 ? gold : mat('#8a929c', { metalness: 0.9, roughness: 0.3 }));
+    ful.position.y = 0.1 + len * 0.38; g.add(ful);
+  }
+  // 코등이
+  const gw = 0.2 + tier * 0.04 + (plus >= 4 ? 0.05 : 0);
+  const guard = m(new THREE.CapsuleGeometry(0.03 + tier * 0.004, gw, 4, 10), tier >= 2 || plus >= 2 ? gold : mat(L.guard, { metalness: L.metal * 0.8, roughness: 0.4 }));
+  guard.rotation.z = Math.PI / 2; guard.position.y = 0.09; g.add(guard);
+  if (L.wings || plus >= 8) for (const s of [-1, 1]) {
+    const wing = m(new THREE.ConeGeometry(0.035, 0.16, 8), gold); wing.position.set(s * (gw / 2 + 0.06), 0.14, 0); wing.rotation.z = -s * 0.9; g.add(wing);
+  }
+  // 손잡이 (감은 끈)
+  const grip = m(new THREE.CylinderGeometry(0.026, 0.03, 0.2, 10), mat(L.grip, { roughness: 0.9 })); grip.position.y = -0.03; g.add(grip);
+  for (let i = 0; i < 3; i++) { const r = m(new THREE.TorusGeometry(0.03, 0.007, 5, 12), plus >= 1 ? gold : mat('#2a1a10')); r.rotation.x = Math.PI / 2; r.position.y = -0.1 + i * 0.065; g.add(r); }
+  // 손잡이 끝 (보석은 반딧불 검부터, 또는 강화 5단계부터)
+  const pom = m(new THREE.SphereGeometry(0.04 + tier * 0.004, 12, 8), mat(L.pommel, { metalness: 0.7, roughness: 0.3 })); pom.position.y = -0.15; g.add(pom);
+  const gemC = L.gem ?? (plus >= 5 ? '#ff4a6a' : null);
+  if (gemC) {
+    const gemMat = new THREE.MeshStandardMaterial({ color: gemC, emissive: gemC, emissiveIntensity: 0.8 + plus * 0.08, roughness: 0.15 });
+    const gem = m(new THREE.OctahedronGeometry(0.04), gemMat); gem.position.set(0, 0.09, 0.03); g.add(gem);
+    const gem2 = m(new THREE.OctahedronGeometry(0.028), gemMat); gem2.position.y = -0.18; g.add(gem2);
+  }
+  // 최고 단계 장식: 칼날을 감싸는 빛 고리
+  if (L.rune || plus >= 10) {
+    const ring = m(new THREE.TorusGeometry(0.11, 0.008, 6, 24), new THREE.MeshBasicMaterial({ color: L.edge ?? '#ffd23f', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), false);
+    ring.position.y = 0.1 + len * 0.55; ring.rotation.x = Math.PI / 2; g.add(ring); g.userData.ring = ring;
+  }
+  g.userData.blade = blade; g.userData.len = len;
+  return g;
+}
+// 칼집 (등): 칼을 꽂았을 때 칼날을 감싼다
+function makeSheath(len, tier) {
+  const g = new THREE.Group();
+  const body = m(new THREE.CylinderGeometry(0.05, 0.075, len + 0.06, 10), mat(['#6b4426', '#4a3a2a', '#2a3a5a', '#5a1a12', '#241c38'][tier] ?? '#4a3a2a', { roughness: 0.6 }));
+  body.scale.z = 0.45; body.position.y = 0.1 + len / 2; g.add(body);
+  const tip = m(new THREE.SphereGeometry(0.06, 10, 8), mat('#c9a227', { metalness: 0.7, roughness: 0.3 })); tip.scale.set(1, 1.3, 0.5); tip.position.y = 0.13 + len; g.add(tip);
+  const mouth = m(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10), mat('#c9a227', { metalness: 0.7, roughness: 0.3 })); mouth.scale.z = 0.5; mouth.position.y = 0.12; g.add(mouth);
+  return g;
+}
+// 아바타에 칼을 달거나 바꾼다
+export function equipSword(g, tier, plus = 0) {
+  const u = g.userData;
+  if (u.sword) { u.sword.removeFromParent(); u.sword.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
+  if (u.sheath) { u.sheath.removeFromParent(); u.sheath.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
+  u.sword = makeSword(tier, plus);
+  u.sheath = makeSheath(u.sword.userData.len, Math.max(0, Math.min(4, tier)));
+  u.backSlot.add(u.sheath);
+  (u.drawn ? u.handSlot : u.backSlot).add(u.sword);
+  u.sword.rotation.y = u.drawn ? Math.PI / 2 : 0;
+  u.sword.scale.setScalar(1.25); u.sheath.scale.setScalar(1.25);
+  u.blade = u.sword.userData.blade;
+}
+export function drawSword(g, on) {
+  const u = g.userData;
+  if (!u.sword || u.drawn === on) return false;
+  u.drawn = on;
+  (on ? u.handSlot : u.backSlot).add(u.sword);
+  u.sword.rotation.y = on ? Math.PI / 2 : 0; // 손에 들면 칼날이 세로로 서게
+  return true;
 }

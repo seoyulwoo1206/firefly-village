@@ -843,3 +843,4 @@ body.is-touch .bag-btn { width: clamp(44px, 6.6vmin, 62px); height: clamp(44px, 
 .pow-box .dun-recs i { background: #eadcc4; color: #4a3a2a; font-weight: 800; }
 .pow-box .dun-recs i.ok { background: #c9efc0; color: #1f6a2a; }
 .pow-box .dun-recs i.hard { background: #ffd0d0; color: #9a1f1f; }
+@media (max-height: 500px), (max-width: 640px) { body.is-touch .hud-bottom { font-size: .78rem; gap: 3px; } body.is-touch .hud-bottom .coins, body.is-touch .hud-bottom .pow { padding: 1px 5px; } }

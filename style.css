@@ -867,3 +867,27 @@ body.skills-off .skill, body.skills-off #tDash, body.skills-off #tSpin, body.ski
 .hud-bottom { flex-wrap: wrap; row-gap: 4px; }
 .hud-bottom .pow, .hud-bottom .coins { flex: none; white-space: nowrap; }
 .hud-bottom .pow { margin-left: auto; }
+/* ☰ 메뉴: 위쪽 작은 단추들을 하나로 접고, 펼치면 누르기 쉬운 큰 목록 */
+.top-right { position: fixed; }
+.menu-btn { width: 44px; height: 44px; padding: 0; font-size: 1.35rem; border-radius: 13px; border: 2px solid rgba(255,255,255,.4); display: grid; place-items: center; }
+.menu-btn.on { background: #ffd23f; color: #2a1a00; border-color: #8a5a00; }
+.menu-row { display: none; position: absolute; top: 50px; right: 0; z-index: 30; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; border-radius: 16px; background: rgba(18,14,30,.92); border: 2px solid rgba(255,255,255,.25); box-shadow: 0 10px 30px rgba(0,0,0,.5); min-width: 176px; }
+.menu-row.open { display: flex; }
+.menu-row > .icon-btn, .menu-row > .badge, .menu-row > a.battle-link, body.is-touch .menu-row > .icon-btn, body.is-touch .menu-row > .account {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; font-size: 1.25rem; line-height: 1; border-radius: 12px; text-align: left; max-width: none; overflow: visible; box-sizing: border-box; width: 100%; }
+.menu-row > .hidden { display: none !important; }
+.menu-row > [data-label]::after { content: attr(data-label); font-size: .95rem; font-weight: 800; }
+body.is-touch .menu-row > #modeBadge { display: flex; }
+body.is-touch .menu-btn { width: clamp(44px, 6.6vmin, 60px); height: clamp(44px, 6.6vmin, 60px); font-size: clamp(1.3rem, 3.2vmin, 1.8rem); }
+body:not(.is-touch) .hud { width: 272px; }
+.top-right { z-index: 60; }
+.menu-row { z-index: 200; }
+@media (max-height: 500px) {
+  .menu-row.open { display: grid; grid-template-columns: 1fr 1fr; min-width: 300px; }
+  .menu-row > .icon-btn, .menu-row > .badge, .menu-row > a.battle-link, body.is-touch .menu-row > .icon-btn, body.is-touch .menu-row > .account { min-height: 46px; padding: 6px 10px; font-size: 1.1rem; }
+  .menu-row > [data-label]::after { font-size: .85rem; }
+}
+body:not(.is-touch) .hud { width: 292px; }
+@media (max-width: 640px) { body.is-touch .bottom { padding-left: 16px; bottom: calc(var(--joy) + 76px); } }
+.q-where .q-go { white-space: nowrap; flex: none; }
+@media (max-width: 640px) { body.is-touch .quests { max-width: 190px; } }

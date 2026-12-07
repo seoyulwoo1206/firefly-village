@@ -595,10 +595,9 @@ function planter(root, x, z, rng, st) {
   put(root, g, x, heightAt(x, z), z);
   st.colliders.push({ x, z, r: 0.75 });
 }
+// 거리 나무: 숲 나무와 똑같이 벨 수 있도록 main.js가 심는다 (여기서는 자리만 모은다)
 function cityTree(root, x, z, rng, st, kind = null, s = 1) {
-  const t = makeTree(rng, kind); t.scale.setScalar(s);
-  put(root, t, x, heightAt(x, z) - 0.05, z, rng() * 6);
-  st.colliders.push({ x, z, r: 0.5 });
+  st.trees.push({ x, z, y: heightAt(x, z) - 0.05, kind, s, rot: rng() * 6, seed: 1 + Math.floor(rng() * 2147483000), r: 0.5 });
 }
 function stall(root, x, z, ry, color, goods, st) {
   const g = new THREE.Group();
@@ -685,7 +684,7 @@ export function buildCity(parent, rng) {
     b: new THREE.MeshStandardMaterial({ color: '#7fb8f0', roughness: 0.15, metalness: 0.35, emissive: '#ffe2a0', emissiveIntensity: 0 }),
   };
   const st = {
-    colliders: [], pools: [], smokes: [], dynamic: [],
+    colliders: [], pools: [], smokes: [], dynamic: [], trees: [],
     bulb: new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffc04a', emissiveIntensity: 0 }),
   };
 
@@ -914,7 +913,7 @@ export function buildCity(parent, rng) {
   const STOPS = [0.5];
 
   return {
-    colliders: st.colliders, win, tram, tramSt,
+    colliders: st.colliders, trees: st.trees, win, tram, tramSt,
     update(dt, t, night, playerPos, onBell) {
       const lit = Math.min(1, night * 1.6);
       win.a.emissiveIntensity = lit * 1.5; win.b.emissiveIntensity = night > 0.5 ? lit * 1.1 : 0;

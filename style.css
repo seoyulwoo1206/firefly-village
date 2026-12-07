@@ -863,3 +863,7 @@ body.is-touch .bag-btn { width: clamp(44px, 6.6vmin, 62px); height: clamp(44px, 
 body.is-touch .train-hud { top: 84px; left: 6px; font-size: .7rem; padding: 4px 10px; min-width: 150px; }
 /* 파쿠르 중: 기술 단추를 흐리게 */
 body.skills-off .skill, body.skills-off #tDash, body.skills-off #tSpin, body.skills-off #tBolt { opacity: .3; filter: grayscale(1); }
+/* 상태 창 아래 줄: 별조각 숫자가 커져도 밖으로 안 나가게 (모자라면 다음 줄로) */
+.hud-bottom { flex-wrap: wrap; row-gap: 4px; }
+.hud-bottom .pow, .hud-bottom .coins { flex: none; white-space: nowrap; }
+.hud-bottom .pow { margin-left: auto; }

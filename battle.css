@@ -45,7 +45,7 @@ input, select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 2
 .code-big { display: flex; align-items: center; justify-content: center; gap: 12px; background: #f4e7cd; border-radius: 14px; padding: 10px; margin-bottom: 14px; }
 .code-big small { color: #8b7964; }
 .code-big b { font-size: 1.8rem; letter-spacing: .22em; -webkit-user-select: text; user-select: text; }
-.people { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.people { max-height: 34vh; overflow: auto; list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .people li { background: #fff; border-radius: 10px; padding: 7px 10px; font-weight: 700; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .people li.bot { color: #8b7964; }
 .bot-row { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: .92rem; }
@@ -124,3 +124,12 @@ body.is-touch .spectate { bottom: 60px; }
   .panel-head h1 { font-size: 1.35rem; margin-top: 18px; }
   .center-msg { font-size: 1.1rem; }
 }
+
+/* 무기 이름, 쿨타임, 명중 표시 */
+.w-name { position: absolute; right: 14px; bottom: 66px; font-size: .82rem; font-weight: 800; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+body.is-touch .w-name { bottom: 54px; font-size: .72rem; }
+.slot { overflow: hidden; }
+.slot .cd { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--cd, 0) * 100%); background: rgba(0, 0, 0, .55); pointer-events: none; }
+.hit-mark { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.6); color: #fff; font-size: 26px; font-weight: 900; text-shadow: 0 0 6px #ff4d4d, 0 0 2px #000; opacity: 0; pointer-events: none; }
+.hit-mark.on { animation: hitmark .22s ease-out; }
+@keyframes hitmark { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.5); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } }

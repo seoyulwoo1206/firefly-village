@@ -3,13 +3,14 @@ import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeRock, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
 import { DUNGEONS } from './data.js';
+import { buildChasm } from './chasm.js?v=4.2';
 
 const R = Math.random;
 function cyl(rt, rb, h, color, seg = 12, opts) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, opts)); m.castShadow = true; m.receiveShadow = true; return m; }
 function put(parent, obj, x, y, z, ry = 0) { obj.position.set(x, y, z); if (ry) obj.rotation.y = ry; parent.add(obj); return obj; }
 
-function floorMesh(size, color, rng, circle = 0) {
-  const geo = circle ? new THREE.CircleGeometry(circle, 64) : new THREE.PlaneGeometry(size, size, 48, 48);
+function floorMesh(size, color, rng, circle = 0, geo0 = null) {
+  const geo = geo0 ?? (circle ? new THREE.CircleGeometry(circle, 64) : new THREE.PlaneGeometry(size, size, 48, 48));
   geo.rotateX(-Math.PI / 2);
   const fc = []; const c = new THREE.Color();
   for (let i = 0; i < geo.attributes.position.count; i++) { c.set(color).offsetHSL(0, 0, (rng() - 0.5) * 0.06); fc.push(c.r, c.g, c.b); }
@@ -43,14 +44,32 @@ function chestMesh() {
   return g;
 }
 
-export function buildDungeon(group, id, floor) {
+// 바닥: 가운데 낭떠러지(|z| < pit)를 비워 두고 깐다
+function floorWithPit(root, size, color, rng, pit, circle = 0) {
+  if (!pit) { put(root, floorMesh(size, color, rng, circle), 0, 0, 0); return; }
+  for (const s of [-1, 1]) {
+    let geo;
+    if (circle) { // 원을 가로로 자른 조각 (도형 y가 바닥의 -z가 된다)
+      const a0 = Math.asin(Math.min(1, pit / circle)); const sh = new THREE.Shape();
+      sh.moveTo(Math.cos(a0) * circle, pit); sh.absarc(0, 0, circle, a0, Math.PI - a0, false); sh.lineTo(Math.cos(a0) * circle, pit);
+      geo = new THREE.ShapeGeometry(sh, 40); if (s > 0) geo.scale(1, -1, 1);
+      if (s > 0 && geo.index) geo.setIndex(Array.from(geo.index.array).reverse()); // 뒤집었으니 면 방향도 되돌린다
+    } else { const d = size / 2 - pit; geo = new THREE.PlaneGeometry(size, d, 48, 24); geo.translate(0, -s * (pit + d / 2), 0); }
+    put(root, floorMesh(0, color, rng, 0, geo), 0, 0, 0);
+  }
+}
+
+export function buildDungeon(group, id, floor, opts = {}) {
   const T = DUNGEONS[id];
   const rng = R;
   const root = new THREE.Group();
   const D = { id, T, floor, layout: T.layout, half: 34, circle: 0, colliders: [], hazards: [], chests: [], nodeSpots: [], plan: [], lights: [], slippery: T.hazard === 'ice' };
   const isBossFloor = T.boss && floor >= 3;
+  // 낭떠러지 파쿠르 구간 (수련장 빼고 모든 층). 층·던전이 깊을수록 어렵다
+  const pitHW = T.layout === 'arena' ? 0 : T.layout === 'cave' ? 9 + rng() * 1.8 : T.layout === 'maze' ? 6.8 : 8;
   const taken = [];
   const free = (x, z, r) => {
+    if (pitHW && Math.abs(z) < pitHW + r + 1.2) return false;
     if (D.circle ? Math.hypot(x, z) > D.circle - r - 1 : Math.max(Math.abs(x), Math.abs(z)) > D.half - r - 1) return false;
     for (const [tx, tz, tr] of taken) if (Math.hypot(x - tx, z - tz) < r + tr) return false;
     for (const c of D.colliders) {
@@ -70,10 +89,12 @@ export function buildDungeon(group, id, floor) {
 
   if (T.layout === 'cave') {
     D.start = { x: 0, z: 27 }; D.far = { x: 0, z: -26 };
-    put(root, floorMesh(D.half * 2 + 10, T.floorC, rng), 0, 0, 0);
+    floorWithPit(root, D.half * 2 + 10, T.floorC, rng, pitHW);
     for (let i = 0; i < 46; i++) {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(0.8 + rng() * 2.4, 12), mat(T.patch, { roughness: 1 }));
-      m.rotation.x = -Math.PI / 2; m.position.set((rng() - 0.5) * D.half * 2, 0.02 + i * 0.0004, (rng() - 0.5) * D.half * 2); m.receiveShadow = true; root.add(m);
+      const pr = 0.8 + rng() * 2.4; const pz = (rng() - 0.5) * D.half * 2;
+      if (Math.abs(pz) < pitHW + pr) continue;
+      const m = new THREE.Mesh(new THREE.CircleGeometry(pr, 12), mat(T.patch, { roughness: 1 }));
+      m.rotation.x = -Math.PI / 2; m.position.set((rng() - 0.5) * D.half * 2, 0.02 + i * 0.0004, pz); m.receiveShadow = true; root.add(m);
     }
     for (let i = -D.half - 2; i <= D.half + 2; i += 3.6) {
       for (const [x, z] of [[i, -D.half - 3], [i, D.half + 3], [-D.half - 3, i], [D.half + 3, i]]) {
@@ -89,13 +110,14 @@ export function buildDungeon(group, id, floor) {
       if (id === 'frost' && rng() < 0.7) { const ic = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), mat('#dff6ff', { emissive: '#4fc0ff', emissiveIntensity: 0.9, roughness: 0.1 })); ic.scale.set(1, 3, 1); ic.position.set(p[0] + s * 0.7, 1.2, p[1] + s * 0.3); ic.rotation.z = 0.3; root.add(ic); }
     }
     if (id === 'ember') { // 선로와 버팀목
-      for (const s of [-1, 1]) put(root, box(0.14, 0.12, 56, '#8a8a92', { metalness: 0.7 }), s * 0.6, 0.07, 0);
-      for (let z = -27; z <= 27; z += 2.2) put(root, box(1.9, 0.08, 0.3, '#4a3020'), 0, 0.04, z);
+      const rl = 28 - pitHW;
+      for (const s of [-1, 1]) for (const t of [-1, 1]) put(root, box(0.14, 0.12, rl, '#8a8a92', { metalness: 0.7 }), s * 0.6, 0.07, t * (pitHW + rl / 2));
+      for (let z = -27; z <= 27; z += 2.2) if (Math.abs(z) > pitHW + 0.3) put(root, box(1.9, 0.08, 0.3, '#4a3020'), 0, 0.04, z);
     }
   } else if (T.layout === 'maze') {
     const N = 5; const CS = (D.half * 2) / N; const WH = 5.5; const TH = 1.4;
     D.start = { x: 0, z: D.half - CS / 2 }; D.far = { x: 0, z: -D.half + CS / 2 };
-    put(root, floorMesh(D.half * 2 + 4, T.floorC, rng), 0, 0, 0);
+    floorWithPit(root, D.half * 2 + 4, T.floorC, rng, pitHW);
     // 미로: 깊이 우선으로 벽 허물기
     const open = new Set(); const key = (a, b, c, d) => (a < c || (a === c && b < d) ? `${a},${b}|${c},${d}` : `${c},${d}|${a},${b}`);
     const seen = new Set(['2,4']); const stack = [[2, 4]];
@@ -107,8 +129,11 @@ export function buildDungeon(group, id, floor) {
       open.add(key(cx, cz, nx, nz)); seen.add(`${nx},${nz}`); stack.push([nx, nz]);
     }
     for (let i = 0; i < 7; i++) { const x = Math.floor(rng() * (N - 1)); const z = Math.floor(rng() * N); if (rng() < 0.5) open.add(key(x, z, x + 1, z)); else if (z < N - 1) open.add(key(x, z, x, z + 1)); }
+    // 가운데 줄은 낭떠러지: 그 양옆 줄은 가로로 다 트여 있어야 어디서든 입구·출구로 갈 수 있다
+    for (let x = 0; x < N - 1; x++) { open.add(key(x, 1, x + 1, 1)); open.add(key(x, 3, x + 1, 3)); }
     if (isBossFloor) for (const [a, b, c, d] of [[1, 0, 2, 0], [2, 0, 3, 0], [1, 1, 2, 1], [2, 1, 3, 1], [1, 0, 1, 1], [2, 0, 2, 1], [3, 0, 3, 1]]) open.add(key(a, b, c, d));
     const wall = (x, z, hw, hd) => {
+      if (hd < 10 && Math.abs(z) - hd < pitHW - 0.05) return; // 낭떠러지 안의 벽은 없다
       put(root, box(hw * 2, WH, hd * 2, T.wallC), x, WH / 2, z);
       put(root, box(hw * 2 + 0.2, 0.4, hd * 2 + 0.2, '#3f4a46'), x, WH - 0.1, z);
       D.colliders.push({ x, z, hw, hd, h: WH });
@@ -120,7 +145,7 @@ export function buildDungeon(group, id, floor) {
     }
     wall(0, -D.half - 0.7, D.half + 1.4, 0.7); wall(0, D.half + 0.7, D.half + 1.4, 0.7); wall(-D.half - 0.7, 0, 0.7, D.half + 1.4); wall(D.half + 0.7, 0, 0.7, D.half + 1.4);
     // 물길과 배관
-    for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, CS * 0.8), mat('#2fa39a', { emissive: '#1a6a60', emissiveIntensity: 0.6, roughness: 0.15 })); m.rotation.x = -Math.PI / 2; m.position.set(cc(i) + 3, 0.03, cc(Math.floor(rng() * N))); root.add(m); }
+    for (let i = 0; i < 5; i++) { const wz = cc(Math.floor(rng() * N)); if (Math.abs(wz) < pitHW + CS * 0.4) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, CS * 0.8), mat('#2fa39a', { emissive: '#1a6a60', emissiveIntensity: 0.6, roughness: 0.15 })); m.rotation.x = -Math.PI / 2; m.position.set(cc(i) + 3, 0.03, wz); root.add(m); }
     for (let i = 0; i < 8; i++) { const p = cyl(0.3, 0.3, CS * 0.7, '#7a6a4a', 8, { metalness: 0.6, roughness: 0.4 }); p.rotation.z = Math.PI / 2; put(root, p, cc(Math.floor(rng() * N)), 4.2, cc(Math.floor(rng() * N)) + CS / 2 - 1.2); }
     taken.push([D.start.x, D.start.z, 6], [D.far.x, D.far.z, isBossFloor ? 12 : 5]);
   } else {
@@ -128,9 +153,13 @@ export function buildDungeon(group, id, floor) {
     const arena = T.layout === 'arena';
     D.circle = arena ? 17 : 27; D.half = D.circle;
     D.start = { x: 0, z: D.circle - 6 }; D.far = { x: 0, z: -(D.circle - 7) };
-    put(root, floorMesh(0, T.floorC, rng, D.circle + 1), 0, 0, 0);
+    floorWithPit(root, 0, T.floorC, rng, pitHW, D.circle + 1);
     for (const [r, c] of arena ? [[16.6, T.wallC], [11, '#b9a070']] : [[26.4, '#6a52a0'], [18, '#241c33'], [9, '#6a52a0']]) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.35, r, 64), mat(c, { roughness: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; root.add(ring);
+      if (r <= pitHW + 0.4) continue;
+      const a0 = pitHW ? Math.asin(pitHW / (r - 0.35)) : 0; // 낭떠러지에 걸치는 부분은 빼고 두 조각으로
+      for (const st of pitHW ? [a0, Math.PI + a0] : [0]) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.35, r, 48, 1, st, pitHW ? Math.PI - 2 * a0 : Math.PI * 2), mat(c, { roughness: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; root.add(ring);
+      }
     }
     const wallH = arena ? 3 : 14;
     const wallM = new THREE.Mesh(new THREE.CylinderGeometry(D.circle + 1, D.circle + 1, wallH, 48, 1, true), new THREE.MeshStandardMaterial({ color: T.wallC, side: THREE.BackSide, roughness: 0.9 }));
@@ -144,6 +173,7 @@ export function buildDungeon(group, id, floor) {
     if (!arena) {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.39; const x = Math.cos(a) * 14; const z = Math.sin(a) * 14;
+        if (Math.abs(z) < pitHW + 2) continue;
         put(root, cyl(1.1, 1.3, 9, '#4a3f66', 10), x, 4.5, z);
         put(root, cyl(1.5, 1.5, 0.5, '#6a52a0', 10), x, 0.25, z);
         D.colliders.push({ x, z, r: 1.4, h: 9 });
@@ -205,6 +235,14 @@ export function buildDungeon(group, id, floor) {
     }
   }
 
+  // 낭떠러지 파쿠르 구간
+  if (pitHW) {
+    const d = Math.min(1, ((T.tier - 1) / 3.8) * 0.7 + (floor - 1) * 0.15);
+    const extent = D.circle ? (z) => Math.sqrt(Math.max(0, D.circle * D.circle - z * z)) - 0.6 : () => D.half - 0.6;
+    D.pit = buildChasm(root, { rng, d, hw: pitHW, extent, circle: D.circle, flavor: id, theme: T, avoid: opts.avoidShape, island: !isBossFloor || T.layout === 'cave' });
+    if (D.pit) { D.pit.d = d; D.colliders.push(...D.pit.colliders); }
+  }
+
   // 몬스터 배치 계획
   if (T.layout === 'arena') D.plan = [];
   else {
@@ -216,6 +254,13 @@ export function buildDungeon(group, id, floor) {
         for (let k = 0; k < 30 && !p; k++) { const q = randSpot(1.6); if (q && Math.hypot(q[0] - D.start.x, q[1] - D.start.z) > 15 && (!isBossFloor || Math.hypot(q[0] - D.far.x, q[1] - D.far.z) > 11)) p = q; }
         if (p) D.plan.push({ spec, x: p[0], z: p[1] });
       }
+    }
+    if (D.pit) { // 낭떠러지 위: 섬을 지키는 몬스터와 발판 사이를 날아다니는 몬스터
+      const ground = T.mobs.map((m) => m[0]).filter((s) => !/^(bat|wisp)/.test(s));
+      const fly = T.mobs.map((m) => m[0]).filter((s) => /^(bat|wisp)/.test(s));
+      const nIsl = D.pit.d >= 0.35 ? 2 : 1;
+      D.pit.islandSpots.slice(0, nIsl).forEach(([x, z]) => D.plan.push({ spec: ground[Math.floor(rng() * ground.length)], x, z, pit: true }));
+      if (fly.length) D.pit.flySpots.slice(0, D.pit.d >= 0.45 ? 2 : 1).forEach(([x, z]) => D.plan.push({ spec: fly[Math.floor(rng() * fly.length)], x, z, pit: true }));
     }
     if (isBossFloor) D.plan.push({ spec: T.boss, x: D.far.x, z: D.far.z, boss: true });
     D.needKills = isBossFloor ? Infinity : Math.max(3, Math.ceil(D.plan.length * 0.55));

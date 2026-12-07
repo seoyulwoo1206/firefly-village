@@ -117,9 +117,25 @@ export const ISLANDS = [
     dock: { x1: 150, x2: 179, z1: -46.4, z2: -41.6 }, boat: { x: 154, z: -39.9, yaw: -Math.PI / 2 }, land: { x: 154, z: -42.8 },
     pois: [{ name: '바람개비 언덕', x: 214, z: -52, r: 14 }, { name: '꽃잎 들판', x: 198, z: -22, r: 14 }],
   },
+  {
+    id: 'fun', name: '반짝 놀이섬', emoji: '🎡', x: -214, z: 40, r: 44, seed: 2.9, base: 0.9,
+    desc: '관람차 · 롤러코스터 · 낙하탑 · 회전목마',
+    dock: { x1: -184, x2: -155, z1: 37.6, z2: 42.4 }, boat: { x: -159, z: 35.9, yaw: Math.PI / 2 }, land: { x: -159, z: 40 },
+    pois: [{ name: '별빛 관람차', x: -226, z: 20, r: 13 }, { name: '구름 롤러코스터', x: -232, z: 52, r: 14 }, { name: '통통 낙하탑', x: -200, z: 62, r: 8 }, { name: '꿈결 회전목마', x: -196, z: 22, r: 8 }, { name: '유령의 집', x: -246, z: 30, r: 8 }],
+  },
 ];
+// 부두 바다 쪽 방향 (+1: 동쪽이 바다, -1: 서쪽이 바다)
+for (const I of ISLANDS) I.seaSide = I.boat.x > (I.dock.x1 + I.dock.x2) / 2 ? 1 : -1;
+// 섬 던전 입구 (rot: 입구가 열린 방향)
+Object.assign(GATES, {
+  boo: { x: -248, z: 30, rot: 1.25 },
+  spore: { x: -90, z: 196, rot: 0.94 },
+  tomb: { x: 192, z: 188, rot: -2.3 },
+  gale: { x: 224, z: -28, rot: -2.36 },
+});
+export const ISLAND_GATES = ['boo', 'spore', 'tomb', 'gale'];
 for (const I of ISLANDS) {
-  I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : { x: 182, z: 152 };
+  I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -214, z: 40 } : { x: 182, z: 152 };
   if (I.id === 'dune') I.oasis = { x: 160, z: 192, r: 6.5 };
   if (I.id === 'shroom') I.oasis = { x: -82, z: 228, r: 4.5 };
 }
@@ -151,12 +167,15 @@ function islandH(I, x, z) {
   } else if (I.id === 'dune') {
     const ridge = Math.sin(x * 0.13 + z * 0.05 + n * 6) * 0.5 + 0.5;
     h += ridge * ridge * 3.2 * smooth(0.25, 0.65, n) + 1.2 * smooth(16, 6, hd);
+  } else if (I.id === 'fun') {
+    h += Math.max(0, fbm2(x * 0.04, z * 0.04 + 3) - 0.5) * 2; // 놀이공원은 거의 평평하게
   } else {
     h += 10 * smooth(28, 2, hd) + Math.max(0, fbm2(x * 0.05, z * 0.05 + 9) - 0.45) * 5;
   }
   if (I.oasis) { const o = Math.hypot(x - I.oasis.x, z - I.oasis.z); h = h * smooth(I.oasis.r - 1, I.oasis.r + 5, o) + (0.35 - 1.1 * smooth(I.oasis.r, I.oasis.r - 2.5, o)) * (1 - smooth(I.oasis.r - 1, I.oasis.r + 5, o)); }
-  // 부두 근처와 장터는 평평하게
+  // 부두 근처와 던전 입구 앞은 평평하게
   h = 0.55 + (h - 0.55) * smooth(1.5, 10, rectDist(x, z, I.dock));
+  for (const id of ISLAND_GATES) { const G = GATES[id]; const gd = Math.hypot(x - G.x, z - G.z); if (gd < 12) { const g0 = I.base + 0.4; h = g0 + (h - g0) * smooth(4, 11, gd); } }
   return h * land + SEA_FLOOR * (1 - land) + smooth(0.15, 0.6, land) * 0.2 * (1 - land);
 }
 export function islandAt(x, z) {
@@ -186,6 +205,7 @@ export function createIslandTerrain(parent, I) {
     shroom: { a: '#57b88a', b: '#3f9a8c', hi: '#9a7ae0', beach: '#f1d9cf', dirt: '#b98fd0' },
     dune: { a: '#f0cf86', b: '#e2b066', hi: '#d99a55', beach: '#f6e2ae', dirt: '#c9925a' },
     wind: { a: '#72cf5c', b: '#55b34c', hi: '#a8d86a', beach: '#efe0aa', dirt: '#b99a62' },
+    fun: { a: '#7fd36a', b: '#66c25a', hi: '#f4c9e0', beach: '#f4e4b4', dirt: '#e8d6b8' },
   }[I.id];
   const ca = new THREE.Color(T.a); const cb = new THREE.Color(T.b); const chi = new THREE.Color(T.hi); const cbeach = new THREE.Color(T.beach);
   const seabed = new THREE.Color('#c9c08a'); const green = new THREE.Color('#5fbf55'); const petal = [new THREE.Color('#ff7eb6'), new THREE.Color('#ffd84a'), new THREE.Color('#ffffff'), new THREE.Color('#b78bff')];
@@ -197,6 +217,7 @@ export function createIslandTerrain(parent, I) {
     c.copy(ca).lerp(cb, n);
     if (I.id === 'shroom' && noise3(x * 0.05, 4, z * 0.05) > 0.62) c.lerp(chi, 0.55);
     if (I.id === 'dune' && h > 2.2) c.lerp(chi, Math.min(1, (h - 2.2) / 2) * 0.5);
+    if (I.id === 'fun') { const pv = Math.hypot(x - I.x, z - I.z); const ring = Math.abs(pv - 20) < 3 || Math.abs(x - I.x - (z - I.z) * 0.1) < 2.5 && pv < 30; if (ring && h > 0.7) c.copy(chi).lerp(new THREE.Color('#ffe7a8'), Math.floor(x * 0.5 + z * 0.5) % 2 ? 0.5 : 0); }
     if (I.id === 'wind' && h > 4) c.lerp(chi, Math.min(1, (h - 4) / 6) * 0.5);
     if (I.id === 'wind' && noise3(x * 0.3, 7, z * 0.3) > 0.68 && h > 0.8) c.lerp(petal[Math.floor(noise3(x * 0.9, 2, z * 0.9) * 4) % 4], 0.65);
     if (I.oasis) { const o = Math.hypot(x - I.oasis.x, z - I.oasis.z); if (I.id === 'dune' && o < I.oasis.r + 7) c.lerp(green, smooth(I.oasis.r + 7, I.oasis.r + 1, o)); }
@@ -219,6 +240,7 @@ export function islandMapTint(x, z, h) {
   if (!I || h < SEA_Y + 0.05) return null;
   if (I.id === 'dune') return h > 2.2 ? '#e0b56e' : '#f0d290';
   if (I.id === 'shroom') return noise3(x * 0.05, 4, z * 0.05) > 0.62 ? '#9a86d8' : '#5bb98e';
+  if (I.id === 'fun') return Math.abs(Math.hypot(x - I.x, z - I.z) - 20) < 3 ? '#f4c9e0' : '#86d872';
   return h > 5 ? '#9ccf6a' : '#78cc5e';
 }
 

@@ -242,7 +242,7 @@ export const DYES = [
 ];
 
 export const SKILLS = {
-  dash: { name: '구르기', icon: '💨', key: 'Q', cd: 1.3, en: 5, desc: '빠르게 굴러 공격을 피해요' },
+  dash: { name: '구르기', icon: '💨', key: 'Q', cd: 0.75, en: 4, desc: '빠르게 굴러 공격을 피해요' },
   spin: { name: '회오리 베기', icon: '🌀', key: 'R', cd: 6, en: 8, at: 'dojo', price: 60, req: { str: 3 }, desc: '주변의 적을 한꺼번에 베요' },
   bolt: { name: '반딧불 탄', icon: '✨', key: 'T', cd: 3.5, en: 6, at: 'library', price: 60, req: { int: 3 }, desc: '멀리 있는 적에게 빛을 쏴요' },
 };

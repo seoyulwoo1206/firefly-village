@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=4.0">
+  <link rel="stylesheet" href="style.css?v=4.1">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -29,6 +29,7 @@
     <div class="hud-rank"><span id="hRank">새내기 주민</span><span id="hBuffs" class="buffs"></span></div>
   </div>
   <div id="dunHud" class="dun-hud hidden"></div>
+  <div id="comboHud" class="combo-hud hidden"></div>
   <div id="bossBar" class="boss-bar hidden"><span id="bossName"></span><div class="meter"><div id="bossFill" class="fill hp"></div><i class="tick" style="left:66%"></i><i class="tick" style="left:33%"></i></div></div>
   <!-- 왼쪽 알림 칩: 배달, 파쿠르, 길 안내, 화면 고정 -->
   <div id="chips" class="chips">
@@ -202,8 +203,9 @@
     <div class="help-keys help-grid">
       <span><kbd>WASD</kbd>이동</span><span><kbd>E</kbd>대화·들어가기</span><span><kbd>클릭</kbd>공격</span>
       <span><kbd>Q</kbd>구르기</span><span><kbd>Space</kbd>점프</span><span><kbd>I</kbd>🎒 가방</span>
+      <span><kbd>꾹</kbd>모아 베기</span><span><kbd>점프→클릭</kbd>내려찍기</span><span><kbd>Q→클릭</kbd>찌르기</span>
     </div>
-    <div class="help-touch help-grid"><span>🕹️ 이동</span><span>⚔️ 공격</span><span>⤴ 점프</span><span>✋ 대화</span></div>
+    <div class="help-touch help-grid"><span>🕹️ 이동</span><span>⚔️ 공격 · 꾹 모아 베기</span><span>⤴ 점프</span><span>✋ 대화</span></div>
     <p class="help-tip"><b class="tg">🟥</b> 빨간 바닥 = 적의 공격 · 밖으로 피하거나 구르기</p>
     <button id="helpClose" type="button">시작!</button>
   </div>
@@ -248,6 +250,8 @@
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</div><div><kbd>Shift</kbd> 달리기</div>
           <div><kbd>Space</kbd> 점프</div><div><kbd>E</kbd> 말 걸기·들어가기·타기</div>
           <div>클릭 · <kbd>F</kbd> 공격·채집</div><div><kbd>Q</kbd> 구르기</div>
+          <div>클릭 3번: 3단 콤보</div><div>꾹 눌렀다 떼기: 모아 베기</div>
+          <div>점프 중 클릭: 내려찍기</div><div>구른 직후 클릭: 찌르기</div>
           <div><kbd>R</kbd> 회오리 베기</div><div><kbd>T</kbd> 반딧불 탄</div>
           <div><kbd>I</kbd> · <kbd>Tab</kbd> 가방·메뉴</div><div><kbd>1</kbd>~<kbd>8</kbd> 가방 물건 쓰기</div>
           <div><kbd>M</kbd> 지도 (휠로 확대)</div><div><kbd>P</kbd> 내 성장·옷장</div>
@@ -259,6 +263,7 @@
         <div class="keys-grid keys-touch">
           <div>왼쪽 조이스틱: 걷기</div><div>화면 끌기: 카메라</div>
           <div>⚔️ 공격·채집</div><div>⤴ 점프</div>
+          <div>⚔️ 꾹: 모아 베기</div><div>⤴ 뒤 ⚔️: 내려찍기</div>
           <div>✋ 말 걸기·들어가기·타기</div><div>💨 구르기</div>
           <div>🏃 계속 달리기</div><div>🔒 화면 고정</div>
           <div>🌀 ✨ 배운 기술</div><div>🎒 가방·메뉴 (화면 맨 아래)</div>
@@ -274,6 +279,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=4.0"></script>
+  <script type="module" src="js/main.js?v=4.1"></script>
 </body>
 </html>

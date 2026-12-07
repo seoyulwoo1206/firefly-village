@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js';
+import { makeHumanoid, animateHumanoid, setToolLook, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.1';
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
@@ -18,7 +18,7 @@ import {
 } from './data.js';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
-import { sfx } from './sfx.js';
+import { sfx } from './sfx.js?v=4.1';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=3.9';
 import { makeCar } from './vehicles.js';
@@ -516,9 +516,9 @@ function burst(pos, color, n = 10, speed = 5) {
     fx.push({ obj: p, life: 0.6 + Math.random() * 0.3, max: 0.9, vel: v, grav: 14, shared: true });
   }
 }
-function floatText(pos, text, color = '#ffffff') {
+function floatText(pos, text, color = '#ffffff', size = 1) {
   const s = makeLabel(text, color, 'rgba(0,0,0,0)');
-  s.scale.set(2.4, 0.6, 1);
+  s.scale.set(2.4 * size, 0.6 * size, 1);
   s.position.copy(pos);
   scene.add(s);
   fx.push({ obj: s, life: 0.9, max: 0.9, vel: new THREE.Vector3(0, 2.2, 0), grav: 0, sprite: true });
@@ -536,7 +536,7 @@ function updateFx(dt) {
     const k = Math.max(0, f.life / f.max);
     if (f.vel) { f.vel.y -= f.grav * dt; f.obj.position.addScaledVector(f.vel, dt); }
     if (f.ring) { const s = (1 - k) * f.ring * 2 + 0.2; f.obj.scale.set(s, s, s); }
-    if (f.spin) { f.obj.rotation.y -= f.spin * dt; f.mat.opacity = k * 0.9; }
+    if (f.spin) { if (f.obj.rotation.z) f.obj.rotation.x -= f.spin * dt * 0.9; else f.obj.rotation.y -= f.spin * dt; f.mat.opacity = k * 0.9; }
     else if (f.grow) { f.obj.scale.setScalar(1 + (1 - k) * f.grow); f.obj.material.opacity = k; }
     else if (!f.shared) f.obj.material.opacity = f.sprite ? Math.min(1, k * 2) : k;
     else f.obj.scale.setScalar(Math.max(0.05, k));
@@ -550,6 +550,7 @@ function updateFx(dt) {
 }
 let shake = 0;
 let hitStop = 0;
+let fovKick = 0; // 큰 한 방에 화면이 살짝 당겨졌다 돌아온다
 let camLock = false;
 let autoRun = false;
 const targetMark = makeLabel(isTouch ? '✋' : 'E', '#2a1a00', '#ffd23f');
@@ -558,23 +559,26 @@ scene.add(targetMark);
 // 칼 궤적 (반달 모양)
 const slashGeo = new THREE.RingGeometry(1.2, 2.5, 32, 1, -1.2, 2.4);
 const fullSlashGeo = new THREE.RingGeometry(1.6, 4.2, 48);
-function slashFx(color = '#ffffff', big = false, full = false) {
+function slashFx(color = '#ffffff', big = false, full = false, style = 0) {
   const m = new THREE.Mesh(full ? fullSlashGeo : slashGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   m.rotation.x = -Math.PI / 2;
   const holder = new THREE.Group();
   holder.position.copy(player.position).add(new THREE.Vector3(0, 1.3, 0));
   holder.rotation.y = P.facing + Math.PI / 2;
+  // style 1: 반대로 베기 · 2: 위에서 내려찍기(세로) · 3: 찌르기(길고 가늘게)
+  if (style === 2) { holder.rotation.order = 'YXZ'; holder.rotation.x = 0; holder.rotation.z = -Math.PI / 2 + 0.25; holder.position.y -= 0.2; }
+  if (style === 3) { m.scale.set(0.5, 2.6, 1); }
   holder.add(m);
-  if (big) holder.scale.setScalar(1.3);
+  holder.scale.multiplyScalar((big ? 1.3 : 1) * (style === 2 ? 1.35 : 1));
   scene.add(holder);
-  fx.push({ obj: holder, mat: m.material, life: full ? 0.35 : 0.22, max: full ? 0.35 : 0.22, spin: full ? 16 : 9 });
+  fx.push({ obj: holder, mat: m.material, life: full ? 0.35 : 0.22, max: full ? 0.35 : 0.22, spin: (full ? 16 : 9) * (style === 1 ? -1 : 1) * (style === 3 ? 0.15 : 1) });
 }
 function sparkFx(pos, color) {
   burst(pos, '#ffffff', 6, 8);
   burst(pos, color, 10, 6);
-  const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff6c0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff6c0', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
   s.position.copy(pos); scene.add(s);
-  fx.push({ obj: s, life: 0.15, max: 0.15, grow: 3 });
+  fx.push({ obj: s, life: 0.15, max: 0.15, grow: 1.6 });
 }
 const SWORD_FX = ['#ffffff', '#cfe6ff', '#7fe0ff', '#ffae6a', '#c9a0ff'];
 
@@ -1396,7 +1400,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (k === 'e') interact();
   else if (k === ' ') { e.preventDefault(); jump(); }
-  else if (k === 'f') attack();
+  else if (k === 'f') { attack(); startHold(); }
   else if (k === 'b') togglePanel('buildPanel');
   else if (k === 'i' || k === 'tab') { e.preventDefault(); togglePanel('invPanel'); }
   else if (k === 'p') togglePanel('statPanel');
@@ -1416,7 +1420,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'escape') { if (ghost) cancelGhost(); else PANELS.forEach((p) => $(p).classList.add('hidden')); }
   else if (/^[1-8]$/.test(k)) useSlot(Number(k) - 1);
 });
-window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'f') releaseHold(); });
 window.addEventListener('blur', () => keys.clear());
 
 // 카메라: 마우스 드래그/한 손가락 드래그, 휠/두 손가락 핀치
@@ -1426,6 +1430,7 @@ canvas.addEventListener('pointerdown', (e) => {
   sfx.unlock();
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, t: performance.now() });
   canvas.setPointerCapture(e.pointerId);
+  if (e.pointerType === 'mouse' && e.button === 0 && !ghost) startHold(e.pointerId);
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -1433,6 +1438,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!p) return;
   const dx = e.clientX - p.x; const dy = e.clientY - p.y;
   p.moved += Math.abs(dx) + Math.abs(dy);
+  if (p.moved > 10 && P.holdId === e.pointerId) cancelHold(); // 화면을 끌어 돌리는 중
   p.x = e.clientX; p.y = e.clientY;
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
@@ -1450,6 +1456,8 @@ function endPointer(e) {
   const p = pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
   if (pointers.size < 2) pinch0 = 0;
+  if (P.holdId === e.pointerId && P.charge > 0) { releaseHold(); return; }
+  if (P.holdId === e.pointerId) cancelHold();
   if (!p || p.moved > 10 || performance.now() - p.t > 350) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   // 탭/클릭: 짓기 중이면 짓기, 아니면 공격·채집
@@ -1521,11 +1529,11 @@ if (isTouch) {
   base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
   const hold = { attack: false };
   $('tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); jump(); });
-  $('tAttack').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); hold.attack = true; attack(); });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('tAttack').addEventListener(ev, () => { hold.attack = false; });
+  $('tAttack').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); hold.attack = true; attack(); startHold(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('tAttack').addEventListener(ev, () => { if (hold.attack) releaseHold(); hold.attack = false; });
   $('tInteract').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); interact(); });
   for (const [id, sk] of [['tDash', 'dash'], ['tSpin', 'spin'], ['tBolt', 'bolt']]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); useSkill(sk); });
-  setInterval(() => { if (hold.attack) attack(); }, 120); // 꾹 누르면 연속 공격
+  setInterval(() => { if (hold.attack && P.area !== 'dungeon') attack(); }, 120); // 밖에서는 꾹 누르면 연속 채집 (던전에서는 모아 베기)
 }
 for (const [id, sk] of [['skDash', 'dash'], ['skSpin', 'spin'], ['skBolt', 'bolt']]) $(id).addEventListener('click', () => useSkill(sk));
 function updateSkillBar() {
@@ -1593,7 +1601,7 @@ const canAct = () => !(P.busy || dialogNpc || minigame.active || save.hp <= 0 ||
 function jump() {
   if (P.ride) { if (P.ride === 'car' && canAct()) sfx.honk(); return; }
   if (!canAct() || !P.onGround) return;
-  P.vy = 11; P.onGround = false;
+  P.vy = P.area === 'dungeon' ? 12.5 : 11; P.onGround = false;
   sfx.jump();
 }
 
@@ -2149,7 +2157,7 @@ function updateShots(dt) {
   }
 }
 
-function damageMonster(m, dmg, fwd, crit = false, kb = 9) {
+function damageMonster(m, dmg, fwd, crit = false, kb = 9, opt = {}) {
   const u = m.userData;
   if (u.hp <= 0) return;
   if (u.inv > 0) { sparkFx(at(m).setY(2), '#ffffff'); return; } // 분노하는 동안은 안 맞는다
@@ -2160,10 +2168,13 @@ function damageMonster(m, dmg, fwd, crit = false, kb = 9) {
   if (u.state === 'tele' && !u.boss && (u.kind === 'slime' || u.kind === 'bat' || u.kind === 'wisp')) { tele.cancel(m); u.air = 0; u.state = 'stun'; u.timer = 0.5; u.cdT = 0.8; m.scale.setScalar(u.sc); }
   if (u.boss && u.hp > 0 && u.phase < 3 && u.hp <= u.maxHp * (u.phase === 1 ? 0.66 : 0.33)) bossPhase(m);
   const hp = new THREE.Vector3(m.position.x + DUNGEON_X, u.fly ? m.position.y : 1.2 * u.sc, m.position.z);
-  floatText(hp.clone().add(new THREE.Vector3(0, 1.4, 0)), crit ? `💥${dmg}` : `-${dmg}`, crit ? '#ffd23f' : '#ff8a7a');
-  burst(hp, MON_COLOR[u.kind] ?? '#ffffff', 8, 5);
-  sparkFx(hp, '#ffe68a');
-  m.scale.set(1.25 * u.sc, 0.8 * u.sc, 1.25 * u.sc); u.squash = 0.15;
+  const pw = opt.power ?? 1;
+  floatText(hp.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 1.4, 0)), crit ? `${dmg}!` : `${dmg}`, crit ? '#ffd23f' : pw >= 1.5 ? '#ffb38a' : '#ffffff', crit ? 1.5 : pw >= 1.5 ? 1.25 : 1);
+  burst(hp, MON_COLOR[u.kind] ?? '#ffffff', 8 + Math.round(pw * 4), 5 + pw);
+  sparkFx(hp, crit ? '#ffd23f' : '#ffe68a');
+  if (crit) ringFx(hp.clone().setY(0.1), '#ffd23f', 1.6);
+  m.scale.set((1.2 + pw * 0.08) * u.sc, (0.85 - pw * 0.06) * u.sc, (1.2 + pw * 0.08) * u.sc); u.squash = 0.12 + pw * 0.03;
+  if (opt.launch && !u.boss && u.state !== 'tele' && !u.fly) { u.liftV = opt.launch; u.state = 'stun'; u.timer = Math.max(u.timer, 0.5 + opt.launch * 0.05); }
   if (u.spec === 'slime:king' && !u.split && u.hp > 0 && u.hp <= u.maxHp * 0.5) {
     u.split = true;
     for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const [sx, sz] = clampDungeon(m.position.x + Math.cos(a) * 3.5, m.position.z + Math.sin(a) * 3.5, 2); spawnMonster('slime:toxic', sx, sz, { aggro: true }); }
@@ -2247,30 +2258,134 @@ function nearestMonster(range) {
   }
   return best;
 }
-function attack() {
-  if (P.attackCd > 0 || !canAct() || P.ride) return;
-  if (currentTarget?.kind === 'node') { hitNode(currentTarget.node); return; }
-  P.attackCd = 0.42;
-  P.work = null;
-  player.userData.swing = 1;
-  sfx.swing();
-  const col = SWORD_FX[save.tools.sword];
-  if (P.area !== 'dungeon') { slashFx(col); return; }
-  const closest = nearestMonster(4);
-  if (closest) P.facing = Math.atan2(closest.position.x + DUNGEON_X - player.position.x, closest.position.z - player.position.z);
+// ---------- 내 공격: 3단 콤보 · 꾹 눌러 모아 베기 · 점프 내려찍기 · 구르며 찌르기 ----------
+const COMBO = [
+  null,
+  { range: 2.8, dot: 0.1, mult: 1.0, kb: 7, cd: 0.25, stop: 0.06, shake: 0.16, style: 0, swing: 1, spd: 6 },
+  { range: 2.9, dot: 0.05, mult: 1.15, kb: 8, cd: 0.25, stop: 0.07, shake: 0.2, style: 1, swing: 2, spd: 6 },
+  { range: 3.7, dot: -0.4, mult: 1.9, kb: 15, cd: 0.5, stop: 0.13, shake: 0.42, style: 2, swing: 3, spd: 4.2, launch: 6, fov: 4 },
+];
+const toLocal = (m) => new THREE.Vector3(m.position.x + DUNGEON_X - player.position.x, 0, m.position.z - player.position.z);
+// 부채꼴(또는 둥근) 범위 안의 적을 때린다
+function strike({ range, dot = -2, mult, kb, stop, shake: sh, launch = 0, fov = 0, sound = 'hit' }) {
   const fwd = new THREE.Vector3(Math.sin(P.facing), 0, Math.cos(P.facing));
-  slashFx(col, save.tools.sword >= 2);
-  let hitAny = false;
+  let n = 0;
   for (const m of [...monsters]) {
-    const to = new THREE.Vector3(m.position.x + DUNGEON_X - player.position.x, 0, m.position.z - player.position.z);
-    const d = to.length();
-    if (d > 2.6 + m.userData.radius * 0.6) continue;
-    if (d > 0.01 && to.normalize().dot(fwd) < 0.1) continue;
-    const { dmg, crit } = rollDamage();
-    damageMonster(m, dmg, fwd, crit);
-    hitAny = true;
+    const to = toLocal(m); const d = to.length();
+    if (d > range + m.userData.radius * 0.6) continue;
+    if (d > 0.01 && dot > -1 && to.clone().normalize().dot(fwd) < dot) continue;
+    const { dmg, crit } = rollDamage(mult);
+    damageMonster(m, dmg, d > 0.01 ? to.normalize() : fwd, crit, kb, { launch, power: mult });
+    n += 1;
   }
-  if (hitAny) { sfx.hit(); shake = 0.22; hitStop = 0.07; }
+  if (n) landHit(n, stop, sh, fov, sound);
+  return n;
+}
+function landHit(n, stop, sh, fov, sound) {
+  if (sound === 'heavy') sfx.heavy(); else sfx.hit(Math.min(1.5, 0.8 + stop * 4));
+  shake = Math.max(shake, sh); hitStop = Math.max(hitStop, stop + Math.min(0.04, n * 0.01)); fovKick = Math.max(fovKick, fov);
+  P.hits = (P.hits ?? 0) + n; P.hitChainT = 1.6;
+  if (P.hits >= 2) { const c = $('comboHud'); c.textContent = `${P.hits}`; c.dataset.big = P.hits >= 10 ? '2' : P.hits >= 5 ? '1' : ''; c.classList.remove('hidden', 'pop'); void c.offsetWidth; c.classList.add('pop'); }
+}
+// 가까운 적 쪽으로 살짝 미끄러져 들어간다 (붕붕 헛스윙 방지)
+function lungeTo(maxStep, t = 0.09) {
+  const tg = nearestMonster(5);
+  let step = maxStep * 0.35;
+  if (tg) {
+    const to = toLocal(tg); const d = to.length();
+    P.facing = Math.atan2(to.x, to.z);
+    step = Math.max(0, Math.min(maxStep, d - tg.userData.radius * 0.6 - 1.4));
+  }
+  if (step > 0.05) P.lunge = { vx: Math.sin(P.facing) * step / t, vz: Math.cos(P.facing) * step / t, t };
+}
+function attack() {
+  if (!canAct() || P.ride) return;
+  if (currentTarget?.kind === 'node') { if (P.attackCd <= 0) hitNode(currentTarget.node); return; }
+  if (P.attackCd > 0) { if (P.area === 'dungeon' && P.attackCd < 0.22) P.buffer = 0.25; return; } // 미리 눌러 두면 바로 이어진다
+  P.work = null;
+  const col = SWORD_FX[save.tools.sword];
+  const u = player.userData;
+  if (P.area !== 'dungeon') { P.attackCd = 0.42; u.swing = 1; u.swingKind = 1; u.swingSpd = 4; sfx.swing(); slashFx(col); return; }
+  // 공중에서 공격 → 내려찍기
+  if (!P.onGround && player.position.y - groundAt(lp().x, lp().z) > 0.8 && !P.plunge) {
+    P.plunge = true; P.vy = -34; P.attackCd = 0.35; u.swing = 1; u.swingKind = 3; u.swingSpd = 3; sfx.dash();
+    return;
+  }
+  // 구르는 중이나 직후 → 앞으로 길게 찌르기 (지나가는 길의 적 모두)
+  if (P.dashT > 0 || P.sinceDash < 0.3) { dashStrike(col); return; }
+  P.combo = P.combo >= 3 ? 1 : (P.combo ?? 0) + 1;
+  const C = COMBO[P.combo];
+  P.comboT = C.cd + 0.55;
+  P.attackCd = C.cd;
+  u.swing = 1; u.swingKind = C.swing; u.swingSpd = C.spd;
+  lungeTo(P.combo === 3 ? 2.2 : 1.4);
+  sfx.swing(P.combo);
+  slashFx(col, save.tools.sword >= 2 || P.combo === 3, false, C.style);
+  if (P.combo === 3) { ringFx(player.position.clone().add(new THREE.Vector3(Math.sin(P.facing) * 1.6, 0, Math.cos(P.facing) * 1.6)), col, 3.4); burst(player.position.clone().add(new THREE.Vector3(Math.sin(P.facing) * 1.8, 0.3, Math.cos(P.facing) * 1.8)), '#d8c9a8', 10, 4); }
+  strike(C);
+}
+function dashStrike(col) {
+  const u = player.userData;
+  P.attackCd = 0.38; P.combo = 1; P.comboT = 0.9; P.dashT = 0; P.sinceDash = 9;
+  const tg = nearestMonster(7);
+  if (tg) { const to = toLocal(tg); P.facing = Math.atan2(to.x, to.z); }
+  const fx0 = Math.sin(P.facing); const fz0 = Math.cos(P.facing); const len = 5;
+  P.lunge = { vx: fx0 * len / 0.14, vz: fz0 * len / 0.14, t: 0.14 };
+  P.hurtCd = Math.max(P.hurtCd, 0.25);
+  u.swing = 1; u.swingKind = 4; u.swingSpd = 5;
+  sfx.dash(); slashFx(col, true, false, 3);
+  let n = 0;
+  for (const m of [...monsters]) {
+    const to = toLocal(m); const along = to.x * fx0 + to.z * fz0; const side = Math.abs(to.x * fz0 - to.z * fx0);
+    if (along < -0.5 || along > len + 1.5 || side > 1.5 + m.userData.radius * 0.5) continue;
+    const { dmg, crit } = rollDamage(1.5);
+    damageMonster(m, dmg, new THREE.Vector3(fx0, 0, fz0), crit, 10, { power: 1.5 });
+    n += 1;
+  }
+  if (n) landHit(n, 0.09, 0.3, 2, 'hit');
+}
+function plungeLand() {
+  P.plunge = false;
+  const u = player.userData; u.land = 1.4;
+  ringFx(player.position.clone(), '#ffe68a', 3.6); burst(player.position.clone().add(new THREE.Vector3(0, 0.2, 0)), '#d8c9a8', 18, 6);
+  shake = Math.max(shake, 0.35);
+  if (P.area !== 'dungeon') return;
+  if (!strike({ range: 3.4, mult: 1.7, kb: 11, stop: 0.11, shake: 0.45, launch: 7, fov: 3, sound: 'heavy' })) sfx.land();
+}
+// 꾹 누르면 모으고, 놓으면 한 바퀴 크게 벤다
+const chargeRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 48), new THREE.MeshBasicMaterial({ color: '#ffe68a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+chargeRing.rotation.x = -Math.PI / 2; chargeRing.renderOrder = 5; scene.add(chargeRing);
+function startHold(id = 'key') { P.holding = true; P.holdT = 0; P.holdId = id; }
+function cancelHold() { P.holding = false; P.holdId = null; P.charge = 0; P.chargeFull = false; }
+function releaseHold() {
+  const c = P.charge ?? 0;
+  cancelHold();
+  if (c < 0.35 || P.area !== 'dungeon' || !canAct() || P.ride) return;
+  const col = SWORD_FX[save.tools.sword]; const u = player.userData;
+  P.attackCd = 0.45; P.combo = 0; P.spinT = 0.38; u.swing = 1; u.swingKind = 1; u.swingSpd = 3;
+  slashFx(col, false, true); ringFx(player.position.clone(), c >= 1 ? '#ffb347' : '#ffe68a', 3 + c * 2.2);
+  burst(player.position.clone().add(new THREE.Vector3(0, 0.6, 0)), '#ffb347', 8 + Math.round(c * 8), 7);
+  const hit = strike({ range: 3 + c * 1.8, mult: 1.2 + c * 1.5, kb: 10 + c * 8, stop: 0.08 + c * 0.1, shake: 0.3 + c * 0.3, launch: c >= 1 ? 8 : 4, fov: c >= 1 ? 6 : 3, sound: 'heavy' });
+  if (!hit) { sfx.spin(); shake = Math.max(shake, 0.15); }
+}
+function updateCharge(dt) {
+  if (P.holding) {
+    P.holdT += dt;
+    const was = P.charge ?? 0;
+    P.charge = P.area === 'dungeon' && canAct() && !P.ride ? Math.min(1, Math.max(0, (P.holdT - 0.3) / 0.55)) : 0;
+    if (P.charge >= 1 && was < 1) { sfx.chargeFull(); burst(player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), '#ffffff', 12, 4); }
+    else if (P.charge > 0 && Math.floor(P.charge * 4) > Math.floor(was * 4)) sfx.chargeTick(P.charge);
+  }
+  const c = P.charge ?? 0;
+  chargeRing.visible = c > 0;
+  if (c > 0) {
+    chargeRing.position.copy(player.position).setY(player.position.y + 0.08);
+    const full = c >= 1;
+    chargeRing.scale.setScalar(full ? 1.7 + Math.sin(elapsed * 30) * 0.08 : 0.5 + c * 1.1);
+    chargeRing.material.color.set(full ? '#ffffff' : c > 0.6 ? '#ffb347' : '#ffe68a');
+    chargeRing.material.opacity = 0.2 + c * 0.35;
+    const u = player.userData; u.chargePose = c;
+  } else player.userData.chargePose = 0;
 }
 function useSkill(id) {
   if (P.ride) return;
@@ -2657,7 +2772,11 @@ function updateMonsters(dt) {
     else if (u.ai === 'ranged' || u.state === 'roar') m.rotation.y = Math.atan2(dx, dz);
     else if (mvx || mvz) m.rotation.y = Math.atan2(mvx, mvz);
     animateMonster(m, elapsed + m.id, Boolean(mvx || mvz));
-    if (u.air) m.position.y += u.air;
+    if (u.liftV || u.lift > 0) { // 띄워 올려진 적
+      u.lift = (u.lift || 0) + u.liftV * dt; u.liftV -= 28 * dt;
+      if (u.lift <= 0) { u.lift = 0; u.liftV = 0; burst(at(m).setY(0.2), '#d8c9a8', 6, 3); }
+    }
+    if (u.air || u.lift) m.position.y += (u.air || 0) + (u.lift || 0);
     if (u.squash > 0) { u.squash -= dt; if (u.squash <= 0) m.scale.setScalar(u.sc); }
     // 빨간 번쩍 = 공격 예고, 흰 번쩍 = 맞음
     if (u.flash > 0) u.flash -= dt;
@@ -3488,6 +3607,12 @@ function step(dt) {
   P.attackCd = Math.max(0, P.attackCd - dt);
   P.hurtCd = Math.max(0, P.hurtCd - dt);
   P.counter = Math.max(0, (P.counter ?? 0) - dt);
+  P.sinceDash = (P.sinceDash ?? 9) + dt;
+  P.comboT = Math.max(0, (P.comboT ?? 0) - dt); if (P.comboT <= 0) P.combo = 0;
+  P.hitChainT = Math.max(0, (P.hitChainT ?? 0) - dt); if (P.hitChainT <= 0 && P.hits) { P.hits = 0; $('comboHud').classList.add('hidden'); }
+  if (P.buffer > 0) { P.buffer -= dt; if (P.attackCd <= 0) { P.buffer = 0; attack(); } }
+  updateCharge(dt);
+  fovKick *= Math.max(0, 1 - dt * 7);
   P.hazCd = Math.max(0, P.hazCd - dt);
   P.slow = Math.max(0, P.slow - dt);
   for (const k of Object.keys(P.cd)) P.cd[k] = Math.max(0, P.cd[k] - dt);
@@ -3506,7 +3631,7 @@ function step(dt) {
   const mag = Math.min(1, Math.hypot(mx, mz));
   const run2 = keys.has('shift') || autoRun || (isTouch && mag > 0.92);
   const agiMul = 1 + Math.min(0.3, 0.015 * (stat('agi') - 1)) + buffVal('spd');
-  const speed = (run2 ? 10.5 : 7) * mag * agiMul * (P.slow > 0 ? 0.55 : 1);
+  const speed = (run2 ? 11.2 : 7.6) * mag * agiMul * (P.slow > 0 ? 0.55 : 1) * (P.charge > 0 ? 0.45 : 1);
   let wx = 0; let wz = 0;
   if (mag > 0.08) {
     const fx2 = Math.sin(cam.yaw); const fz2 = Math.cos(cam.yaw);
@@ -3518,7 +3643,8 @@ function step(dt) {
   }
   if (camLock && !P.work && !P.busy) P.facing = cam.yaw;
   if (P.area === 'dungeon' && D?.slippery && P.onGround) { const k = Math.min(1, dt * 2.6); P.vx += (wx - P.vx) * k; P.vz += (wz - P.vz) * k; } else { P.vx = wx; P.vz = wz; }
-  if (P.dashT > 0) { P.dashT -= dt; P.vx = P.dashX * 25; P.vz = P.dashZ * 25; if (P.dashT <= 0) { P.vx *= 0.3; P.vz *= 0.3; } }
+  if (P.dashT > 0) { P.dashT -= dt; P.vx = P.dashX * 27; P.vz = P.dashZ * 27; P.sinceDash = 0; if (P.dashT <= 0) { P.vx *= 0.55; P.vz *= 0.55; } else if (Math.random() < 0.7) burst(player.position.clone().add(new THREE.Vector3(0, 0.4, 0)), '#e8e0d0', 1, 1.5); }
+  if (P.lunge) { P.lunge.t -= dt; P.vx = P.lunge.vx; P.vz = P.lunge.vz; if (P.lunge.t <= 0) P.lunge = null; }
   const prev = lp();
   const nearPk = P.area === 'city' && Math.hypot(prev.x - PARKOUR.x, prev.z - PARKOUR.z) < PARKOUR.r + 5;
   if (nearPk && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
@@ -3543,11 +3669,12 @@ function step(dt) {
       else if (P.vy > 0 && y0 < p.bot && y0 + 2.9 > p.bot) P.vy = -1; // 머리가 발판 밑에 닿았다
     }
   }
-  P.vy -= 30 * dt;
+  P.vy -= (P.area === 'dungeon' ? (P.plunge ? 0 : P.vy > 0 ? 36 : 52) : 30) * dt; // 던전에서는 짧고 빠른 점프
   player.position.y += P.vy * dt;
   if (player.position.y <= g) {
-    if (!P.onGround && P.vy < -8) { sfx.land(); burst(player.position.clone(), '#d8c9a8', 5, 2); }
+    if (!P.onGround && P.vy < -8) { sfx.land(); burst(player.position.clone(), '#d8c9a8', 5, 2); player.userData.land = 1; }
     player.position.y = g; P.vy = 0; P.onGround = true;
+    if (P.plunge) plungeLand();
   } else if (player.position.y > g + 0.3) P.onGround = false;
   else if (P.vy <= 0) { player.position.y = g; P.vy = 0; P.onGround = true; } // 내리막에서 붙어 걷기
   P.plat = P.onGround ? plat : null;
@@ -3557,7 +3684,7 @@ function step(dt) {
   }
   let diff = P.facing - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-  if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * 14);
+  if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * (P.area === 'dungeon' ? 28 : 18));
   animateHumanoid(player, moving, dt, !P.onGround);
   // 일하는 자세: 채집 중엔 계속 휘두르고 몸을 숙인다
   if (P.work) {
@@ -3745,6 +3872,7 @@ function step(dt) {
   camK = k < camK ? k : camK + (k - camK) * Math.min(1, dt * 4);
   if (camK < 1) { tmp.x = hx + (tmp.x - hx) * camK; tmp.y = hy + (tmp.y - hy) * Math.max(camK, 0.5); tmp.z = hz + (tmp.z - hz) * camK; }
   if (P.area === 'city') { const gh = heightAt(tmp.x, tmp.z) + 1.2; if (tmp.y < gh) tmp.y = gh; }
+  { const fv = (isTouch ? 62 : 55) - fovKick; if (Math.abs(camera.fov - fv) > 0.01) { camera.fov = fv; camera.updateProjectionMatrix(); } }
   if (P.snapCam) { camera.position.copy(tmp); P.snapCam = false; camK = k; } else camera.position.lerp(tmp, Math.min(1, dt * 10));
   if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   camera.lookAt(hx, player.position.y + 2.1, hz);
@@ -3879,7 +4007,7 @@ else
 window.__game = {
   scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
   get D() { return D; }, get job() { return job; }, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
-  dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, tele, get slowMo() { return slowMo; },
+  dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, releaseHold, startHold, tele, get slowMo() { return slowMo; },
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
   errors: [],

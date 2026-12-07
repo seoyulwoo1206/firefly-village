@@ -170,7 +170,7 @@ function makeChest() {
 // 섬 위 발판 (올라설 수 있는 윗면). 파쿠르 발판과 같은 모양: { x, z, r | hw,hd, top, bot, bounce? }
 function circlePlat(x, z, r, top, thick = 0.6, extra = {}) { return { x, z, r, top, bot: top - thick, ...extra }; }
 function rectPlat(x, z, hw, hd, top, thick = 0.6, extra = {}) { return { x, z, hw, hd, top, bot: top - thick, ...extra }; }
-const bounceFor = (from, to) => Math.max(15, Math.sqrt(60 * (to - from + 1.4)));
+const bounceFor = (from, to) => Math.max(17, Math.sqrt(76 * (to - from + 1.4))); // 도시 점프 중력(오를 때 38)에 맞춤
 
 // ================= 섬 전체 =================
 export function buildIslands(parent, rng) {

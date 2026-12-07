@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.10';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, TREE_KINDS, pickTreeKind, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.12';
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
@@ -229,8 +229,9 @@ function addNode(type, area, x, z, mesh, r, item = null) {
   mesh.position.set(x, y, z);
   (area === 'city' ? village : dungeon).add(mesh);
   const col = { x, z, r, ref: null };
-  const maxHp = type === 'ore' ? 3 : 4;
-  const node = { type, item, mesh, x, z, y, area, hp: maxHp, maxHp, alive: true, respawn: 0, col, shake: 0 };
+  const kind = type === 'tree' ? mesh.userData.treeKind ?? 'round' : null;
+  const maxHp = type === 'ore' ? 3 : type === 'tree' ? TREE_KINDS[kind].hp : type === 'rock' ? 6 : 4;
+  const node = { type, item, mesh, x, z, y, area, kind, hp: maxHp, maxHp, alive: true, respawn: 0, col, shake: 0 };
   col.ref = node;
   colliders[area].push(col);
   nodes.push(node);
@@ -247,10 +248,11 @@ function treeMesh(t) {
   return g;
 }
 function addSleepingTree(t) {
+  t.kind ??= pickTreeKind(seeded(t.seed)); // 종류를 미리 정해 둔다 (단단함이 종류마다 다르다)
   const key = `${Math.floor(t.x / TREE_CELL)}|${Math.floor(t.z / TREE_CELL)}`;
   const holder = new THREE.Object3D(); holder.scale.setScalar(t.s);
   const col = { x: t.x, z: t.z, r: t.r, ref: null };
-  const node = { type: 'tree', item: null, mesh: holder, x: t.x, z: t.z, y: t.y, area: 'city', hp: 4, maxHp: 4, alive: true, respawn: 0, col, shake: 0, sleep: t, chunk: key };
+  const node = { type: 'tree', item: null, mesh: holder, x: t.x, z: t.z, y: t.y, area: 'city', hp: TREE_KINDS[t.kind].hp, maxHp: TREE_KINDS[t.kind].hp, kind: t.kind, alive: true, respawn: 0, col, shake: 0, sleep: t, chunk: key };
   col.ref = node;
   colliders.city.push(col); nodes.push(node);
   if (!treeChunks.has(key)) treeChunks.set(key, { group: null, list: [] });
@@ -775,7 +777,7 @@ function renderInventory() {
 const gearTexts = () => [
   `🗡️ ${swordName()} (공격 ${Math.round(atkPower())})`,
   `🛡️ ${ARMORS[save.tools.armor].name} ${save.armorPlus ? ` +${save.armorPlus}` : ''} (피해 -${Math.round(armorDef() * 100)}%)`,
-  `🪓 ${AXES[save.tools.axe].name} (채집 ×${AXES[save.tools.axe].power})`,
+  `🪓 ${AXES[save.tools.axe].name} ${save.axePlus ? ` +${save.axePlus}` : ''} (채집 ×${axePower()})`,
   `🎣 ${RODS[save.tools.rod].name}`,
   `👕 ${outfitOf().name}`,
 ];
@@ -1537,6 +1539,7 @@ function renderPlace() {
     };
     body.appendChild(plusRow('swordPlus', '🗡️', SWORDS[save.tools.sword].name, 30, (k) => `공격력 +${Math.round(PLUS_ATK * k * 100)}% · 칼 장식이 늘어나요`));
     body.appendChild(plusRow('armorPlus', '🛡️', ARMORS[save.tools.armor].name, 25, (k) => `받는 피해 -${Math.round(Math.min(0.6, ARMORS[save.tools.armor].def + PLUS_DEF * k) * 100)}%`));
+    body.appendChild(plusRow('axePlus', '🪓', AXES[save.tools.axe].name, 20, (k) => `나무·돌을 치는 힘 ${(AXES[save.tools.axe].power + 0.25 * k).toFixed(2).replace(/0$/, '')}`));
     body.appendChild(el('p', 'hint', '강화는 칼·갑옷을 바꿔도 그대로 이어져요. 체력은 🏋️ 체육관 러닝머신으로 길러요.'));
   } else if (id === 'tailor') {
     h3('👗 모자·장신구·염색');
@@ -2699,7 +2702,7 @@ function nearestInteractable() {
   for (const n of nodes) {
     if (!n.alive || n.area !== P.area) continue;
     const d = Math.hypot(n.x - x, n.z - z) - n.col.r;
-    if (d < 2.6) consider(d, { kind: 'node', node: n, label: n.type === 'tree' ? '🪓 나무 베기' : n.type === 'rock' ? '⛏️ 돌 캐기' : n.type === 'forage' ? `🧺 ${ICON[n.item] ?? ''}${n.item} 따기` : `⛏️ ${n.item} 캐기` });
+    if (d < 2.6) consider(d, { kind: 'node', node: n, label: n.type === 'tree' ? `🪓 ${TREE_KINDS[n.kind].name} ${hpPips(n)}` : n.type === 'rock' && n.hp < n.maxHp ? `⛏️ 돌 ${hpPips(n)}` : n.type === 'rock' ? '⛏️ 돌 캐기' : n.type === 'forage' ? `🧺 ${ICON[n.item] ?? ''}${n.item} 따기` : `⛏️ ${n.item} 캐기` });
   }
   return best;
 }
@@ -2757,6 +2760,9 @@ function interact() {
 }
 function faceTowards(x, z) { const p = lp(); P.facing = Math.atan2(x - p.x, z - p.z); }
 
+// 남은 단단함을 칸으로 보여 준다 (최대 8칸)
+function hpPips(n) { const k = Math.min(8, n.maxHp); const left = Math.ceil((Math.max(0, n.hp) / n.maxHp) * k); return '▰'.repeat(left) + '▱'.repeat(k - left); }
+const axePower = () => AXES[save.tools.axe].power + 0.25 * (save.axePlus ?? 0) + (stat('str') >= 5 ? 0.5 : 0) + (stat('str') >= 10 ? 0.5 : 0);
 function hitNode(n) {
   if (P.attackCd > 0 || !n.alive || !canAct()) return;
   if (n.sleep) wakeTree(n);
@@ -2766,10 +2772,10 @@ function hitNode(n) {
   faceTowards(n.x, n.z);
   player.userData.swing = 1;
   save.energy = Math.max(0, save.energy - 1.2);
-  const power = AXES[save.tools.axe].power + (stat('str') >= 5 ? 1 : 0);
+  const power = axePower();
   n.hp -= power; n.shake = 0.3;
   const hitPos = new THREE.Vector3(n.x + ox(), n.y + 1.2, n.z);
-  if (n.type === 'tree') { sfx.chop(); burst(hitPos, '#8b5a2b', 6, 3); burst(hitPos.clone().add(new THREE.Vector3(0, 2, 0)), '#5aad55', 6, 2); }
+  if (n.type === 'tree') { sfx.chop(); burst(hitPos, '#8b5a2b', 6, 3); burst(hitPos.clone().add(new THREE.Vector3(0, 2, 0)), TREE_KINDS[n.kind].leaf, 6, 2); }
   else if (n.type === 'rock') { sfx.mine(); burst(hitPos, '#bbbbbb', 8, 4); }
   else if (n.type === 'forage') { sfx.pickup(); burst(hitPos, n.item === '모래 장미' ? '#ffb39a' : n.item === '바람꽃' ? '#ff9ad0' : '#c79aff', 8, 3); }
   else { sfx.crystal(); burst(hitPos, D?.T.node?.color ?? '#8fd8ff', 10, 4); }
@@ -2780,13 +2786,17 @@ function hitNode(n) {
   n.alive = false; n.mesh.visible = false;
   n.respawn = n.type === 'tree' ? 60 : n.type === 'rock' ? 80 : n.type === 'forage' ? 120 : Infinity;
   if (n.type === 'tree') {
-    addItem('나무', 2 + Math.floor(Math.random() * 2));
-    if (Math.random() < 0.18) addItem('고대 목재', 1);
+    const K = TREE_KINDS[n.kind];
+    addItem('나무', K.wood[0] + Math.floor(Math.random() * (K.wood[1] - K.wood[0] + 1)));
+    if (K.bonus && Math.random() < K.bonusP) addItem(K.bonus, K.bonusN ?? 1);
+    else if (!K.bonus && Math.random() < 0.1) addItem('고대 목재', 1);
+    if (K.coins) addCoins(K.coins, hitPos.clone().add(new THREE.Vector3(0, 2.5, 0)));
+    burst(hitPos.clone().add(new THREE.Vector3(0, 2.5, 0)), K.leaf, 16, 5);
   } else if (n.type === 'rock') addItem('돌', 2 + Math.floor(Math.random() * 2));
   else addItem(n.item, 1);
   sfx.pickup();
   gainXp(n.type === 'ore' ? 4 + Math.round(D.T.tier * 2) : 2);
-  gainStat('str', 1, true);
+  gainStat('str', n.type === 'tree' && n.maxHp >= 12 ? 2 : 1, true);
 }
 function reviveNode(n) { n.alive = true; n.hp = n.maxHp; n.mesh.visible = true; }
 
@@ -4233,7 +4243,7 @@ function drawMapShapes(g) {
   // 숲과 바위 (도시 밖)
   for (const n of nodes) {
     if (n.area !== 'city') continue;
-    if (n.type === 'tree') { g.fillStyle = 'rgba(20,60,30,.35)'; circle(n.x + 0.5, n.z + 0.6, 1.5); g.fill(); g.fillStyle = '#3f8f45'; circle(n.x, n.z, 1.5); g.fill(); g.fillStyle = '#5fb05a'; circle(n.x - 0.4, n.z - 0.4, 0.8); g.fill(); }
+    if (n.type === 'tree') { g.fillStyle = 'rgba(20,60,30,.35)'; circle(n.x + 0.5, n.z + 0.6, 1.5); g.fill(); g.fillStyle = TREE_KINDS[n.kind]?.map ?? '#3f8f45'; circle(n.x, n.z, 1.5); g.fill(); g.fillStyle = '#5fb05a'; circle(n.x - 0.4, n.z - 0.4, 0.8); g.fill(); }
     else if (n.type === 'rock') { g.fillStyle = 'rgba(30,30,40,.35)'; circle(n.x + 0.4, n.z + 0.5, 1.1); g.fill(); g.fillStyle = '#9a9aa6'; circle(n.x, n.z, 1.1); g.fill(); g.fillStyle = '#c4c4cc'; circle(n.x - 0.3, n.z - 0.3, 0.5); g.fill(); }
   }
   // 흙길 (테두리 + 속)

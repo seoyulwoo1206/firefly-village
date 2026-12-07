@@ -628,7 +628,7 @@ function fenceLine(root, x1, z1, x2, z2, color = '#f4efe2') {
 }
 function signpost(root, x, z, ry, text, st) {
   const g = new THREE.Group();
-  put(g, cyl(0.08, 0.1, 2.6, '#6b4426', 8), 0, 1.3, 0);
+  put(g, cyl(0.08, 0.1, 1.96, '#6b4426', 8), 0, 0.98, 0); // 기둥은 판 아래까지만 (판을 뚫고 올라오면 글자가 갈라져 보인다)
   const sg = signBoard(text, '#fff1cf', '#4a2f14', 2.6, 0.6);
   put(g, box(2.7, 0.7, 0.1, '#6b4426'), 0, 2.25, 0);
   put(g, sg, 0, 2.25, 0.07);

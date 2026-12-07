@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three.mjs';
 import { makeHumanoid, animateHumanoid, applyWear, makeLabel, mat } from '../models.js?v=4.5';
 import { OUTFITS, WEARS, WEAR_SLOTS } from '../data.js?v=4.7';
 import { sfx } from '../sfx.js?v=4.5';
+import { music } from '../music.js?v=4.9';
 import { openChannel, openLobby, makeCode, cleanCode } from './net.js?v=1';
 import { buildArena, floorAt, pushOut, blocked, makeChest, makeBalloon, rngOf, ISLE_R, MAP_HALF } from './map.js?v=1';
 import { WEAPONS, USES, USE_ORDER, RARITY, itemIcon, itemName, itemColor, rollWeapon, rollUse, sanitizeItem } from './items.js?v=1';
@@ -1096,8 +1097,17 @@ function updateHud(t) {
 
 const timer = new THREE.Timer();
 let mapT = 0;
+// 배경음악: 기다릴 때는 느긋하게, 경기 중에는 신나게, 셋만 남으면 더 몰아친다
+let musicNext = 0;
+function musicTick() {
+  const now = performance.now(); if (now < musicNext) return; musicNext = now + 250;
+  if (!M || M.ended || matchTime() < 0) { music.scene('battle_lobby'); return; }
+  let alive = 0; for (const e of M.ents.values()) if (e.alive) alive++;
+  music.scene('battle', { intensity: alive <= 3 ? 1 : 0 });
+}
 function loop() {
   requestAnimationFrame(loop);
+  musicTick();
   timer.update(); const dt = Math.min(0.05, timer.getDelta());
   if (!M) {
     // 대기 화면: 섬 위를 천천히 돈다

@@ -197,6 +197,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .settings-form h2 { margin-top: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-weight: 600; }
 .check { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.music-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 10px; }
+.music-row .check { margin: 0; white-space: nowrap; }
+.music-row input[type=range] { flex: 1 1 110px; min-width: 90px; accent-color: #ffb84a; }
+.music-now { flex: 1 1 100%; font-size: 12px; opacity: 0.75; min-height: 1em; }
 
 .loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #fff; background: #141a2b; font-size: 1.1rem; transition: opacity .5s; z-index: 60; }
 .loading div { font-size: 3rem; animation: bob 1.2s infinite ease-in-out; }

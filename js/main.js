@@ -19,6 +19,7 @@ import {
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js?v=4.5';
+import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
@@ -1933,7 +1934,7 @@ $('qToggle').addEventListener('click', () => { sfx.unlock(); toggleQuests(); });
 function closeHelp() { $('help').classList.add('hidden'); store.set(HELP_KEY, '1'); sfx.unlock(); }
 $('helpClose').addEventListener('click', closeHelp);
 $('findBtn').addEventListener('click', () => { sfx.unlock(); togglePanel('mapPanel', true); setTimeout(() => { $('mapSearch').focus(); }, 60); });
-$('muteBtn').addEventListener('click', () => { sfx.setMuted(!sfx.muted); $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊'; });
+$('muteBtn').addEventListener('click', () => { sfx.setMuted(!sfx.muted); music.setMuted(sfx.muted); $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊'; });
 $('muteBtn').textContent = sfx.muted ? '🔇' : '🔊';
 
 // ================= 충돌·이동 =================
@@ -4453,11 +4454,16 @@ function openSettings(showKeys = false) {
   $('rememberKey').checked = Boolean(store.get(KEY_KEY));
   $('modelSelect').value = model;
   $('hqCheck').checked = hq;
+  $('musicCheck').checked = music.on; $('musicVol').value = Math.round(music.volume * 100); showMusicNow();
   $('keysBox').open = showKeys;
   $('settings').showModal();
   if (showKeys) $('keysBox').scrollIntoView({ block: 'nearest' });
 }
 $('settingsBtn').addEventListener('click', () => openSettings(false));
+// 배경음악은 고르는 대로 바로 들리게 (저장 단추를 기다리지 않는다)
+function showMusicNow() { setText('musicNow', music.on && music.volume > 0 ? (music.title ? `♪ ${music.title}` : '') : '꺼짐'); }
+$('musicCheck').addEventListener('change', () => { music.setOn($('musicCheck').checked); showMusicNow(); });
+$('musicVol').addEventListener('input', () => { music.setVolume($('musicVol').value / 100); showMusicNow(); });
 $('saveSettingsBtn').addEventListener('click', () => {
   apiKey = $('keyInput').value.trim();
   model = $('modelSelect').value;
@@ -4838,7 +4844,40 @@ function step(dt) {
   if (saveTimer > 8) { saveTimer = 0; persist(); }
 }
 
+// ================= 배경음악 =================
+// 지금 있는 곳과 하는 일에 맞는 곡을 고른다. 곡은 music.js가 부드럽게 바꿔 준다.
+const SHOP_KEYS = [0, 2, -3, 4, -1];
+let musicNext = 0;
+function musicTick() {
+  const now = performance.now();
+  if (now < musicNext) return;
+  musicNext = now + 200;
+  if (P.area === 'dungeon') {
+    const boss = monsters.find((m) => m.userData.boss && m.userData.hp > 0 && (m.userData.aggro || m.userData.state !== 'idle'));
+    if (boss) { music.scene('boss', { intensity: boss.userData.phase ?? 1 }); return; }
+    const fight = monsters.some((m) => m.userData.hp > 0 && m.userData.aggro && m.position.distanceTo(player.position) < 18); // 가까이서 덤비는 적이 있을 때만
+    // 곡이 아직 없는 새 던전은 생김새가 비슷한 던전의 곡을 빌린다
+    const own = `dun_${run.id}`; const like = { maze: 'dun_sewer', tower: 'dun_light', arena: 'dun_arena' }[DUNGEONS[run.id]?.layout] ?? 'dun_moss';
+    music.scene(run.train ? 'dun_arena' : music.has(own) ? own : like, { intensity: fight && !run.train ? 1 : 0 });
+    return;
+  }
+  const h = hourNow(); const night = h >= 20 || h < 5;
+  if (!$('mini').classList.contains('hidden')) { music.scene('mini'); return; }
+  if (P.ride === 'boat' || P.ride === 'sail') { music.scene('voyage', { night }); return; }
+  if (pk.on) { music.scene('parkour'); return; }
+  if (placeId && panelOpen('placePanel') && !PLACES[placeId]?.home) {
+    let n = 0; for (const c of placeId) n += c.charCodeAt(0);
+    music.scene('shop', { shift: SHOP_KEYS[n % SHOP_KEYS.length] }); // 가게마다 조를 달리해서 조금씩 다르게 들린다
+    return;
+  }
+  const p = lp(); const land = landOf(p.x, p.z);
+  if (land !== 'main') { music.scene(music.has(`isle_${land}`) ? `isle_${land}` : 'meadow', { night, hold: 1500 }); return; }
+  if (inCity(p.x, p.z, 5)) music.scene(night ? 'city_night' : h >= 17 ? 'city_dusk' : 'city_day', { hold: 2500 });
+  else music.scene(night ? 'wild_night' : 'meadow', { hold: 2500 });
+}
+
 function loop() {
+  musicTick();
   timer.update();
   let dt = Math.min(0.05, timer.getDelta());
   if (hitStop > 0) { hitStop -= dt; dt *= 0.08; }
@@ -4955,7 +4994,7 @@ if (store.get(Q_KEY)) toggleQuests(true);
 else 
 // 테스트용
 window.__game = {
-  scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
+  music, scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
   get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },

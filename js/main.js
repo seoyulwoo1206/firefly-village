@@ -8,7 +8,7 @@ import {
 } from './world.js?v=4.3';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js';
+import { buildDungeon } from './dungeons.js?v=4.4';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';
@@ -322,7 +322,7 @@ function buildWorld() {
 // ================= 던전 상태 =================
 const monsters = [];
 let D = null; // 지금 던전 (buildDungeon 결과)
-const run = { id: null, floor: 0, kills: 0, arena: null };
+const run = { id: null, floor: 0, kills: 0, arena: null, pitShape: null, pitCp: null };
 
 // ================= 플레이어 =================
 const player = makeHumanoid();
@@ -2626,7 +2626,8 @@ function attack() {
   const u = player.userData;
   if (P.area !== 'dungeon') { P.attackCd = 0.42; u.swing = 1; u.swingKind = 1; u.swingSpd = 4; sfx.swing(); slashFx(col); return; }
   // 공중에서 공격 → 내려찍기
-  if (!P.onGround && player.position.y - groundAt(lp().x, lp().z) > 0.8 && !P.plunge) {
+  const fb = floorBelow();
+  if (!P.onGround && player.position.y - fb > 0.8 && fb > -30 && !P.plunge) { // 낭떠러지 위 허공에서는 내려찍지 않는다
     P.plunge = true; P.vy = -34; P.attackCd = 0.35; u.swing = 1; u.swingKind = 3; u.swingSpd = 3; sfx.dash();
     return;
   }
@@ -2662,6 +2663,52 @@ function dashStrike(col) {
     n += 1;
   }
   if (n) landHit(n, 0.09, 0.3, 2, 'hit');
+}
+// 발밑에서 가장 가까운 바닥 (낭떠러지 발판 포함, 허공이면 -60)
+function floorBelow() {
+  const { x, z } = lp(); let g = groundAt(x, z);
+  if (P.area !== 'dungeon' || !D?.pit) return g;
+  if (D.pit.inPit(x, z)) g = -60;
+  for (const p of D.pit.platforms) {
+    if (p.off) continue;
+    const inside = p.r !== undefined ? Math.hypot(x - p.x, z - p.z) <= p.r + 0.18 : Math.abs(x - p.x) <= p.hw + 0.18 && Math.abs(z - p.z) <= p.hd + 0.18;
+    if (inside && p.top <= player.position.y + 0.1 && p.top > g) g = p.top;
+  }
+  return g;
+}
+// ---------- 낭떠러지 파쿠르: 함정, 깃발(체크포인트), 떨어지면 마지막 깃발로 ----------
+function updatePit(dt) {
+  const C = D?.pit; if (!C) return;
+  const { x, z } = lp(); const y = player.position.y;
+  const hits = C.update(elapsed, dt, { px: x, pz: z, py: y, plat: P.plat });
+  for (const h of hits) {
+    if (save.hp <= 0 || fading) break;
+    P.hurtCd = 0; hurt(Math.max(2, Math.round((3 + 2 * D.T.tier) * h.dmg)), new THREE.Vector3(h.fx + DUNGEON_X, y, h.fz));
+    if (h.kind === 'spin') { P.vy = 7; P.vx *= 0.3; P.vz *= 0.3; }
+    burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), h.kind === 'fire' ? '#ff8a2a' : '#ffffff', 10, 5);
+  }
+  if (P.onGround && y > -0.6) {
+    let cp = P.plat?.cp ? P.plat : null;
+    if (!P.plat && y > -0.1) cp = z > 0 ? C.entry : C.exit;
+    if (cp && cp !== run.pitCp) {
+      if (cp.cp) { floatText(above(), '🚩', '#bfffd0'); sfx.coin(); }
+      if (cp === C.exit && !C.crossed && run.pitCp !== C.exit) { // 처음 건넜다
+        C.crossed = true; sfx.quest();
+        const prize = 4 + run.floor * 3 + Math.round(C.d * 10);
+        addCoins(prize, above()); gainStat('agi', 6 + Math.round(C.d * 8));
+        floatText(above().add(new THREE.Vector3(0, 0.8, 0)), '🏃 돌파!', '#bfffd0');
+      }
+      run.pitCp = cp;
+    }
+  }
+  if (y < -7 && !fading && save.hp > 0) { // 떨어졌다: 마지막 깃발로
+    const c = run.pitCp ?? C.entry;
+    player.position.set(c.x + DUNGEON_X, (c.top ?? 0) + 0.05, c.z);
+    P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.lunge = null; P.plunge = false; P.onGround = true; P.plat = null;
+    P.hurtCd = 0; hurt(Math.max(3, Math.round(maxHp() * 0.1)));
+    burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), '#bfe3ff', 14, 4);
+    sfx.fail();
+  }
 }
 function plungeLand() {
   P.plunge = false;
@@ -2808,9 +2855,10 @@ function enterDungeon(id, floor = 1) {
   const T = DUNGEONS[id];
   run.id = id; run.floor = floor; run.kills = 0;
   run.arena = id === 'arena' ? { wave: 0, total: 3, timer: 2.2, done: false } : null;
-  D = buildDungeon(dungeon, id, floor);
+  D = buildDungeon(dungeon, id, floor, { avoidShape: run.pitShape }); // 층마다 낭떠러지 길 모양이 바뀐다
+  run.pitShape = D.pit?.shape ?? run.pitShape; run.pitCp = D.pit?.entry ?? null;
   colliders.dungeon = D.colliders;
-  D.camCols = D.colliders.filter((c) => c.hw !== undefined && c.h > 2.5); // 벽은 카메라를 바짝 당기고
+  D.camCols = D.colliders.filter((c) => c.hw !== undefined && c.h > 2.5 && !c.fence); // 벽은 카메라를 바짝 당기고
   D.camRocks = D.colliders.filter((c) => c.hw === undefined && !c.ref && c.h > 3); // 큰 바위·기둥은 조금만 당긴다
   if (T.node) {
     oreMat = new THREE.MeshStandardMaterial({ color: T.node.color, emissive: T.node.em, emissiveIntensity: 1.2, roughness: 0.15, flatShading: true });
@@ -3033,6 +3081,11 @@ function updateMonsters(dt) {
   for (const m of [...monsters]) {
     const u = m.userData;
     if (u.hp <= 0) continue;
+    if (u.falling) { // 낭떠러지로 떨어지는 중
+      u.fallV += 40 * dt; m.position.y -= u.fallV * dt; m.rotation.x += dt * 5;
+      if (m.position.y < -9) killMonster(m);
+      continue;
+    }
     if (u.boss) bossM = m;
     const dx = px - m.position.x; const dz = pz - m.position.z; const d = Math.hypot(dx, dz) || 0.001;
     let mvx = 0; let mvz = 0; let spd = u.speed;
@@ -3049,7 +3102,7 @@ function updateMonsters(dt) {
       mvx = u.dvx; mvz = u.dvz; spd = u.dashSpd ?? 13;
       if (!u.hitP && d < u.radius + 0.9 && player.position.y < 1.6) { u.hitP = true; hitBy(u, m); }
       if (u.timer <= 0) { u.wallStun = false; endAtk(m, 0.9); }
-    } else if (d < (u.boss ? 24 : 13) || u.aggro) {
+    } else if ((d < (u.boss ? 24 : 13) && !(u.boss && D.pit && pz > D.pit.z0 - 1)) || u.aggro) { // 보스는 낭떠러지를 다 건너야 깨어난다
       u.state = 'chase';
       u.aggro = true;
       const act = u.cdT <= 0 && (u.boss || tokens > 0) ? (u.boss ? bossPick(u, d) : mobPick(u, d)) : null;
@@ -3088,6 +3141,17 @@ function updateMonsters(dt) {
     u.kb.multiplyScalar(Math.max(0, 1 - dt * 8));
     [nx, nz] = pushOut(nx, nz, u.radius * 0.6, D.colliders, true);
     [nx, nz] = clampDungeon(nx, nz, u.radius * 0.6 + 0.4);
+    if (D.pit && !u.fly && !(u.air > 0.05) && D.pit.inPit(nx, nz) && !D.pit.onIsland(nx, nz)) {
+      // 걸어서는 낭떠러지에 안 들어간다. 세게 밀려나거나 돌진·뛰어들다 빠지면 떨어진다 (보스는 제자리로)
+      const safe0 = !D.pit.inPit(ox0, oz0) || D.pit.onIsland(ox0, oz0);
+      if (u.boss) { nx = safe0 ? ox0 : u.home.x; nz = safe0 ? oz0 : u.home.z; }
+      else if (safe0 && u.kb.length() < 4 && u.state !== 'dash') { nx = ox0; nz = oz0; }
+      else {
+        m.position.x = nx; m.position.z = nz; u.falling = true; u.fallV = 0; u.state = 'stun'; u.timer = 9;
+        floatText(at(m).add(new THREE.Vector3(0, 2.2, 0)), '⬇', '#ffe68a'); sfx.swing();
+        continue;
+      }
+    }
     m.position.x = nx; m.position.z = nz;
     if (u.state === 'dash' && u.wallStun && Math.hypot(nx - ox0, nz - oz0) < spd * dt * 0.4) { // 벽에 쿵!
       u.wallStun = false; shake = 0.3; sfx.hit(); burst(at(m).setY(1), '#e8e0d0', 12, 4); endAtk(m, u.boss ? 2.2 : 1.8);
@@ -3643,6 +3707,13 @@ function drawMinimap() {
   } else if (D) {
     mm.fillStyle = '#3a3642';
     if (D.circle) dot(0, 0, D.circle); else mm.fillRect(-D.half, -D.half, D.half * 2, D.half * 2);
+    if (D.pit) { // 낭떠러지와 발판
+      mm.save();
+      if (D.circle) { mm.beginPath(); mm.arc(0, 0, D.circle, 0, Math.PI * 2); mm.clip(); }
+      mm.fillStyle = '#0b0910'; mm.fillRect(-D.half - 2, -D.pit.hw, D.half * 2 + 4, D.pit.hw * 2);
+      mm.restore();
+      for (const p of D.pit.platforms) { if (p.off) continue; mm.fillStyle = p.cp ? '#7dff9a' : '#c9b48a'; if (p.r !== undefined) dot(p.x, p.z, p.r); else mm.fillRect(p.x - p.hw, p.z - p.hd, p.hw * 2, p.hd * 2); }
+    }
     for (const h of D.hazards) { mm.fillStyle = h.kind === 'lava' ? '#ff6a1a' : '#6ad64a'; dot(h.x, h.z, h.r); }
     mm.fillStyle = '#7a7480';
     for (const c of D.colliders) { if (c.ref || c.h <= 1.2) continue; if (c.hw !== undefined) mm.fillRect(c.x - c.hw, c.z - c.hd, c.hw * 2, c.hd * 2); else dot(c.x, c.z, c.r); }
@@ -3997,8 +4068,8 @@ function step(dt) {
   if (P.lunge) { P.lunge.t -= dt; P.vx = P.lunge.vx; P.vz = P.lunge.vz; if (P.lunge.t <= 0) P.lunge = null; }
   const prev = lp();
   const nearPk = P.area === 'city' && Math.hypot(prev.x - PARKOUR.x, prev.z - PARKOUR.z) < PARKOUR.r + 5;
-  const plats = nearPk ? parkour.platforms : P.area === 'city' ? isles.near(prev.x, prev.z) : null; // 올라설 수 있는 발판 (파쿠르 놀이터·섬)
-  if (nearPk && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
+  const plats = nearPk ? parkour.platforms : P.area === 'city' ? isles.near(prev.x, prev.z) : P.area === 'dungeon' && D?.pit ? D.pit.platforms : null; // 올라설 수 있는 발판 (파쿠르 놀이터·섬·던전 낭떠러지)
+  if (plats && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
   player.position.x += P.vx * dt; player.position.z += P.vz * dt;
   const moving = mag > 0.08 || P.dashT > 0 ? Math.hypot(P.vx, P.vz) : 0;
   resolveCollisions(player.position, prev.x, prev.z);
@@ -4009,8 +4080,12 @@ function step(dt) {
       [player.position.x, player.position.z] = pushOut(player.position.x, player.position.z, 0.4, [p]);
     }
   }
+  if (P.area === 'dungeon' && D?.pit && y0 < -0.25) { // 낭떠러지 아래로 떨어지면 벽을 타고 올라올 수 없다
+    const lim = D.pit.hw - 0.45; player.position.z = Math.max(-lim, Math.min(lim, player.position.z));
+  }
   const { x: lx, z: lz } = lp();
   let g = groundAt(lx, lz); let plat = null;
+  if (P.area === 'dungeon' && D?.pit?.inPit(lx, lz)) g = -60;
   if (plats) {
     for (const p of plats) {
       if (p.off) continue; // 깜빡여서 사라진 발판
@@ -4186,6 +4261,7 @@ function step(dt) {
     residents.update(dt, hour, elapsed, FAR_AWAY, null);
     updateMonsters(dt);
     updateArena(dt);
+    updatePit(dt);
     // 위험 지대
     for (let i = D.hazards.length - 1; i >= 0; i--) {
       const h = D.hazards[i];
@@ -4364,7 +4440,7 @@ else
 window.__game = {
   scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
   get D() { return D; }, get job() { return job; }, get isles() { return isles; }, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
-  dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, releaseHold, startHold, tele, get slowMo() { return slowMo; },
+  dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; },
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
   errors: [],

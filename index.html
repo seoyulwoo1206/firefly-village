@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4.0">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -29,7 +29,7 @@
     <div class="hud-rank"><span id="hRank">새내기 주민</span><span id="hBuffs" class="buffs"></span></div>
   </div>
   <div id="dunHud" class="dun-hud hidden"></div>
-  <div id="bossBar" class="boss-bar hidden"><span id="bossName"></span><div class="meter"><div id="bossFill" class="fill hp"></div></div></div>
+  <div id="bossBar" class="boss-bar hidden"><span id="bossName"></span><div class="meter"><div id="bossFill" class="fill hp"></div><i class="tick" style="left:66%"></i><i class="tick" style="left:33%"></i></div></div>
   <!-- 왼쪽 알림 칩: 배달, 파쿠르, 길 안내, 화면 고정 -->
   <div id="chips" class="chips">
     <div id="jobHud" class="job-hud hidden"></div>
@@ -198,12 +198,14 @@
 
   <!-- 조작법 -->
   <div id="help" class="help-card card hidden">
-    <h2>🌙 반딧불 시에 온 걸 환영해요</h2>
-    <p class="help-intro">가게와 주민이 가득한 도시에서 일하고, 운동하고, 공부하며 자라나요. 힘이 붙으면 섬 곳곳의 던전에 도전!</p>
-    <p class="hint help-keys">WASD로 걷고, E로 말을 걸거나 가게에 들어가요. 클릭이나 F로 공격하고 나무를 베요.</p>
-    <p class="hint help-touch">왼쪽 조이스틱으로 걷고, 오른쪽 버튼으로 ⚔️ 공격 · ⤴ 점프 · ✋ 말 걸기를 해요.</p>
-    <p class="hint">화면 맨 아래 🎒 가방(I 키) 안에 내 물건과 짓기·지도·내 성장·잠자기가 모여 있어요. 조작 키는 ⚙️ 설정에서 언제든 볼 수 있어요.</p>
-    <button id="helpClose" type="button">시작하기!</button>
+    <h2>🌙 반딧불 시</h2>
+    <div class="help-keys help-grid">
+      <span><kbd>WASD</kbd>이동</span><span><kbd>E</kbd>대화·들어가기</span><span><kbd>클릭</kbd>공격</span>
+      <span><kbd>Q</kbd>구르기</span><span><kbd>Space</kbd>점프</span><span><kbd>I</kbd>🎒 가방</span>
+    </div>
+    <div class="help-touch help-grid"><span>🕹️ 이동</span><span>⚔️ 공격</span><span>⤴ 점프</span><span>✋ 대화</span></div>
+    <p class="help-tip"><b class="tg">🟥</b> 빨간 바닥 = 적의 공격 · 밖으로 피하거나 구르기</p>
+    <button id="helpClose" type="button">시작!</button>
   </div>
 
   <dialog id="loginDlg">
@@ -272,6 +274,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=3.9"></script>
+  <script type="module" src="js/main.js?v=4.0"></script>
 </body>
 </html>

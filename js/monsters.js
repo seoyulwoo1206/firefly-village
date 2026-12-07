@@ -376,7 +376,8 @@ export function animateMonster(m, t, moving) {
     u.wings[0].rotation.z = -f * 0.9; u.wings[1].rotation.z = f * 0.9;
     u.wings[0].rotation.y = 0.2; u.wings[1].rotation.y = -0.2;
     m.position.y = 2.2 + Math.sin(t * 3) * 0.4 + f * 0.08;
-    if (u.state === 'windup') m.position.y = 1.5;
+    if (u.state === 'tele') m.position.y = 1.6;
+    else if (u.state === 'dash') m.position.y = 1.0;
   } else if (u.kind === 'shroom') {
     const w = moving ? Math.sin(t * 7) : 0;
     m.rotation.z = w * 0.12;
@@ -387,7 +388,7 @@ export function animateMonster(m, t, moving) {
   } else if (u.kind === 'beetle') {
     const sp = moving ? (u.state === 'dash' ? 30 : 14) : 2; const amp = moving ? 1 : 0.1;
     u.legs.forEach((l) => { l.hip.rotation.y = Math.sin(t * sp + l.phase) * 0.5 * amp; });
-    u.body.rotation.x = u.state === 'dash' ? 0.25 : u.state === 'windup' ? -0.2 : 0;
+    u.body.rotation.x = u.state === 'dash' ? 0.25 : u.state === 'tele' ? -0.2 : 0;
     m.position.y = 0;
   } else if (u.kind === 'wisp') {
     m.position.y = 1.7 * (u.sc ?? 1) + Math.sin(t * 2.4) * 0.3;
@@ -398,6 +399,7 @@ export function animateMonster(m, t, moving) {
     const s = moving ? Math.sin(t * 3) : 0;
     u.legs[0].rotation.x = s * 0.4; u.legs[1].rotation.x = -s * 0.4;
     u.arms[0].rotation.x = -s * 0.3; u.arms[1].rotation.x = s * 0.3;
+    if (u.state === 'tele' || u.state === 'roar') { u.arms[0].rotation.x = -2.6; u.arms[1].rotation.x = -2.6; }
     u.torso.rotation.y = s * 0.08;
     m.position.y = Math.abs(s) * 0.1;
     u.head.rotation.y = Math.sin(t * 0.7) * 0.3;

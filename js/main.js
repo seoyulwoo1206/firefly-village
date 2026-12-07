@@ -4273,7 +4273,8 @@ function step(dt) {
   // 상호작용 안내
   currentTarget = canAct() ? nearestInteractable() : null;
   const t = currentTarget;
-  const showT = Boolean(t && !ghost);
+  // 가게·지도 같은 창이나 도움말이 떠 있을 땐 말풍선이 그 위에 겹치지 않게 숨긴다
+  const showT = Boolean(t && !ghost && !PANELS.some((id) => id !== 'invPanel' && panelOpen(id)) && $('help').classList.contains('hidden') && $('dialog').classList.contains('hidden'));
   if (showT) {
     $('prompt').classList.remove('hidden');
     $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || (t.kind === 'isleChest' && chestOpen(t.chest))); // 늘 하던 일은 작게

@@ -198,9 +198,14 @@ export function islandAt(x, z) {
   for (const I of ISLANDS) if (Math.hypot(x - I.x, z - I.z) < I.r + 28) return I;
   return null;
 }
+// 산호 바다: 배에서 잠수하는 깊은 바닷속 (둥글게 파인 바닥)
+export const REEF = { x: -20, z: -255, r: 46, depth: 20, name: '산호 바다' };
 function seaHeight(x, z) {
   const I = islandAt(x, z);
-  return I ? islandH(I, x, z) : SEA_FLOOR;
+  if (I) return islandH(I, x, z);
+  const d = Math.hypot(x - REEF.x, z - REEF.z);
+  if (d < REEF.r + 2) return SEA_FLOOR - REEF.depth * smooth(REEF.r, REEF.r * 0.45, d) + Math.sin(x * 0.31) * Math.cos(z * 0.27) * 0.9 * smooth(REEF.r, REEF.r * 0.6, d);
+  return SEA_FLOOR;
 }
 // 섬 지역 이름 (POI)
 export function islandZone(x, z) {

@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.5';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.10';
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
@@ -4649,7 +4649,7 @@ function step(dt) {
   let diff = P.facing - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * (P.area === 'dungeon' ? 28 : 18));
-  animateHumanoid(player, moving, dt, !P.onGround);
+  animateHumanoid(player, moving, dt, !P.onGround, { vy: P.vy, turn: P.spinT > 0 ? 0 : diff, roll: P.dashT > 0 ? Math.min(1, 1 - P.dashT / DASH_T) : null });
   // 일하는 자세: 채집 중엔 계속 휘두르고 몸을 숙인다
   if (P.work) {
     const w = P.work;
@@ -4658,8 +4658,8 @@ function step(dt) {
     else if (P.attackCd <= 0) hitNode(w);
   }
   const ub = player.userData.body;
-  const lean = P.dashT > 0 ? 0.55 * Math.sin(Math.PI * Math.min(1, (1 - P.dashT / DASH_T) * 1.3)) + 0.1 : P.work ? 0.15 + Math.sin(elapsed * 12) * 0.03 : P.busy ? 0.12 : 0;
-  ub.rotation.x += (lean - ub.rotation.x) * Math.min(1, dt * (P.dashT > 0 ? 30 : 10));
+  const lean = P.work ? 0.15 + Math.sin(elapsed * 12) * 0.03 : P.busy ? 0.12 : 0;
+  if (!(P.dashT > 0)) ub.rotation.x += (lean - ub.rotation.x) * Math.min(1, dt * 10); // 구르는 동안은 models.js가 한 바퀴 돌린다
   if (P.busy && !P.work) { player.userData.armR.rotation.x = -1.3 + Math.sin(elapsed * 6) * 0.08; player.userData.armL.rotation.x = -1.2; }
   if (moving && P.onGround) { P.stepT += dt * moving; if (P.stepT > 2.6) { P.stepT = 0; sfx.step(); } }
   }
@@ -5019,6 +5019,6 @@ window.__game = {
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
-  errors: [],
+  errors: [], renderer,
 };
 loop();

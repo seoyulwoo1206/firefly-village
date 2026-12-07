@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES } from './world.js?v=4.5';
+import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES } from './world.js?v=4.7';
 
 const mesh = (geo, color, opts) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, opts) : color); m.castShadow = true; m.receiveShadow = true; return m; };
 const keep = (o) => { o.userData.keep = true; return o; };
@@ -170,14 +170,14 @@ function makeChest() {
 // 섬 위 발판 (올라설 수 있는 윗면). 파쿠르 발판과 같은 모양: { x, z, r | hw,hd, top, bot, bounce? }
 function circlePlat(x, z, r, top, thick = 0.6, extra = {}) { return { x, z, r, top, bot: top - thick, ...extra }; }
 function rectPlat(x, z, hw, hd, top, thick = 0.6, extra = {}) { return { x, z, hw, hd, top, bot: top - thick, ...extra }; }
-const bounceFor = (from, to) => Math.max(15, Math.sqrt(60 * (to - from + 1.4)));
+const bounceFor = (from, to) => Math.max(17, Math.sqrt(76 * (to - from + 1.4))); // 도시 점프 중력(오를 때 38)에 맞춤
 
 // ================= 섬 전체 =================
 export function buildIslands(parent, rng) {
   const root = new THREE.Group(); parent.add(root);
   const deco = new THREE.Group();
   const live = new THREE.Group(); root.add(live); // 움직이는 것들
-  const colliders = []; const plats = []; const forage = []; const chests = []; const glows = []; const mills = []; const bouncers = []; const signs = []; const anims = [];
+  const colliders = []; const plats = []; const forage = []; const chests = []; const glows = []; const mills = []; const bouncers = []; const signs = []; const anims = []; const trees = [];
   const byIsland = Object.fromEntries(ISLANDS.map((I) => [I.id, []]));
   const at = (o, x, z, dy = 0) => { o.position.set(x, heightAt(x, z) + dy, z); return o; };
   const addPlat = (I, p) => { plats.push(p); byIsland[I.id].push(p); return p; };
@@ -186,6 +186,7 @@ export function buildIslands(parent, rng) {
     for (const c of colliders) if (Math.hypot(x - c.x, z - c.z) < (c.r ?? Math.max(c.hw, c.hd)) + pad) return false;
     for (const p of plats) if (Math.hypot(x - p.x, z - p.z) < (p.r ?? Math.max(p.hw, p.hd)) + pad) return false;
     for (const f of forage) if (Math.hypot(x - f.x, z - f.z) < pad + 1) return false;
+    for (const t of trees) if (Math.hypot(x - t.x, z - t.z) < pad + 0.6) return false;
     return true;
   };
   const landSpot = (I, minH = 0.7, maxH = 30, tries = 60, inner = 0.85) => {
@@ -298,11 +299,11 @@ export function buildIslands(parent, rng) {
     const I = ISLANDS[1];
     // 잠든 기둥 유적: 돌기둥을 빙글빙글 밟고 올라가 가운데 큰 기둥 꼭대기로
     const C = I.pois[0];
-    const g0 = heightAt(C.x + Math.cos(0.4) * 7.2, C.z + Math.sin(0.4) * 7.2) - 0.1; // 첫 기둥 발밑 높이 기준
+    const g0 = heightAt(C.x + Math.cos(0.4) * 6.6, C.z + Math.sin(0.4) * 6.6) - 0.1; // 첫 기둥 발밑 높이 기준
     const stoneA = '#d9c3a0'; const stoneB = '#c9ad85';
     const steps = 7;
     for (let i = 0; i < steps; i++) {
-      const a = i * 0.95 + 0.4; const rad = 7.2 - i * 0.45;
+      const a = i * 0.72 + 0.4; const rad = 6.6 - i * 0.4; // v4.7: 체공이 짧아져서 틈을 3 아래로
       const x = C.x + Math.cos(a) * rad; const z = C.z + Math.sin(a) * rad; const top = g0 + 1.5 + i * 1.55;
       const gy = heightAt(x, z) - 0.4; const h = top - gy;
       const col = mesh(new THREE.CylinderGeometry(0.85, 1.0, h, 14), i % 2 ? stoneA : stoneB, { roughness: 0.9 }); col.position.set(x, gy + h / 2, z); deco.add(col);
@@ -384,7 +385,7 @@ export function buildIslands(parent, rng) {
       m4.makeRotationY(rng() * 6).setPosition(x, h + 0.2, z); fl.setMatrixAt(n, m4); fl.setColorAt(n, cols[n % 5]); n++;
     }
     fl.count = n; fl.frustumCulled = false; keep(fl); deco.add(fl);
-    for (let i = 0; i < 24; i++) { const s = landSpot(I, 0.9, 9); if (!s || !free(s[0], s[1], 3)) continue; const t = makeTree(rng, 'blossom'); at(t, s[0], s[1], -0.2); t.scale.setScalar(1.2 + rng() * 0.6); deco.add(t); colliders.push({ x: s[0], z: s[1], r: 0.6 }); }
+    for (let i = 0; i < 24; i++) { const s = landSpot(I, 0.9, 9); if (!s || !free(s[0], s[1], 3)) continue; trees.push({ x: s[0], z: s[1], y: heightAt(s[0], s[1]) - 0.2, kind: 'blossom', s: 1.2 + rng() * 0.6, rot: rng() * 6, seed: 1 + Math.floor(rng() * 2147483000), r: 0.6 }); }
     for (let i = 0; i < 16; i++) { const s = landSpot(I, 0.9, 9); if (s && free(s[0], s[1], 2)) forage.push({ island: I.id, item: '바람꽃', x: s[0], z: s[1] }); }
   }
 
@@ -605,7 +606,7 @@ export function buildIslands(parent, rng) {
       });
     }
     // 놀이섬 채집 없음 대신 솜사탕 노점 장식
-    for (let i = 0; i < 30; i++) { const s = landSpot(I, 0.7, 4, 60, 0.95); if (!s || !free(s[0], s[1], 3)) continue; const t = makeTree(rng, i % 2 ? 'blossom' : 'round'); at(t, s[0], s[1], -0.2); t.scale.setScalar(1.1 + rng() * 0.4); deco.add(t); colliders.push({ x: s[0], z: s[1], r: 0.6 }); }
+    for (let i = 0; i < 30; i++) { const s = landSpot(I, 0.7, 4, 60, 0.95); if (!s || !free(s[0], s[1], 3)) continue; trees.push({ x: s[0], z: s[1], y: heightAt(s[0], s[1]) - 0.2, kind: i % 2 ? 'blossom' : 'round', s: 1.1 + rng() * 0.4, rot: rng() * 6, seed: 1 + Math.floor(rng() * 2147483000), r: 0.6 }); }
   }
 
   // ================= 넓어진 섬의 새 볼거리 =================
@@ -743,7 +744,7 @@ export function buildIslands(parent, rng) {
   root.add(mergeStatic(deco, 40));
 
   return {
-    root, colliders, plats, forage, chests, boats, sailBoat, signs, rides, seaLoot, race,
+    root, colliders, trees, plats, forage, chests, boats, sailBoat, signs, rides, seaLoot, race,
     // 섬 근처에 있으면 그 섬의 발판들 (아니면 null)
     near(x, z) {
       for (const I of ISLANDS) if (Math.hypot(x - I.x, z - I.z) < I.r + 12) return byIsland[I.id];

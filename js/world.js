@@ -100,42 +100,42 @@ export const DOCK_Y = 0.5;
 export const HARBOR = { id: 'main', name: '반딧불 항구', emoji: '⚓', boat: { x: 15.9, z: 124, yaw: 0 }, land: { x: 18.8, z: 124 } };
 export const ISLANDS = [
   {
-    id: 'shroom', name: '방울버섯 섬', emoji: '🍄', x: -66, z: 212, r: 40, seed: 1.7, base: 1.1,
+    id: 'shroom', name: '방울버섯 섬', emoji: '🍄', x: -88, z: 212, r: 62, seed: 1.7, base: 1.1,
     desc: '통통 버섯숲 · 빛나는 포자샘',
     dock: { x1: -33, x2: -12, z1: 209.6, z2: 214.4 }, boat: { x: -16, z: 216.1, yaw: Math.PI / 2 }, land: { x: -16, z: 213.2 },
-    pois: [{ name: '통통 버섯숲', x: -64, z: 200, r: 17 }, { name: '반짝 포자샘', x: -82, z: 228, r: 11 }, { name: '버섯 오두막', x: -46, z: 228, r: 10 }],
+    pois: [{ name: '통통 버섯숲', x: -64, z: 200, r: 17 }, { name: '반짝 포자샘', x: -82, z: 228, r: 11 }, { name: '버섯 오두막', x: -46, z: 228, r: 10 }, { name: '거인 버섯숲', x: -114, z: 232, r: 18 }, { name: '포자 굴 입구', x: -124, z: 196, r: 9 }],
   },
   {
-    id: 'dune', name: '노을 모래섬', emoji: '🏜️', x: 172, z: 170, r: 47, seed: 4.3, base: 0.9,
+    id: 'dune', name: '노을 모래섬', emoji: '🏜️', x: 192, z: 170, r: 67, seed: 4.3, base: 0.9,
     desc: '기둥 유적 · 야자 오아시스',
     dock: { x1: 104, x2: 133, z1: 165.6, z2: 170.4 }, boat: { x: 108, z: 172.1, yaw: -Math.PI / 2 }, land: { x: 108, z: 169.2 },
-    pois: [{ name: '잠든 기둥 유적', x: 182, z: 152, r: 15 }, { name: '야자 오아시스', x: 160, z: 192, r: 12 }, { name: '모래바람 장터', x: 140, z: 166, r: 9 }],
+    pois: [{ name: '잠든 기둥 유적', x: 182, z: 152, r: 15 }, { name: '야자 오아시스', x: 160, z: 192, r: 12 }, { name: '모래바람 장터', x: 140, z: 166, r: 9 }, { name: '모래 피라미드', x: 226, z: 180, r: 16 }, { name: '선인장 골짜기', x: 205, z: 125, r: 14 }],
   },
   {
-    id: 'wind', name: '바람꽃 언덕섬', emoji: '🌸', x: 208, z: -44, r: 38, seed: 7.9, base: 1.0,
+    id: 'wind', name: '바람꽃 언덕섬', emoji: '🌸', x: 228, z: -44, r: 58, seed: 7.9, base: 1.0,
     desc: '바람개비 언덕 · 꽃잎 들판',
     dock: { x1: 150, x2: 179, z1: -46.4, z2: -41.6 }, boat: { x: 154, z: -39.9, yaw: -Math.PI / 2 }, land: { x: 154, z: -42.8 },
-    pois: [{ name: '바람개비 언덕', x: 214, z: -52, r: 14 }, { name: '꽃잎 들판', x: 198, z: -22, r: 14 }],
+    pois: [{ name: '바람개비 언덕', x: 214, z: -52, r: 14 }, { name: '꽃잎 들판', x: 198, z: -22, r: 14 }, { name: '구름 열기구 언덕', x: 250, z: -24, r: 12 }, { name: '해바라기 밭', x: 236, z: -82, r: 14 }, { name: '바람 탑 입구', x: 262, z: -56, r: 9 }],
   },
   {
-    id: 'fun', name: '반짝 놀이섬', emoji: '🎡', x: -214, z: 40, r: 44, seed: 2.9, base: 0.9,
-    desc: '관람차 · 롤러코스터 · 낙하탑 · 회전목마',
+    id: 'fun', name: '반짝 놀이섬', emoji: '🎡', x: -232, z: 40, r: 62, seed: 2.9, base: 0.9,
+    desc: '관람차 · 롤러코스터 · 낙하탑 · 회전목마 · 찻잔',
     dock: { x1: -184, x2: -155, z1: 37.6, z2: 42.4 }, boat: { x: -159, z: 35.9, yaw: Math.PI / 2 }, land: { x: -159, z: 40 },
-    pois: [{ name: '별빛 관람차', x: -226, z: 20, r: 13 }, { name: '구름 롤러코스터', x: -232, z: 52, r: 14 }, { name: '통통 낙하탑', x: -200, z: 62, r: 8 }, { name: '꿈결 회전목마', x: -196, z: 22, r: 8 }, { name: '유령의 집', x: -246, z: 30, r: 8 }],
+    pois: [{ name: '별빛 관람차', x: -226, z: 20, r: 13 }, { name: '구름 롤러코스터', x: -232, z: 52, r: 14 }, { name: '통통 낙하탑', x: -200, z: 62, r: 8 }, { name: '꿈결 회전목마', x: -196, z: 22, r: 8 }, { name: '빙글 찻잔', x: -262, z: 58, r: 8 }, { name: '게임 부스 거리', x: -262, z: 20, r: 10 }, { name: '유령의 집', x: -282, z: 40, r: 8 }],
   },
 ];
 // 부두 바다 쪽 방향 (+1: 동쪽이 바다, -1: 서쪽이 바다)
 for (const I of ISLANDS) I.seaSide = I.boat.x > (I.dock.x1 + I.dock.x2) / 2 ? 1 : -1;
 // 섬 던전 입구 (rot: 입구가 열린 방향)
 Object.assign(GATES, {
-  boo: { x: -248, z: 30, rot: 1.25 },
-  spore: { x: -90, z: 196, rot: 0.94 },
-  tomb: { x: 192, z: 188, rot: -2.3 },
-  gale: { x: 224, z: -28, rot: -2.36 },
+  boo: { x: -284, z: 40, rot: Math.PI / 2 },
+  spore: { x: -126, z: 194, rot: 1.19 },
+  tomb: { x: 210, z: 180, rot: -Math.PI / 2 },
+  gale: { x: 264, z: -58, rot: -1.19 },
 });
 export const ISLAND_GATES = ['boo', 'spore', 'tomb', 'gale'];
 for (const I of ISLANDS) {
-  I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -214, z: 40 } : { x: 182, z: 152 };
+  I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -232, z: 40 } : { x: 182, z: 152 };
   if (I.id === 'dune') I.oasis = { x: 160, z: 192, r: 6.5 };
   if (I.id === 'shroom') I.oasis = { x: -82, z: 228, r: 4.5 };
 }
@@ -172,6 +172,7 @@ function islandH(I, x, z) {
   } else {
     h += 10 * smooth(28, 2, hd) + Math.max(0, fbm2(x * 0.05, z * 0.05 + 9) - 0.45) * 5;
   }
+  if (I.id !== 'fun') h += Math.max(0, fbm2(x * 0.028 + I.seed * 3, z * 0.028) - 0.48) * 7; // 넓어진 섬에 낮은 언덕
   if (I.oasis) { const o = Math.hypot(x - I.oasis.x, z - I.oasis.z); h = h * smooth(I.oasis.r - 1, I.oasis.r + 5, o) + (0.35 - 1.1 * smooth(I.oasis.r, I.oasis.r - 2.5, o)) * (1 - smooth(I.oasis.r - 1, I.oasis.r + 5, o)); }
   // 부두 근처와 던전 입구 앞은 평평하게
   h = 0.55 + (h - 0.55) * smooth(1.5, 10, rectDist(x, z, I.dock));

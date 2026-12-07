@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES } from './world.js?v=4.3';
+import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES } from './world.js?v=4.5';
 
 const mesh = (geo, color, opts) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, opts) : color); m.castShadow = true; m.receiveShadow = true; return m; };
 const keep = (o) => { o.userData.keep = true; return o; };
@@ -220,7 +220,7 @@ export function buildIslands(parent, rng) {
 
   // ---- 섬 공통: 해변 바위, 덤불 ----
   for (const I of ISLANDS) {
-    for (let i = 0; i < 14; i++) { const s = landSpot(I, 0.2, 1.6, 60, 1.05); if (!s || !free(s[0], s[1], 2)) continue; const k = 0.8 + rng() * 1.6; const r = makeRock(rng, I.id === 'dune' ? '#c9a77a' : '#9a9aa6'); at(r, s[0], s[1], -0.25).scale.setScalar(k); deco.add(r); colliders.push({ x: s[0], z: s[1], r: 0.75 * k, top: heightAt(s[0], s[1]) + 0.45 * k }); }
+    for (let i = 0; i < 22; i++) { const s = landSpot(I, 0.2, 1.6, 60, 1.05); if (!s || !free(s[0], s[1], 2)) continue; const k = 0.8 + rng() * 1.6; const r = makeRock(rng, I.id === 'dune' ? '#c9a77a' : '#9a9aa6'); at(r, s[0], s[1], -0.25).scale.setScalar(k); deco.add(r); colliders.push({ x: s[0], z: s[1], r: 0.75 * k, top: heightAt(s[0], s[1]) + 0.45 * k }); }
     if (I.id !== 'dune' && I.id !== 'fun') for (let i = 0; i < 26; i++) { const s = landSpot(I, 0.8, 12); if (!s || !free(s[0], s[1], 1)) continue; const b = makeBush(rng); at(b, s[0], s[1]).scale.setScalar(0.9 + rng() * 0.6); deco.add(b); }
     // 섬 이름 표지판 기둥
     const post = mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.2, 8), '#7a4e28'); at(post, I.land.x - I.seaSide * 6, I.land.z - 2.6, 1.1); deco.add(post);
@@ -253,8 +253,8 @@ export function buildIslands(parent, rng) {
       if (s.chest) chests.push({ id: I.id, x: s.x - 0.6, z: s.z + 0.4, y: top, yaw: 0.6 });
     }
     // 큰 장식 버섯 (아래로 지나갈 수 있다)
-    for (let i = 0; i < 16; i++) {
-      const s = landSpot(I, 0.9, 12, 60, 0.8); if (!s || !free(s[0], s[1], 3)) continue;
+    for (let i = 0; i < 30; i++) {
+      const s = landSpot(I, 0.9, 12, 60, 0.85); if (!s || !free(s[0], s[1], 3)) continue;
       const h = 3.5 + rng() * 5; const r = 1.6 + rng() * 2;
       const m = makeMushroom(h, r, ['#e2533f', '#8f6aff', '#ff7eb6', '#ffb13f', '#2fb5a3'][i % 5], { glow: i % 3 === 0 });
       at(m, s[0], s[1]); m.rotation.y = rng() * 6; m.rotation.z = (rng() - 0.5) * 0.15; deco.add(m);
@@ -264,7 +264,7 @@ export function buildIslands(parent, rng) {
     const glowMat = new THREE.MeshStandardMaterial({ color: '#7ff0ff', emissive: '#3fd8ff', emissiveIntensity: 0.6, roughness: 0.4 });
     const glowMat2 = new THREE.MeshStandardMaterial({ color: '#ffa0e0', emissive: '#ff5fc8', emissiveIntensity: 0.6, roughness: 0.4 });
     glows.push(glowMat, glowMat2);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 55; i++) {
       const s = landSpot(I, 0.7, 12); if (!s) continue;
       for (let k = 0; k < 4; k++) {
         const x = s[0] + (rng() - 0.5) * 1.6; const z = s[1] + (rng() - 0.5) * 1.6; const h = 0.25 + rng() * 0.4;
@@ -290,7 +290,7 @@ export function buildIslands(parent, rng) {
       colliders.push({ x, z, r: 1.9 });
     }
     // 채집: 방울버섯
-    for (let i = 0; i < 9; i++) { const s = landSpot(I, 0.8, 10); if (s && free(s[0], s[1], 2)) forage.push({ island: I.id, item: '방울버섯', x: s[0], z: s[1] }); }
+    for (let i = 0; i < 15; i++) { const s = landSpot(I, 0.8, 10); if (s && free(s[0], s[1], 2)) forage.push({ island: I.id, item: '방울버섯', x: s[0], z: s[1] }); }
   }
 
   // ================= 노을 모래섬 =================
@@ -339,8 +339,8 @@ export function buildIslands(parent, rng) {
     }
     for (let i = 0; i < 6; i++) { const cr = box(0.8, 0.8, 0.8, '#b07a44'); at(cr, M.x - 6 + i * 2.2, M.z + (i % 2 ? 7.5 : -8), 0.4); cr.rotation.y = rng(); deco.add(cr); }
     // 선인장·바위
-    for (let i = 0; i < 20; i++) { const s = landSpot(I, 0.9, 8); if (!s || !free(s[0], s[1], 2)) continue; const c = makeCactus(rng); at(c, s[0], s[1], -0.1); c.rotation.y = rng() * 6; deco.add(c); colliders.push({ x: s[0], z: s[1], r: 0.45 }); }
-    for (let i = 0; i < 7; i++) { const s = landSpot(I, 0.9, 8); if (!s || !free(s[0], s[1], 2)) continue; forage.push({ island: I.id, item: '모래 장미', x: s[0], z: s[1] }); }
+    for (let i = 0; i < 38; i++) { const s = landSpot(I, 0.9, 8); if (!s || !free(s[0], s[1], 2)) continue; const c = makeCactus(rng); at(c, s[0], s[1], -0.1); c.rotation.y = rng() * 6; deco.add(c); colliders.push({ x: s[0], z: s[1], r: 0.45 }); }
+    for (let i = 0; i < 12; i++) { const s = landSpot(I, 0.9, 8); if (!s || !free(s[0], s[1], 2)) continue; forage.push({ island: I.id, item: '모래 장미', x: s[0], z: s[1] }); }
   }
 
   // ================= 바람꽃 언덕섬 =================
@@ -384,8 +384,8 @@ export function buildIslands(parent, rng) {
       m4.makeRotationY(rng() * 6).setPosition(x, h + 0.2, z); fl.setMatrixAt(n, m4); fl.setColorAt(n, cols[n % 5]); n++;
     }
     fl.count = n; fl.frustumCulled = false; keep(fl); deco.add(fl);
-    for (let i = 0; i < 10; i++) { const s = landSpot(I, 0.9, 9); if (!s || !free(s[0], s[1], 3)) continue; const t = makeTree(rng, 'blossom'); at(t, s[0], s[1], -0.2); t.scale.setScalar(1.2 + rng() * 0.6); deco.add(t); colliders.push({ x: s[0], z: s[1], r: 0.6 }); }
-    for (let i = 0; i < 10; i++) { const s = landSpot(I, 0.9, 9); if (s && free(s[0], s[1], 2)) forage.push({ island: I.id, item: '바람꽃', x: s[0], z: s[1] }); }
+    for (let i = 0; i < 24; i++) { const s = landSpot(I, 0.9, 9); if (!s || !free(s[0], s[1], 3)) continue; const t = makeTree(rng, 'blossom'); at(t, s[0], s[1], -0.2); t.scale.setScalar(1.2 + rng() * 0.6); deco.add(t); colliders.push({ x: s[0], z: s[1], r: 0.6 }); }
+    for (let i = 0; i < 16; i++) { const s = landSpot(I, 0.9, 9); if (s && free(s[0], s[1], 2)) forage.push({ island: I.id, item: '바람꽃', x: s[0], z: s[1] }); }
   }
 
   // ================= 섬 던전 입구 =================
@@ -421,7 +421,7 @@ export function buildIslands(parent, rng) {
     }
     // 가운데 광장: 분수 + 풍선 + 노점
     {
-      const cx = I.x; const cz = I.z; const gy = heightAt(cx, cz);
+      const cx = -210; const cz = 40; const gy = heightAt(cx, cz);
       const basin = mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.7, 28), '#f0e6d6'); basin.position.set(cx, gy + 0.35, cz); deco.add(basin);
       const w = new THREE.Mesh(new THREE.CircleGeometry(2.9, 28).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: '#5fc8ff', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 })); w.position.set(cx, gy + 0.62, cz); keep(w); deco.add(w);
       const jet = mesh(new THREE.CylinderGeometry(0.12, 0.4, 2.6, 10), '#bfeaff', { transparent: true, opacity: 0.7, emissive: '#7fd0ff', emissiveIntensity: 0.3 }); jet.position.set(cx, gy + 1.9, cz); deco.add(jet);
@@ -433,7 +433,7 @@ export function buildIslands(parent, rng) {
     }
     // 가로등
     for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2; const x = I.x + Math.cos(a) * 23; const z = I.z + Math.sin(a) * 23; if (heightAt(x, z) < 0.6) continue;
+      const a = (i / 12) * Math.PI * 2; const x = I.x + Math.cos(a) * 33; const z = I.z + Math.sin(a) * 33; if (heightAt(x, z) < 0.6) continue;
       const p = mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.4, 8), '#3a3550'); at(p, x, z, 1.7); deco.add(p);
       const b = bulb(i % 2 ? bulbMat : bulbMat2); b.scale.setScalar(2.2); at(b, x, z, 3.5); deco.add(b); colliders.push({ x, z, r: 0.2 });
     }
@@ -605,7 +605,99 @@ export function buildIslands(parent, rng) {
       });
     }
     // 놀이섬 채집 없음 대신 솜사탕 노점 장식
-    for (let i = 0; i < 14; i++) { const s = landSpot(I, 0.7, 4, 60, 0.95); if (!s || !free(s[0], s[1], 3)) continue; const t = makeTree(rng, i % 2 ? 'blossom' : 'round'); at(t, s[0], s[1], -0.2); t.scale.setScalar(1.1 + rng() * 0.4); deco.add(t); colliders.push({ x: s[0], z: s[1], r: 0.6 }); }
+    for (let i = 0; i < 30; i++) { const s = landSpot(I, 0.7, 4, 60, 0.95); if (!s || !free(s[0], s[1], 3)) continue; const t = makeTree(rng, i % 2 ? 'blossom' : 'round'); at(t, s[0], s[1], -0.2); t.scale.setScalar(1.1 + rng() * 0.4); deco.add(t); colliders.push({ x: s[0], z: s[1], r: 0.6 }); }
+  }
+
+  // ================= 넓어진 섬의 새 볼거리 =================
+  {
+    // 방울버섯 섬: 거인 버섯숲 (아래로 걸어 다니는 아주 큰 버섯, 몇 개는 갓 위에 올라설 수 있다)
+    const I = ISLANDS[0]; const P0 = I.pois[3];
+    const giants = [[0, 0, 13, 6.5, '#e2533f'], [-15, 8, 10, 5, '#8f6aff'], [14, 10, 11, 5.5, '#ff7eb6'], [-12, -13, 9, 4.6, '#2fb5a3'], [15, -10, 7.5, 4, '#ffb13f'], [0, 17, 8, 4.2, '#3fa9ff']];
+    for (const [dx, dz, h, r, c] of giants) {
+      const x = P0.x + dx; const z = P0.z + dz; const gy = heightAt(x, z);
+      const m = makeMushroom(h, r, c, { glow: c === '#2fb5a3' || c === '#3fa9ff' }); m.position.set(x, gy, z); m.rotation.y = rng() * 6; deco.add(m);
+      colliders.push({ x, z, r: 0.5 + r * 0.14, top: gy + h - 1 });
+      if (dx || dz) addPlat(I, circlePlat(x, z, r * 0.9, gy + m.userData.capTop, 1.2));
+    }
+    // 노란 버섯 나선 계단 → 가장 큰 버섯 갓 위로
+    const gyC = heightAt(P0.x, P0.z);
+    for (let k = 0; k < 12; k++) {
+      const a = -0.5 + k * (1.9 * Math.PI / 12); const x = P0.x + Math.cos(a) * 8.8; const z = P0.z + Math.sin(a) * 8.8; const gy = heightAt(x, z);
+      const top = gyC + 1.4 + k * 1.3 - gy; const r = 1.5;
+      const m = makeMushroom(Math.max(0.6, top - r * 0.55 + 0.05), r, '#ffd84a', { spots: true }); m.position.set(x, gy, z); deco.add(m);
+      addPlat(I, circlePlat(x, z, r * 0.9, gy + m.userData.capTop, 0.8)); colliders.push({ x, z, r: 0.35, top: gy + m.userData.capTop - 1 });
+    }
+    const gy0 = heightAt(P0.x, P0.z);
+    addPlat(I, circlePlat(P0.x, P0.z, 6.5 * 0.92, gy0 + 13 - 0.05 + 6.5 * 0.55, 1.2));
+    for (let i = 0; i < 40; i++) { const a = rng() * 6.28; const d = 4 + rng() * 16; const x = P0.x + Math.cos(a) * d; const z = P0.z + Math.sin(a) * d; if (!free(x, z, 0.5)) continue; const c = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), glows[i % 2 ? 0 : 1] ?? mat('#7ff0ff')); c.scale.y = 0.6; at(c, x, z, 0.3); deco.add(c); }
+  }
+  {
+    // 노을 모래섬: 계단 피라미드 (층마다 뛰어올라 꼭대기에 서면 섬이 다 보인다) + 선인장 골짜기
+    const I = ISLANDS[1]; const P0 = I.pois[3]; const gy = heightAt(P0.x, P0.z) - 0.3;
+    const layers = 7;
+    for (let k = 0; k < layers; k++) {
+      const half = 11 - k * 1.45; const top = gy + 1.45 * (k + 1);
+      const blk = box(half * 2, 1.45, half * 2, k % 2 ? '#e0c08a' : '#d4ae74', { roughness: 0.9 }); blk.position.set(P0.x, top - 0.725, P0.z); deco.add(blk);
+      addPlat(I, rectPlat(P0.x, P0.z, half, half, top, 1.45));
+    }
+    const cap = mesh(new THREE.ConeGeometry(1.6, 2.4, 4), '#ffcf5a', { metalness: 0.5, roughness: 0.3, emissive: '#ffb000', emissiveIntensity: 0.3 }); cap.position.set(P0.x, gy + 1.45 * layers + 1.2, P0.z); cap.rotation.y = Math.PI / 4; deco.add(cap);
+    for (const s of [-1, 1]) { const st = makeRock(rng, '#c9a06a'); st.scale.set(1.4, 2.4, 1.4); at(st, P0.x - 14, P0.z + s * 6); deco.add(st); colliders.push({ x: P0.x - 14, z: P0.z + s * 6, r: 1.2 }); }
+    const V = I.pois[4];
+    for (let i = 0; i < 18; i++) { const a = rng() * 6.28; const d = Math.sqrt(rng()) * V.r; const x = V.x + Math.cos(a) * d; const z = V.z + Math.sin(a) * d; if (heightAt(x, z) < 0.7 || !free(x, z, 1.5)) continue; const c = makeCactus(rng); at(c, x, z, -0.1); c.scale.setScalar(1 + rng() * 0.9); c.rotation.y = rng() * 6; deco.add(c); colliders.push({ x, z, r: 0.5 }); }
+    for (let i = 0; i < 6; i++) { const a = rng() * 6.28; const x = V.x + Math.cos(a) * (V.r + 2); const z = V.z + Math.sin(a) * (V.r + 2); const r = makeRock(rng, '#b98a5a'); at(r, x, z, -0.4).scale.set(3, 2.2 + rng() * 2, 3); deco.add(r); colliders.push({ x, z, r: 2.4 }); }
+  }
+  {
+    // 바람꽃 언덕섬: 구름 열기구, 해바라기 밭
+    const I = ISLANDS[2]; const B = I.pois[2]; const gy = heightAt(B.x, B.z);
+    const bal = new THREE.Group(); bal.position.set(B.x, gy, B.z);
+    const env = mesh(new THREE.SphereGeometry(4, 24, 18), '#ff7eb6'); env.scale.y = 1.15; env.position.y = 13; bal.add(env);
+    for (let i = 0; i < 8; i += 2) { const st = mesh(new THREE.SphereGeometry(4.03, 24, 18, (i / 8) * Math.PI * 2, Math.PI / 4), '#fff2d8'); st.scale.y = 1.15; st.position.y = 13; bal.add(st); }
+    const basket = mesh(new THREE.CylinderGeometry(1.1, 0.9, 1.1, 12), '#a8743e'); basket.position.y = 7.4; bal.add(basket);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; const rope = mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.2, 4), '#d9c49a'); rope.position.set(Math.cos(a) * 1.6, 9.4, Math.sin(a) * 1.6); rope.rotation.z = Math.cos(a) * 0.35; rope.rotation.x = -Math.sin(a) * 0.35; bal.add(rope); }
+    const tether = mesh(new THREE.CylinderGeometry(0.04, 0.04, 7, 4), '#d9c49a'); tether.position.y = 3.5; bal.add(tether);
+    keep(bal); live.add(bal); anims.push((t) => { bal.position.y = gy + Math.sin(t * 0.7) * 0.6; bal.rotation.y = Math.sin(t * 0.3) * 0.3; });
+    const peg = mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.8, 8), '#7a4e28'); at(peg, B.x, B.z, 0.4); deco.add(peg); colliders.push({ x: B.x, z: B.z, r: 0.6 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const fx = B.x + Math.cos(a) * 7; const fz = B.z + Math.sin(a) * 7; const f = makeHayBale(); at(f, fx, fz, 0.9); f.rotation.y = a; deco.add(f); colliders.push({ x: fx, z: fz, r: 0.9 }); }
+    const S = I.pois[3];
+    const sun = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 10).rotateX(Math.PI / 2.4), new THREE.MeshStandardMaterial({ color: '#ffcf2a', roughness: 0.6 }), 260);
+    const stem = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 5), new THREE.MeshStandardMaterial({ color: '#4f9a3a' }), 260);
+    const m4 = new THREE.Matrix4(); let n = 0;
+    for (let row = -6; row <= 6; row++) for (let k = -10; k <= 10 && n < 260; k++) {
+      const x = S.x + k * 1.3 + (rng() - 0.5) * 0.3; const z = S.z + row * 1.6; const h = heightAt(x, z); if (h < 0.8) continue;
+      m4.makeTranslation(x, h + 0.8, z); stem.setMatrixAt(n, m4); m4.makeTranslation(x, h + 1.65, z); sun.setMatrixAt(n, m4); n++;
+    }
+    sun.count = stem.count = n; for (const im of [sun, stem]) { im.frustumCulled = false; keep(im); deco.add(im); }
+    const scare = new THREE.Group(); const pole = mesh(new THREE.CylinderGeometry(0.08, 0.08, 3, 6), '#7a4e28'); pole.position.y = 1.5; scare.add(pole);
+    const arm = mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), '#7a4e28'); arm.rotation.z = Math.PI / 2; arm.position.y = 2.2; scare.add(arm);
+    const shirt = box(0.9, 0.9, 0.35, '#3fa9ff'); shirt.position.y = 2.0; scare.add(shirt); const head = mesh(new THREE.SphereGeometry(0.35, 12, 10), '#f0d9a0'); head.position.y = 2.75; scare.add(head);
+    const hat = mesh(new THREE.ConeGeometry(0.55, 0.5, 12), '#c99a4a'); hat.position.y = 3.15; scare.add(hat);
+    at(scare, S.x, S.z - 11); deco.add(scare); colliders.push({ x: S.x, z: S.z - 11, r: 0.4 });
+  }
+  {
+    // 놀이섬: 게임 부스 거리 (천막 + 인형)
+    const I = ISLANDS[3]; const G = I.pois[5];
+    for (let i = 0; i < 4; i++) {
+      const x = G.x - 6 + i * 4; const z = G.z; const t = makeTent(['#ff6fa3', '#3fa9ff', '#ffb13f', '#7fe07a'][i], '#fff2d8'); at(t, x, z); t.scale.setScalar(0.7); t.rotation.y = Math.PI; deco.add(t); colliders.push({ x, z, r: 1.3 });
+      for (let k = 0; k < 3; k++) { const toy = mesh(new THREE.SphereGeometry(0.28, 12, 10), ['#ffd23f', '#ff7eb6', '#b78bff'][k]); at(toy, x - 0.6 + k * 0.6, z - 0.6, 1.25); deco.add(toy); }
+    }
+    // 빙글 찻잔: 큰 원판 위에서 찻잔들이 돈다 (올라서면 같이 돈다)
+    const T = I.pois[4]; const ty = heightAt(T.x, T.z);
+    const disc = mesh(new THREE.CylinderGeometry(7, 7.2, 0.5, 32), '#ffe0ef'); disc.position.set(T.x, ty + 0.25, T.z); deco.add(disc);
+    addPlat(I, circlePlat(T.x, T.z, 7, ty + 0.5, 0.5));
+    const spin = new THREE.Group(); spin.position.set(T.x, ty + 0.5, T.z); keep(spin); live.add(spin);
+    const cups = [];
+    for (let i = 0; i < 6; i++) {
+      const a2 = (i / 6) * Math.PI * 2; const cup = new THREE.Group();
+      const body = mesh(new THREE.CylinderGeometry(1.25, 0.8, 1.1, 18, 1, true), ['#ff7eb6', '#3fa9ff', '#ffd23f', '#7fe07a', '#b78bff', '#ff9a4a'][i], { side: THREE.DoubleSide }); body.position.y = 0.6; cup.add(body);
+      const saucer = mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.1, 18), '#fff6e6'); saucer.position.y = 0.05; cup.add(saucer);
+      const handle = mesh(new THREE.TorusGeometry(0.38, 0.1, 8, 14), '#fff6e6'); handle.position.set(1.4, 0.6, 0); cup.add(handle);
+      cup.position.set(Math.cos(a2) * 4.6, 0, Math.sin(a2) * 4.6); spin.add(cup); cups.push(cup);
+    }
+    const pot = mesh(new THREE.SphereGeometry(1.5, 18, 14), '#fff6e6'); pot.scale.y = 0.9; pot.position.y = 1.3; spin.add(pot);
+    const lid = mesh(new THREE.SphereGeometry(0.3, 10, 8), '#ff7eb6'); lid.position.y = 2.75; spin.add(lid);
+    colliders.push({ x: T.x, z: T.z, r: 1.5 });
+    anims.push((t) => { spin.rotation.y = t * 0.5; for (let i = 0; i < cups.length; i++) cups[i].rotation.y = t * (i % 2 ? -1.6 : 1.9); });
+    const sign = makeLabel('🎯 게임 부스', '#fff6c8', 'rgba(60,40,120,0.7)', true); sign.scale.set(3.6, 0.9, 1); sign.position.set(G.x, heightAt(G.x, G.z) + 4.4, G.z); live.add(sign); signs.push(sign);
   }
 
   // ================= 바다 놀거리: 떠다니는 보물, 부표 레이스 =================

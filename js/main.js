@@ -5,24 +5,24 @@ import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt,
-} from './world.js?v=4.3';
+} from './world.js?v=4.5';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=4.4';
+import { buildDungeon } from './dungeons.js?v=4.5';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=4.3';
+} from './data.js?v=4.5';
 import { CATALOG, buildMesh, sanitizeBlueprint } from './buildings.js';
 import { npcTalk, designBuilding, GameAIError } from './ai.js';
 import { sfx } from './sfx.js?v=4.1';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=3.9';
 import { makeCar } from './vehicles.js';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.3';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=4.5';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -3547,7 +3547,7 @@ $('designForm').addEventListener('submit', async (e) => {
 });
 
 // ================= 지도 =================
-const MAP_M = 265; const MAP_PX = 2048; const MAP_N = 960; // 바다 건너 섬까지 보이게
+const MAP_M = 310; const MAP_PX = 2048; const MAP_N = 1100; // 바다 건너 섬까지 보이게
 const mapImg = document.createElement('canvas'); // 미니맵용 (땅 + 길·건물)
 const terrainImg = document.createElement('canvas'); // 땅 색만 (큰 지도는 길·건물을 그때그때 또렷하게 그린다)
 function buildMapImage() {

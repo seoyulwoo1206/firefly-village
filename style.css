@@ -306,7 +306,7 @@ body.is-touch #runBtn, body.is-touch #camBtn { display: none; }
 .buffs { margin-left: auto; display: flex; gap: 3px; font-size: .95rem; }
 .zone { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); pointer-events: none; background: rgba(18,14,30,.82); color: #fff; font-weight: 900; font-size: 1.15rem; padding: 6px 22px; border-radius: 99px; border: 2px solid #ffd23f; letter-spacing: .04em; animation: zonein 2.6s forwards; white-space: nowrap; }
 @keyframes zonein { 0% { opacity: 0; transform: translateX(-50%) translateY(-10px); } 12%, 80% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; } }
-.dun-hud { position: fixed; top: 50px; left: 50%; transform: translateX(-50%); pointer-events: none; background: rgba(60,20,90,.88); color: #fff; font-weight: 800; font-size: .92rem; padding: 5px 16px; border-radius: 99px; border: 2px solid #c9a0ff; white-space: nowrap; }
+.dun-hud { position: fixed; top: 50px; left: 50%; transform: translateX(-50%); pointer-events: auto; cursor: pointer; z-index: 61; background: rgba(60,20,90,.88); color: #fff; font-weight: 800; font-size: .92rem; padding: 5px 16px; border-radius: 99px; border: 2px solid #c9a0ff; white-space: nowrap; }
 .boss-bar { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); width: min(420px, 60vw); pointer-events: none; text-align: center; color: #fff; font-weight: 900; text-shadow: 0 2px 4px #000; }
 .boss-bar .meter { height: 14px; margin-top: 3px; border: 2px solid #fff; background: rgba(0,0,0,.5); }
 .job-hud { background: #2f9fd6; color: #fff; font-weight: 800; font-size: .88rem; padding: 6px 12px; border-radius: 12px; border: 2px solid #fff; pointer-events: none; max-width: 260px; }

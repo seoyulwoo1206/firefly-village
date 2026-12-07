@@ -1792,6 +1792,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'z') trySleep();
   else if (k === 'c') toggleCamLock();
   else if (k === 'x' && pk.on) endParkour('🏃 파쿠르를 그만뒀어요.');
+  else if (k === 'x' && P.area === 'dungeon') askLeaveDungeon();
   else if (k === 'h') openSettings(true);
   else if (k === 'j') toggleQuests();
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? -1 : 1);
@@ -3526,6 +3527,15 @@ function clearDungeon() {
   D = null; colliders.dungeon = [];
   $('bossBar').classList.add('hidden');
 }
+// 던전 어디서든 나가기: 위쪽 던전 표시(↩)를 두 번 누르거나 X를 두 번 (낭떠러지 건너편에 갇히지 않게)
+let leaveAsk = -99;
+function askLeaveDungeon() {
+  if (P.area !== 'dungeon' || !D || fading || save.hp <= 0) return;
+  if (elapsed - leaveAsk < 4) { leaveAsk = -99; leaveDungeon(); return; }
+  leaveAsk = elapsed; sfx.door();
+  updateDunHud(); setTimeout(updateDunHud, 4100);
+}
+$('dunHud').addEventListener('click', askLeaveDungeon);
 function updateDunHud() {
   if (!D) return;
   const T = D.T;
@@ -3534,7 +3544,7 @@ function updateDunHud() {
   else if (run.arena) t = run.arena.done ? '🥋 승리! 🌀' : `🥋 ${Math.max(1, run.arena.wave)}/${run.arena.total}`;
   else if (D.bossAt) t = `${T.emoji} ${run.floor}F · ${save.dun[run.id]?.cleared && !monsters.some((m) => m.userData.boss) ? '🏆' : '👑'}`;
   else t = `${T.emoji} ${run.floor}F · ${D.stairs?.open ? '⬇ 열림' : `💀 ${run.kills}/${D.needKills}`}`;
-  setText('dunHud', t);
+  setText('dunHud', elapsed - leaveAsk < 4 ? (isTouch ? '↩ 한 번 더 누르면 밖으로 나가요' : '↩ X를 한 번 더 누르면 밖으로 나가요') : `${t} · ↩`);
   setText('mapLabel', run.train ? TRAINS[run.train].name : `${T.name}${run.arena ? '' : ` ${run.floor}층`}`);
 }
 // ---------- 스킬 훈련장 (도장 수련장 방을 기술별로 꾸민다) ----------

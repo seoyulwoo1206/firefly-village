@@ -1543,6 +1543,7 @@ if (isTouch) {
   $('tAttack').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); hold.attack = true; attack(); startHold(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('tAttack').addEventListener(ev, () => { if (hold.attack) releaseHold(); hold.attack = false; });
   $('tInteract').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); interact(); });
+  $('prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.unlock(); interact(); });
   for (const [id, sk] of [['tDash', 'dash'], ['tSpin', 'spin'], ['tBolt', 'bolt']]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); useSkill(sk); });
   setInterval(() => { if (hold.attack && P.area !== 'dungeon') attack(); }, 120); // 밖에서는 꾹 누르면 연속 채집 (던전에서는 모아 베기)
 }
@@ -2036,6 +2037,21 @@ function nearestInteractable() {
 }
 
 let currentTarget = null;
+const _promptV = new THREE.Vector3();
+function placePrompt(pos) {
+  const el = $('prompt');
+  _promptV.copy(pos).project(camera);
+  const r = canvas.getBoundingClientRect();
+  const off = _promptV.z > 1 || Math.abs(_promptV.x) > 1.15 || Math.abs(_promptV.y) > 1.15;
+  el.classList.toggle('offscreen', off);
+  if (off) return;
+  const w = el.offsetWidth || 80; const h = el.offsetHeight || 30;
+  let x = r.left + (_promptV.x + 1) / 2 * r.width;
+  let y = r.top + (1 - _promptV.y) / 2 * r.height;
+  x = Math.min(innerWidth - w / 2 - 8, Math.max(w / 2 + 8, x));
+  y = Math.min(innerHeight - 8, Math.max(h + 8, y));
+  el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
+}
 function interact() {
   if (!canAct()) return;
   const t = currentTarget;
@@ -3872,15 +3888,19 @@ function step(dt) {
     $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || (t.kind === 'isleChest' && chestOpen(t.chest))); // 늘 하던 일은 작게
     setText('promptText', t.kind === 'node' ? `${t.label} (${isTouch ? '⚔️' : '클릭'})` : t.label);
   } else $('prompt').classList.add('hidden');
-  targetMark.visible = showT && t.kind !== 'leave' && t.kind !== 'boatfast';
-  if (targetMark.visible) {
+  // E 안내는 화면 아래가 아니라 대상 머리 위에 말풍선으로 띄운다 (3D 표시 자리를 화면 좌표로 옮김)
+  targetMark.visible = false;
+  if (showT) {
     if (t.kind === 'node') targetMark.position.set(t.node.x + ox(), t.node.y + (t.node.type === 'tree' ? 5.4 : 2.6), t.node.z);
-    else if (t.kind === 'npc') targetMark.position.set(t.npc.mesh.position.x, t.npc.mesh.position.y + 4.5, t.npc.mesh.position.z);
+    else if (t.kind === 'npc') targetMark.position.set(t.npc.mesh.position.x, t.npc.mesh.position.y + 3.3, t.npc.mesh.position.z);
     else if (t.kind === 'chest') targetMark.position.set(t.chest.x + DUNGEON_X, 2.2, t.chest.z);
     else if (t.kind === 'car') targetMark.position.set(car.x, car.mesh.position.y + 3.2, car.z);
+    else if (t.kind === 'ferry') targetMark.position.set(t.dock.boat.x, SEA_Y + 3.4, t.dock.boat.z);
+    else if (t.kind === 'isleChest') targetMark.position.set(t.chest.x, t.chest.y + 2, t.chest.z);
     else if (t.kind === 'tram') targetMark.position.set(city.tram.position.x, 5.4, city.tram.position.z);
     else targetMark.position.set(player.position.x, player.position.y + 3.7, player.position.z);
     targetMark.position.y += Math.sin(elapsed * 6) * 0.12;
+    placePrompt(targetMark.position);
   }
   // 가방은 오른쪽 구석의 작은 목록이라 화면을 어둡게 하지 않는다
   document.body.classList.toggle('panel-open', PANELS.some((id) => id !== 'invPanel' && panelOpen(id)));

@@ -61,6 +61,8 @@ export const sfx = {
   quest() { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.3, 'sine', 0.1, 0, i * 0.08)); },
   talk() { tone(500 + Math.random() * 200, 0.06, 'sine', 0.06); },
   splash() { noise(0.3, 0.25, 700); },
+  kick(n = 1) { noise(0.14, 0.16, 520 + (n % 4) * 90); tone(170 + (n % 4) * 22, 0.12, 'sine', 0.05, 120); }, // 물장구
+  pearl(n = 1) { const k = Math.pow(1.122, Math.min(8, n - 1)); tone(660 * k, 0.08, 'triangle', 0.1); tone(880 * k, 0.1, 'triangle', 0.1, 0, 0.06); tone(1320 * k, 0.22, 'sine', 0.06, 0, 0.12); }, // 이어서 열수록 높아진다
   sleep() { [784, 659, 523].forEach((f, i) => tone(f, 0.5, 'sine', 0.08, 0, i * 0.25)); },
   kill() { tone(400, 0.3, 'square', 0.07, -300); noise(0.2, 0.2, 1000, 0.05); },
   step() { noise(0.03, 0.04, 600); },

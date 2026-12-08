@@ -1016,3 +1016,6 @@ body.panel-open .boost-bar, body.modal-open .boost-bar { display: none; }
 .port-row .port-btn { flex: 1 1 0; min-width: 46px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 12px; background: #fff8e8; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); color: var(--ink); font-size: .9rem; line-height: 1.15; }
 .port-row .port-btn span { font-size: .74rem; font-weight: 800; color: #9a4a0c; }
 .port-row .port-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+
+/* v5.10 잠수: ⬆ 말풍선을 꾹 누르는 동안 차오르는 막대 */
+.prompt.quiet.holdfill { opacity: 1; background: linear-gradient(90deg, #2f9fe8 var(--hold, 0%), rgba(18,14,30,.82) var(--hold, 0%)); border-color: #bfe8ff; }

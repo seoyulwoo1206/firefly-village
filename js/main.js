@@ -5,10 +5,10 @@ import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.8';
+} from './world.js?v=5.10';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=5.8';
+import { buildDungeon } from './dungeons.js?v=5.10';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -16,18 +16,18 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.8';
-import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.8';
-import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.8';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.8';
+} from './data.js?v=5.10';
+import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
+import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.10';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.10';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.8';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.8';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.10';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.10';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -2081,7 +2081,7 @@ window.addEventListener('keydown', (e) => {
   else if (/^[1-8]$/.test(k)) useSlot(Number(k) - 1);
 });
 window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'f') releaseHold(); });
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); dive.touch = false; });
 
 // 카메라: 마우스 드래그/한 손가락 드래그, 휠/두 손가락 핀치
 const pointers = new Map();
@@ -2221,8 +2221,9 @@ if (isTouch) {
   $('tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); jump(); });
   $('tAttack').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); hold.attack = true; attack(); startHold(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('tAttack').addEventListener(ev, () => { if (hold.attack) releaseHold(); hold.attack = false; });
-  $('tInteract').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); interact(); });
-  $('prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.unlock(); interact(); });
+  $('tInteract').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); dive.touch = true; interact(); });
+  $('prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.unlock(); dive.touch = true; interact(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) for (const id of ['tInteract', 'prompt']) $(id).addEventListener(ev, () => { dive.touch = false; }); // 잠수: 꾹 누르면 배로
   for (const [id, sk] of [['tDash', 'dash'], ['tSpin', 'spin'], ['tBolt', 'bolt']]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); useSkill(sk); });
   setInterval(() => { if (hold.attack && P.area !== 'dungeon') attack(); }, 120); // 밖에서는 꾹 누르면 연속 채집 (던전에서는 모아 베기)
 }
@@ -2868,7 +2869,9 @@ function boostStep(dt) {
 }
 // ================= 잠수 (산호 바다) =================
 // 배를 몰고 🤿 부표에 가서 잠수한다. 숨이 다하거나 ⬆를 누르면 배로 돌아온다.
-const dive = { on: false, air: 0, max: 80, boat: null, bub: 0 };
+// v5.10: E 한 번에 배로 올라가 버려서 E를 연타할 수 없었다. 이제 E 연타 = 물장구(빨리 헤엄), E 꾹 = 배로 올라가기.
+const dive = { on: false, air: 0, max: 80, boat: null, bub: 0, hold: 0, arm: false, touch: false, kickCd: 0, kicks: 0, combo: 0, comboT: 0 };
+const DIVE_HOLD = 0.55; // 이만큼 꾹 눌러야 배로 올라간다
 const pearlReady = (i) => { const S = save.isles.pearl; return !(S && S.day === save.day && S.got.includes(i)); };
 function startDive() {
   if (P.ride !== 'sail' || fading) return;
@@ -2876,15 +2879,15 @@ function startDive() {
   sfx.land(); burst(new THREE.Vector3(B.x, SEA_Y + 0.4, B.z), '#ffffff', 26, 6);
   fadeTo(() => {
     if (seaRace.on) { seaRace.on = false; }
-    P.ride = null; dive.on = true; dive.air = dive.max; dive.boat = B;
+    P.ride = null; dive.on = true; dive.air = dive.max; dive.boat = B; Object.assign(dive, { hold: 0, arm: false, touch: false, kickCd: 0, kicks: 0, combo: 0, comboT: 0 });
     player.userData.tool.visible = true;
     player.position.set(B.x + 1.5, SEA_Y - 4, B.z); P.vy = -1; P.onGround = false; P.snapCam = true;
     document.body.classList.add('diving');
     banner(`🤿 ${REEF.name}`, '보물 상자 2개 · 진주 조개 8개');
-    toast(isTouch ? '🤿 점프 단추로 헤엄쳐 올라가요. ⬆ 말풍선을 누르면 배로 돌아가요.' : '🤿 Space로 헤엄쳐 올라가요 · 아무것도 없는 곳에서 E = 배로 올라가기');
+    toast(isTouch ? '🤿 점프 = 위로 · 🤚 연타 = 물장구 · ⬆ 꾹 = 배로' : '🤿 Space = 위로 · E 연타 = 물장구 · E 꾹 = 배로');
   });
 }
-function diveOff() { dive.on = false; player.rotation.x = 0; document.body.classList.remove('diving'); if (!pk.on && !seaRace.on) $('pkHud').classList.add('hidden'); }
+function diveOff() { dive.on = false; dive.hold = 0; dive.arm = false; dive.touch = false; $('prompt').classList.remove('holdfill'); player.rotation.x = 0; document.body.classList.remove('diving'); if (!pk.on && !seaRace.on) $('pkHud').classList.add('hidden'); }
 function endDive(msg = '') {
   if (!dive.on || fading) return;
   fadeTo(() => {
@@ -2917,15 +2920,36 @@ function diveStep(dt) {
   $('pkHud').classList.remove('hidden');
   const left = Math.max(0, Math.ceil(dive.air));
   setText('pkHudText', `🫧 숨 ${left}초${left <= 15 ? ' ⚠️' : ''} · 🦪 ${save.isles.pearl?.day === save.day ? save.isles.pearl.got.length : 0}/8`);
+  dive.kickCd -= dt; dive.comboT -= dt; if (dive.comboT <= 0) dive.combo = 0;
+  // 배로 올라가기: 빈 물에서 E(폰은 ⬆ 말풍선·🤚)를 꾹 누르고 있어야 한다. 짧게 누르는 연타로는 올라가지 않는다.
+  const held = dive.arm && (keys.has('e') || dive.touch) && currentTarget?.kind === 'surface';
+  if (!held) { dive.arm = false; dive.hold = 0; } else { dive.hold += dt; if (dive.hold >= DIVE_HOLD) { dive.arm = false; dive.hold = 0; endDive(); } }
   if (dive.air <= 0) endDive('🫧 숨이 차서 배로 올라왔어요');
+}
+// 물장구: 빈 물에서 E를 누를 때마다 보는 쪽으로 쭉 나아간다. 연타하면 그냥 헤엄칠 때보다 빠르다.
+function diveKick() {
+  dive.arm = true; dive.hold = 0;
+  if (dive.kickCd > 0) return;
+  dive.kickCd = 0.16; dive.kicks++;
+  const fx = Math.sin(P.facing); const fz = Math.cos(P.facing);
+  P.lunge = { vx: fx * 15, vz: fz * 15, t: 0.2 };
+  if (!P.onGround) P.vy = Math.max(P.vy, 0.6); // 가라앉지 않고 그 높이로 나아간다
+  const p = player.position;
+  burst(new THREE.Vector3(p.x - fx * 0.9, p.y + 0.9, p.z - fz * 0.9), '#dff6ff', 7, 2.6);
+  sfx.kick(dive.kicks);
 }
 function openClam(c) {
   if (!pearlReady(c.i)) return;
   if (!save.isles.pearl || save.isles.pearl.day !== save.day) save.isles.pearl = { day: save.day, got: [] };
   save.isles.pearl.got.push(c.i);
   const pos = new THREE.Vector3(c.x, c.y + 1, c.z);
-  sfx.pickup(); burst(pos, '#ffd8f0', 14, 4);
+  dive.combo = dive.comboT > 0 ? dive.combo + 1 : 1; dive.comboT = 14; // 이어서 열면 연속 보너스
+  const n = dive.combo;
+  sfx.pearl(n); burst(pos, '#ffd8f0', 14 + n * 4, 4 + n * 0.4);
+  c.pop = 1; // 뚜껑이 활짝 튀어 열렸다가 닫힌다
+  dive.kickCd = 0.4; // 조개를 연 바로 다음 연타에 휙 떠내려가지 않게
   addItem('진주', 1, true); gainXp(15, pos);
+  if (n >= 2) { addCoins(n * 5); floatText(pos.clone().setY(pos.y + 0.9), `🦪 ×${n} 연속! ✨+${n * 5}`, '#ffd8f0', 1.15); }
   if (save.isles.pearl.got.length === 8) { addCoins(120, pos); banner('🦪 진주를 다 모았어요!', '✨+120'); }
   renderHotbar(); persist();
 }
@@ -3043,8 +3067,8 @@ function abortVoyage() {
 const ISLE_LOOT = { reef: { coins: 180, item: '진주', xp: 120 }, reef2: { coins: 260, item: '달빛 조각', xp: 160 }, sky: { coins: 400, item: '달빛 조각', xp: 260 }, shroom: { coins: 60, item: '방울버섯', xp: 40 }, dune: { coins: 130, item: '모래 장미', xp: 90 }, wind: { coins: 220, item: '바람꽃', xp: 150 } }; // 어려운 섬일수록 보물이 크다
 const chestOpen = (c) => save.isles.chest[c.id] === save.day;
 function openIsleChest(c) {
-  if (chestOpen(c)) { sfx.fail(); toast('🎁 오늘은 이미 열었어요. 내일 다시 채워져요.'); return; }
-  save.isles.chest[c.id] = save.day;
+  if (chestOpen(c)) { if (elapsed - (c.openedAt ?? -9) < 2.5) return; sfx.fail(); toast('🎁 오늘은 이미 열었어요. 내일 다시 채워져요.'); return; } // 방금 연 상자를 연타해도 조용히
+  save.isles.chest[c.id] = save.day; c.openedAt = elapsed;
   const L = ISLE_LOOT[c.id];
   const pos = new THREE.Vector3(c.x, c.y + 1, c.z);
   sfx.chest(); burst(pos, '#ffd23f', 26, 6); shake = 0.2;
@@ -3058,7 +3082,7 @@ function openIsleChest(c) {
 function updateIsles(dt, night) {
   isles.update(elapsed, dt, night);
   isles.seaLoot.forEach((L, i) => { L.g.visible = seaLootReady(i); });
-  for (const c of isles.clams) { const ok = pearlReady(c.i); c.pearl.visible = ok; c.lid.rotation.x += ((ok ? -0.7 : -0.12) - c.lid.rotation.x) * Math.min(1, dt * 5); }
+  for (const c of isles.clams) { const ok = pearlReady(c.i); c.pearl.visible = ok; if (c.pop > 0) c.pop -= dt * 2.2; c.lid.rotation.x += ((ok ? -0.7 : c.pop > 0 ? -1.5 : -0.12) - c.lid.rotation.x) * Math.min(1, dt * (c.pop > 0 ? 14 : 5)); }
   for (const c of isles.chests) { const open = chestOpen(c); c.beam.visible = !open; c.lid.rotation.x += ((open ? -1.9 : 0) - c.lid.rotation.x) * Math.min(1, dt * 6); }
   villa.update(elapsed, dt, night, !villaDay('garden'));
   if (panelOpen('villaPanel')) { const p = lp(); const d = villa.doorPos; if (P.ride || P.area !== 'city' || Math.hypot(d.x - p.x, d.z - p.z) > 7) $('villaPanel').classList.add('hidden'); }
@@ -3269,7 +3293,7 @@ function nearestInteractable() {
       const d = Math.hypot(c.x - x, c.z - z);
       if (d < 2.6 && Math.abs(player.position.y - c.y) < 1.6) consider(d - 1.6, { kind: 'isleChest', chest: c, label: chestOpen(c) ? '🎁 내일 다시 채워져요' : '🎁 섬 보물 상자 열기' });
     }
-    if (dive.on) { consider(60, { kind: 'surface', label: '⬆ 배로 올라가기' }); for (const c of isles.clams) { const d = Math.hypot(c.x - x, c.z - z); if (d < 2.6 && Math.abs(player.position.y - c.y) < 3 && pearlReady(c.i)) consider(d - 1.6, { kind: 'clam', clam: c, label: '🦪 진주 조개 열기' }); } }
+    if (dive.on) { consider(60, { kind: 'surface', quiet: true, label: '⬆ 꾹 눌러 배로' }); for (const c of isles.clams) { const d = Math.hypot(c.x - x, c.z - z); if (d < 3.2 && Math.abs(player.position.y - c.y) < 3.5 && pearlReady(c.i)) consider(d - 2.4, { kind: 'clam', clam: c, pos: { x: c.x, y: c.y + 2, z: c.z }, label: '🦪 진주 조개 열기' }); } }
     if (player.position.y > SKY.y - 2 && overSky(x, z, 2)) { const d = Math.hypot(x - isles.skyPad.x, z - isles.skyPad.z); if (d < 4.5) consider(d - 2, { kind: 'planepad', label: '✈️ 비행기 타기' }); }
     for (const [id, g] of Object.entries(GATE_SPOT)) {
       const d = Math.hypot(x - g.x, z - g.z);
@@ -3357,7 +3381,7 @@ function interact() {
   else if (t.kind === 'planepad') startPlane('sky');
   else if (t.kind === 'planedock') endPlane(t.dock);
   else if (t.kind === 'dive') startDive();
-  else if (t.kind === 'surface') endDive();
+  else if (t.kind === 'surface') diveKick();
   else if (t.kind === 'clam') openClam(t.clam);
   else if (t.kind === 'planeland') { if (plane.auto) cancelAutoLand(); else startAutoLand(planeZoneNear(plane.x, plane.z), true); }
   else if (t.kind === 'parkour') startParkour();
@@ -5867,7 +5891,7 @@ function step(dt) {
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * (P.area === 'dungeon' ? 28 : 18));
   animateHumanoid(player, moving, dt, !P.onGround, { vy: P.vy, turn: P.spinT > 0 ? 0 : diff, roll: P.dashT > 0 ? Math.min(1, 1 - P.dashT / DASH_T) : null });
-  if (dive.on) swimPose(dt, moving);
+  if (dive.on) swimPose(dt, dive.kickCd > -0.2 ? 12 : moving);
   // 일하는 자세: 채집 중엔 계속 휘두르고 몸을 숙인다
   if (P.work) {
     const w = P.work;
@@ -5892,6 +5916,7 @@ function step(dt) {
     $('prompt').classList.remove('hidden');
     $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || t.kind === 'funleave' || (t.kind === 'isleChest' && chestOpen(t.chest)) || Boolean(t.quiet)); // 늘 하던 일은 작게
     setText('promptText', t.kind === 'node' ? `${t.label} (${isTouch ? '⚔️' : '클릭'})` : t.label);
+    const hf = t.kind === 'surface' && dive.hold > 0; $('prompt').classList.toggle('holdfill', hf); if (hf) $('prompt').style.setProperty('--hold', `${Math.min(100, Math.round(dive.hold / DIVE_HOLD * 100))}%`);
   } else $('prompt').classList.add('hidden');
   // E 안내는 화면 아래가 아니라 대상 머리 위에 말풍선으로 띄운다 (3D 표시 자리를 화면 좌표로 옮김)
   targetMark.visible = false;

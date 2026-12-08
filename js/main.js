@@ -131,6 +131,10 @@ const sellMul = () => 1 + 0.03 * (stat('cha') - 1);
 const payMul = () => 1 + 0.04 * (stat('cha') - 1);
 const totalScore = () => save.level + Object.values(save.stats).reduce((s, v) => s + v.lv, 0);
 const xpNeed = () => 30 + (save.level - 1) * 35;
+// v5.11 던전 레벨 차이: 몬스터 체력·공격은 던전 Lv에 따라 가파르게 (Lv1은 그대로, Lv20은 체력 약 37배·공격 약 6.6배)
+// 장비를 잘 갖춘 내 공격력이 Lv1→20 동안 약 20배 자라서, 예전 배율(최대 7.6배)로는 높은 던전일수록 한두 방에 녹았다
+const monHpScale = (lv) => 1 + 0.45 * (lv - 1) + 0.075 * (lv - 1) ** 2;
+const monDmgScale = (lv) => 1 + 0.18 * (lv - 1) + 0.006 * (lv - 1) ** 2;
 
 // ================= 렌더러 =================
 const canvas = $('scene');
@@ -1281,7 +1285,7 @@ function basePower() {
   return Math.round(atk * 3 + (maxHp() * 0.5) / (1 - armorDef()) + stat('agi') * 2);
 }
 // 던전마다 권장 전투력 (그 레벨쯤 장비·능력치를 갖췄을 때)
-function recPower(lv) { return Math.round(60 + (lv - 1) * 27); }
+function recPower(lv) { return Math.round(60 + 22 * (lv - 1) + 1.1 * (lv - 1) ** 2); }
 let shownPow = 0;
 function updatePowerHud() {
   const pw = basePower();
@@ -3539,15 +3543,18 @@ function spawnMonster(spec, x, z, opts = {}) {
   const u = m.userData;
   const base = MON_BASE[u.kind] ?? MON_BASE.slime; const v = MON_VAR[spec] ?? {};
   const tier = opts.tier ?? D.T.tier;
+  const lv = opts.lv ?? D.T.lv;
+  const hs = monHpScale(lv); const ds = monDmgScale(lv); const rs = Math.sqrt(tier * hs); // 오래 걸리는 만큼 별조각도 더 (경험치는 그대로)
   const boss = Boolean(v.boss ?? base.boss);
   const fl = boss ? 1 : 1 + 0.4 * (run.floor - 1);
   Object.assign(u, {
     name: v.name ?? base.name, boss, ai: v.ai ?? base.ai, spore: Boolean(base.spore), summon: v.summon ?? null, burstShot: Boolean(v.burst), lava: Boolean(v.lava),
-    maxHp: Math.max(4, Math.round(base.hp * (v.hp ?? 1) * tier * fl)),
-    dmg: Math.max(1, Math.round(base.dmg * (v.dmg ?? 1) * (0.6 + 0.4 * tier) * (boss ? 1 : 1 + 0.25 * (run.floor - 1)))),
+    maxHp: Math.max(4, Math.round(base.hp * (v.hp ?? 1) * hs * fl)),
+    dmg: Math.max(1, Math.round(base.dmg * (v.dmg ?? 1) * ds * (boss ? 1 : 1 + 0.25 * (run.floor - 1)))),
     speed: base.speed * (v.speed ?? 1) * (1 + 0.03 * (tier - 1)),
     xp: Math.max(1, Math.round(base.xp * (v.xp ?? 1) * tier * (boss ? 1 : 1 + 0.2 * (run.floor - 1)))),
-    coin: Math.max(1, Math.round(base.coin * (v.coin ?? 1) * tier)),
+    coin: Math.max(1, Math.round(base.coin * (v.coin ?? 1) * rs)),
+    lv,
     home: new THREE.Vector3(x, 0, z), wander: Math.random() * 4, dir: 0, state: 'idle', timer: 0, flash: 0, kb: new THREE.Vector3(),
     cdT: 1 + Math.random() * 2, strafe: Math.random() < 0.5 ? 1 : -1, aggro: Boolean(opts.aggro), sumT: 5, shots: 0, squash: 0, phase: 1, tf: 1, air: 0, inv: 0,
   });
@@ -3849,7 +3856,7 @@ function updatePit(dt) {
   const hits = C.update(elapsed, dt, { px: x, pz: z, py: y, plat: P.plat });
   for (const h of hits) {
     if (save.hp <= 0 || fading) break;
-    P.hurtCd = 0; hurt(Math.max(2, Math.round((3 + 2 * D.T.tier) * h.dmg)), new THREE.Vector3(h.fx + DUNGEON_X, y, h.fz));
+    P.hurtCd = 0; hurt(Math.max(2, Math.round(5 * monDmgScale(D.T.lv) * h.dmg)), new THREE.Vector3(h.fx + DUNGEON_X, y, h.fz));
     if (h.kind === 'spin') { P.vy = 7; P.vx *= 0.3; P.vz *= 0.3; }
     burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), h.kind === 'fire' ? '#ff8a2a' : '#ffffff', 10, 5);
   }
@@ -4164,11 +4171,11 @@ function updateArena(dt) {
     return;
   }
   A.wave += 1; A.timer = 2.2;
-  const tier = 0.7 + save.level * 0.13;
+  const tier = 0.7 + save.level * 0.13; const lv = 1 + (save.level - 1) * 0.6; // 대련 상대는 내 레벨을 따라온다
   const pool = D.T.mobs.map((mm) => mm[0]);
   for (let i = 0; i < 2 + A.wave; i++) {
     const a = Math.random() * Math.PI * 2; const d = 9 + Math.random() * 4;
-    spawnMonster(pick(pool), Math.cos(a) * d, Math.sin(a) * d, { tier, aggro: true });
+    spawnMonster(pick(pool), Math.cos(a) * d, Math.sin(a) * d, { tier, lv, aggro: true });
   }
   banner(`🥋 ${A.wave}/${A.total}`, A.wave === A.total ? '마지막!' : '');
   updateDunHud();
@@ -6066,8 +6073,8 @@ function step(dt) {
       const h = D.hazards[i];
       if (h.temp) { h.life -= dt; h.mesh.material.opacity = Math.min(0.6, h.life * 0.6); if (h.life <= 0) { dungeon.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); D.hazards.splice(i, 1); continue; } }
       if (Math.hypot(lx - h.x, lz - h.z) < h.r && player.position.y < 0.5) {
-        if (h.kind === 'lava') { if (P.hazCd <= 0) { P.hazCd = 0.7; hurt(Math.round(5 * (0.6 + 0.4 * D.T.tier))); burst(player.position.clone(), '#ff7a1a', 8, 4); } }
-        else { P.slow = 0.4; if (P.hazCd <= 0) { P.hazCd = 1; hurt(Math.round(2 * (0.6 + 0.4 * D.T.tier))); burst(player.position.clone(), '#8aff5a', 6, 3); } }
+        if (h.kind === 'lava') { if (P.hazCd <= 0) { P.hazCd = 0.7; hurt(Math.round(5 * monDmgScale(D.T.lv))); burst(player.position.clone(), '#ff7a1a', 8, 4); } }
+        else { P.slow = 0.4; if (P.hazCd <= 0) { P.hazCd = 1; hurt(Math.round(2 * monDmgScale(D.T.lv))); burst(player.position.clone(), '#8aff5a', 6, 3); } }
       }
     }
     D.update(elapsed);

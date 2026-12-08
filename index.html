@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=5.7">
+  <link rel="stylesheet" href="style.css?v=5.8">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -31,6 +31,8 @@
   </div>
   <div id="dunHud" class="dun-hud hidden"></div>
   <div id="comboHud" class="combo-hud hidden"></div>
+  <!-- v5.8 부스터 연료: 배·비행기에서 쓰는 중이거나 다시 차는 동안에만 탈것 아래에 뜬다 -->
+  <div id="boostBar" class="boost-bar hidden"><span>🚀</span><div class="boost-track"><div id="boostFill" class="boost-fill"></div></div></div>
   <div id="bossBar" class="boss-bar hidden"><span id="bossName"></span><div class="meter"><div id="bossFill" class="fill hp"></div><i class="tick" style="left:66%"></i><i class="tick" style="left:33%"></i></div></div>
   <!-- 왼쪽 알림 칩: 배달, 파쿠르, 길 안내, 화면 고정 -->
   <div id="chips" class="chips">
@@ -290,7 +292,7 @@
       <details id="keysBox" class="keys-box">
         <summary>⌨️ 조작 키 보기</summary>
         <div class="keys-grid keys-pc">
-          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</div><div><kbd>Shift</kbd> 달리기</div>
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</div><div><kbd>Shift</kbd> 달리기 · 배·비행기 🚀 부스터</div>
           <div><kbd>Space</kbd> 점프</div><div><kbd>E</kbd> 말 걸기·들어가기·타기</div>
           <div>클릭 · <kbd>F</kbd> 공격·채집</div><div><kbd>Q</kbd> 구르기</div>
           <div>클릭 3번: 3단 콤보</div><div>꾹 눌렀다 떼기: 모아 베기</div>
@@ -308,7 +310,7 @@
           <div>⚔️ 공격·채집</div><div>⤴ 점프</div>
           <div>⚔️ 꾹: 모아 베기</div><div>⤴ 뒤 ⚔️: 내려찍기</div>
           <div>✋ 말 걸기·들어가기·타기</div><div>💨 구르기</div>
-          <div>🏃 계속 달리기</div><div>🔒 화면 고정</div>
+          <div>🏃 계속 달리기 · 탈것에서는 🚀 부스터(꾹)</div><div>🔒 화면 고정</div>
           <div>🌀 ✨ 배운 기술</div><div>🎒 가방·메뉴 (화면 맨 아래)</div>
           <div>미니맵: 큰 지도</div><div>📜 미션: 접기·펴기</div>
         </div>
@@ -322,6 +324,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=5.7"></script>
+  <script type="module" src="js/main.js?v=5.8"></script>
 </body>
 </html>

@@ -4,11 +4,11 @@ import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeT
 import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
-  trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.7';
+  trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
+} from './world.js?v=5.8';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=5.7';
+import { buildDungeon } from './dungeons.js?v=5.8';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -16,18 +16,18 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.7';
-import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.7';
-import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.7';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.7';
+} from './data.js?v=5.8';
+import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.8';
+import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.8';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.8';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.7';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.7';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.8';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.8';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -223,7 +223,7 @@ function natureFree(x, z, pad = 1, maxH = 13) {
   if (inCity(x, z, 4 + pad)) return false;
   if (trailDist(x, z) < 2.8 + pad) return false;
   if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.6 + pad) return false;
-  if (inFarm(x, z) || inRect(x, z, PIER, 3)) return false;
+  if (inFarm(x, z) || HARBORS.some((H) => inRect(x, z, H.dock, 3))) return false;
   for (const g of Object.values(GATES)) if (Math.hypot(x - g.x, z - g.z) < 11 + pad) return false;
   if (Math.hypot(x - 46.5, z - 54) < 10 || Math.hypot(x - 2.5, z - 44) < 5 + pad) return false;
   for (const s of Object.values(SPOTS)) if (Math.hypot(x - s.x, z - s.z) < 3.5 + pad) return false;
@@ -517,15 +517,15 @@ const pinBeacon = makeBeacon('#4ab8ff', '📍'); // 내가 지도에서 고른 �
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 가까우면 곧장, 멀면 도로망을 따라가는 길을 점 목록으로
 function planRoute(ax, az, bx, bz) {
-  const dockOf = (id) => (id === 'main' ? ALL_DOCKS[0] : islandById(id)) ?? ALL_DOCKS[0];
+  const dockOf = (id, x, z) => (id === 'main' ? nearestHarbor(x, z) : islandById(id)) ?? HARBOR; // 큰 섬은 가장 가까운 항구
   if (P.ride === 'plane' && plane.air) return [[ax, az], [bx, bz]];
   if (P.ride === 'sail' || P.ride === 'plane') { // 바다 위: 땅이 목적지면 그 섬 부두로, 큰 섬은 돌아서
-    if (heightAt(bx, bz) >= SEA_Y - 0.7) { const D = dockOf(landOf(bx, bz)); bx = D.boat.x; bz = D.boat.z; }
+    if (heightAt(bx, bz) >= SEA_Y - 0.7) { const D = dockOf(landOf(bx, bz), bx, bz); bx = D.boat.x; bz = D.boat.z; }
     return seaPath(ax, az, bx, bz);
   }
   if (dive.on || player.position.y > SKY.y - 3) return [[ax, az], [bx, bz]];
-  if (heightAt(bx, bz) < SEA_Y - 0.3) { const D = dockOf(landOf(ax, az)); bx = D.land.x; bz = D.land.z; } // 바다·하늘이 목적지면 우선 배 타는 곳으로
-  { const la = landOf(ax, az); if (la !== landOf(bx, bz)) { const D = la === 'main' ? HARBOR : islandById(la); bx = D.land.x; bz = D.land.z; } } // 다른 섬이면 우선 배 타는 곳으로
+  if (heightAt(bx, bz) < SEA_Y - 0.3 && !onDock(bx, bz)) { const D = dockOf(landOf(ax, az), ax, az); bx = D.land.x; bz = D.land.z; } // 바다·하늘이 목적지면 우선 배 타는 곳으로
+  { const la = landOf(ax, az); if (la !== landOf(bx, bz)) { const D = dockOf(la, ax, az); bx = D.land.x; bz = D.land.z; } } // 다른 섬이면 우선 배 타는 곳으로
   const direct = Math.hypot(bx - ax, bz - az);
   const straight = [[ax, az], [bx, bz]];
   if (direct < 14 || (!inCity(ax, az, 8) && !inCity(bx, bz, 8) && direct < 70)) return straight;
@@ -1115,7 +1115,7 @@ function objWhere(o) {
   if (w.dungeon) return gateWhere(w.dungeon);
   if (w.place && PLACES[w.place]) { const p = PLACES[w.place]; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
   if (w.spot) { const sp = SPOT_BY_ID[w.spot]; return { x: sp.x, z: sp.z, name: sp.name, emoji: sp.emoji }; }
-  if (w.harbor) return { x: HARBOR.land.x, z: HARBOR.land.z, name: HARBOR.name, emoji: '⛵' };
+  if (w.harbor) { const p = lp(); const H = nearestHarbor(p.x, p.z); return { x: H.land.x, z: H.land.z, name: H.name, emoji: '⛵' }; } // 가장 가까운 항구
   if (w.find) { const it = finderList().find((i) => i.name === w.find); if (!it) return null; const pp = it.track ? it.track() : it; return { x: pp.x, z: pp.z, name: it.name, emoji: it.emoji, track: it.track }; }
   if (w.npc) { const n = residents.list.find((r) => r.id === w.npc); return n ? { x: n.x, z: n.z, name: n.name, emoji: n.emoji, track: () => n } : null; }
   if (w.npcAny) return nearestNpc();
@@ -1131,8 +1131,9 @@ function questTarget(q = currentQuest()) {
   if (q.type === 'meet' || q.type === 'friends') return nearestNpc((n) => (q.type === 'meet' && save.met.includes(n.id)) || (q.type === 'friends' && save.npcs[n.id].friendship >= 4));
   if (q.type === 'gather') return nearestNode(q.target === '돌' ? 'rock' : 'tree');
   if (q.type === 'build' || q.type === 'buildCustom') return { x: 36, z: 14, name: '내 집터', emoji: '🔨' };
-  if (q.type === 'island' || q.type === 'isleChest') return { x: HARBOR.land.x, z: HARBOR.land.z, name: HARBOR.name, emoji: '⛵' };
-  if (q.type === 'villa') { const d = villa.doorPos; return landOf(x, z) === VILLA_ISLE ? { x: d.x, z: d.z, name: '내 별장', emoji: '🏝️' } : { x: HARBOR.land.x, z: HARBOR.land.z, name: `${HARBOR.name} → 🏝️ ${VILLA_I.name}`, emoji: '⛵' }; }
+  const H = nearestHarbor(x, z);
+  if (q.type === 'island' || q.type === 'isleChest') return { x: H.land.x, z: H.land.z, name: H.name, emoji: '⛵' };
+  if (q.type === 'villa') { const d = villa.doorPos; return landOf(x, z) === VILLA_ISLE ? { x: d.x, z: d.z, name: '내 별장', emoji: '🏝️' } : { x: H.land.x, z: H.land.z, name: `${H.name} → 🏝️ ${VILLA_I.name}`, emoji: '⛵' }; }
   if (q.type === 'learn') { const p = PLACES.dojo; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
   return null;
 }
@@ -2188,7 +2189,8 @@ document.addEventListener('mousemove', (e) => {
 function setAutoRun(on) { autoRun = on; $('runBtn').classList.toggle('on', on); $('tRun').classList.toggle('on', on); }
 $('runBtn').addEventListener('click', () => setAutoRun(!autoRun));
 $('camBtn').addEventListener('click', toggleCamLock);
-$('tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); setAutoRun(!autoRun); });
+$('tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); if (boostable()) { sfx.unlock(); BOOST.held = true; } else setAutoRun(!autoRun); }); // 탈것에서는 꾹 누르는 🚀 부스터
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('tRun').addEventListener(ev, () => { BOOST.held = false; });
 $('tCam').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamLock(); });
 canvas.addEventListener('wheel', (e) => {
   if (ghost) { rotateGhost(e.deltaY > 0 ? -1 : 1, STEP5); return; } // 짓는 중에는 휠이 건물을 5°씩 돌린다
@@ -2284,7 +2286,8 @@ function clampDungeon(x, z, pad) {
 function resolveCollisions(pos, prevX, prevZ) {
   let x = pos.x - ox(); let z = pos.z;
   [x, z] = pushOut(x, z, 0.45, colliders[P.area], false, pos.y);
-  if (P.area === 'city') {
+  if (P.area === 'city' && dive.on) { /* v5.8 잠수 중: 물속을 마음대로 헤엄친다 (산호 바다 둘레는 diveStep이 막는다) */ }
+  else if (P.area === 'city') {
     const d = Math.hypot(x, z); const lim = WORLD_R + 4;
     if (d > lim && !nearIsland(x, z)) { x *= lim / d; z *= lim / d; }
     if (!onDock(x, z) && heightAt(x, z) < SEA_Y - 0.3) { x = prevX; z = prevZ; } // 깊은 물은 못 들어간다
@@ -2338,7 +2341,7 @@ function driveCar(dt, mx, mz) {
   }
   const dr = Math.hypot(x, z); const lim = WORLD_R + 2;
   if (dr > lim) { x *= lim / dr; z *= lim / dr; }
-  if (!inRect(x, z, PIER) && heightAt(x, z) < SEA_Y + 0.05) { x = px; z = pz; car.v *= -0.25; } // 물에는 못 들어간다
+  if (!onDock(x, z) && heightAt(x, z) < SEA_Y + 0.05) { x = px; z = pz; car.v *= -0.25; } // 물에는 못 들어간다
   const push = Math.hypot(x - tx, z - tz);
   if (push > 0.02) {
     if (Math.abs(car.v) > 10 && push > 0.14) { shake = 0.3; sfx.land(); burst(new THREE.Vector3(x, car.mesh.position.y + 0.8, z), '#ffe68a', 6, 4); }
@@ -2422,20 +2425,30 @@ function nearDock(x, z) {
 function openFerry(D) { ferryFrom = D; sfx.door(); togglePanel('ferryPanel', true); }
 function renderFerry() {
   const D = ferryFrom; if (!D) return;
-  setText('ferryTitle', D.id === 'main' ? '⛵ 반딧불 항구' : `⛵ ${D.name} 부두`);
+  setText('ferryTitle', D.main ? `⛵ ${D.name}` : `⛵ ${D.name} 부두`);
   const body = $('ferryBody'); body.replaceChildren();
   body.appendChild(itemRow({ icon: '🚤', name: '배 직접 몰기', desc: '어느 섬이든 · 바다 보물 · 부표 레이스', right: '⛵', onClick: () => startSail(D) }));
   body.appendChild(itemRow({ icon: '✈️', name: '비행기 조종하기', desc: `어디든 날아가요 · ${SKY.emoji} ${SKY.name} ${'⭐'.repeat(SKY.stars)}`, right: '🛫', onClick: () => startPlane(D) }));
-  for (const T of [...ALL_DOCKS].sort((p, q) => (p.stars ?? 0) - (q.stars ?? 0))) { // 쉬운 섬부터
-    if (T.id === D.id) continue;
-    const seen = T.id === 'main' || save.isles.seen.includes(T.id);
-    const secs = Math.round(voyagePath(D, T).getLength() / SAIL_SPEED);
+  // 큰 섬 항구들은 한 줄짜리 작은 단추로 (목록이 길어지지 않게). 섬에서는 돌아가는 줄이 맨 위, 큰 섬에서는 맨 아래
+  const secsTo = (T) => Math.round(voyagePath(D, T).getLength() / SAIL_SPEED);
+  const ports = el('div', 'port-row');
+  ports.appendChild(el('span', 'port-label', D.main ? '⚓ 다른 항구' : '🏙️ 반딧불 시'));
+  for (const { T, secs } of HARBORS.filter((T) => T.id !== D.id).map((T) => ({ T, secs: secsTo(T) })).sort((p, q) => p.secs - q.secs)) {
+    const pb = el('button', 'port-btn'); pb.type = 'button'; pb.title = `${T.name} · 큰 섬 ${T.side}`;
+    pb.append(el('b', '', T.side), el('span', '', `${secs}초`));
+    pb.addEventListener('click', () => startVoyage(D, T));
+    ports.appendChild(pb);
+  }
+  if (!D.main) body.appendChild(ports);
+  for (const T of ISLANDS.filter((I) => I.id !== D.id).sort((p, q) => (p.stars ?? 0) - (q.stars ?? 0))) { // 쉬운 섬부터
+    const seen = save.isles.seen.includes(T.id);
     body.appendChild(itemRow({
-      icon: T.id === 'main' ? '🏙️' : T.emoji, name: T.id === 'main' ? '반딧불 시로 돌아가기' : `${T.name}${seen ? '' : ' ❔'}`,
-      desc: T.id === 'main' ? '큰 섬 남쪽 항구' : !T.stars ? T.desc : `${'⭐'.repeat(T.stars)} Lv ${T.lv}${save.level < T.lv ? ' ⚠️' : ''} · ${T.desc.split(' · ')[0]}`, right: `${secs}초`,
+      icon: T.emoji, name: `${T.name}${seen ? '' : ' ❔'}`,
+      desc: !T.stars ? T.desc : `${'⭐'.repeat(T.stars)} Lv ${T.lv}${save.level < T.lv ? ' ⚠️' : ''} · ${T.desc.split(' · ')[0]}`, right: `${secsTo(T)}초`,
       onClick: () => startVoyage(D, T),
     }));
   }
+  if (D.main) body.appendChild(ports);
   body.appendChild(el('p', 'hint', isTouch ? '배는 공짜! 가는 동안 ⏩를 누르면 빨리 가요.' : '배는 공짜! 가는 동안 E를 누르면 빨리 가요.'));
 }
 function startVoyage(from, to) {
@@ -2492,7 +2505,7 @@ function arriveAt(to) {
   const L = to.land; const face = to.boat.yaw + Math.PI;
   player.position.set(L.x, heightAt(L.x, L.z), L.z);
   P.facing = face; player.rotation.y = face; cam.yaw = face; P.snapCam = true; P.onGround = true;
-  if (to.id === 'main') banner('⚓ 반딧불 항구', '반딧불 시에 돌아왔어요');
+  if (to.main) banner(`⚓ ${to.name}`, to.id === 'main' ? '반딧불 시에 돌아왔어요' : `반딧불 시 ${to.side} 바닷가`);
   else if (!save.isles.seen.includes(to.id)) {
     save.isles.seen.push(to.id);
     sfx.quest(); banner(`${to.emoji} ${to.name}`, to.stars ? `새 섬 발견! · 난이도 ${'⭐'.repeat(to.stars)} (던전 Lv ${to.lv})` : `새 섬 발견! · ${to.desc}`);
@@ -2515,13 +2528,16 @@ function startSail(from) {
   const b = isles.sailBoat; b.visible = true; b.rotation.set(0, sail.yaw, 0); b.position.set(sail.x, SEA_Y + 0.1, sail.z);
   cam.yaw = sail.yaw;
   sfx.bell();
-  toast(isTouch ? '⛵ 조이스틱으로 배를 몰아요. 부두 가까이에서 ✋로 내려요.' : '⛵ W·S 속도, A·D 방향 · 부두 가까이에서 E로 내려요');
+  toast(isTouch ? '⛵ 조이스틱으로 배를 몰아요. 🚀를 꾹 누르면 부스터!' : '⛵ W·S 속도, A·D 방향 · Shift 꾹 = 🚀 부스터 · 부두 가까이에서 E로 내려요');
   sailMove(0.016, 0, 0);
 }
 const sailOk = (x, z) => Math.hypot(x, z) < 380 && heightAt(x, z) < SEA_Y - 0.7 && !onDock(x, z);
 function sailMove(dt, mx, mz) {
-  if (mz > 0.1) sail.v += 9 * mz * dt; else if (mz < -0.1) sail.v += (sail.v > 0 ? 14 : 5) * mz * dt; else sail.v -= Math.sign(sail.v) * Math.min(Math.abs(sail.v), 3 * dt);
-  sail.v = Math.max(-5, Math.min(SAIL_TOP, sail.v));
+  const bo = BOOST.on; const top = bo ? SAIL_BOOST : SAIL_TOP;
+  if (mz > 0.1) { if (sail.v < SAIL_TOP) sail.v = Math.min(SAIL_TOP, sail.v + 9 * mz * dt); } else if (mz < -0.1) sail.v += (sail.v > 0 ? 14 : 5) * mz * dt; else sail.v -= Math.sign(sail.v) * Math.min(Math.abs(sail.v), 3 * dt);
+  if (bo) sail.v = Math.max(sail.v, Math.min(top, sail.v + 30 * dt)); // 부스터: 앞으로 확 밀어 준다
+  else if (sail.v > top) sail.v = Math.max(top, sail.v - 14 * dt); // 부스터가 끝나면 천천히 원래 속도로
+  sail.v = Math.max(-5, sail.v);
   sail.steer += (Math.max(-1, Math.min(1, mx)) - sail.steer) * Math.min(1, dt * 4);
   sail.yaw += sail.steer * (1.1 - Math.min(0.5, Math.abs(sail.v) / 40)) * Math.max(-1, Math.min(1, sail.v / 4 + 0.25 * Math.sign(sail.v))) * dt;
   const nx = sail.x + Math.sin(sail.yaw) * sail.v * dt; const nz = sail.z + Math.cos(sail.yaw) * sail.v * dt;
@@ -2532,13 +2548,13 @@ function sailMove(dt, mx, mz) {
   b.position.set(sail.x, SEA_Y + 0.1 + Math.sin(elapsed * 2.1) * 0.09, sail.z);
   b.rotation.y = sail.yaw;
   b.rotation.z += ((-sail.steer * Math.min(1, Math.abs(sail.v) / 10) * 0.12) + Math.sin(elapsed * 1.6) * 0.03 - b.rotation.z) * Math.min(1, dt * 3);
-  b.rotation.x = Math.sin(elapsed * 1.3) * 0.03 - Math.min(0.08, Math.max(0, sail.v) * 0.004);
+  b.rotation.x += (Math.sin(elapsed * 1.3) * 0.03 - Math.min(0.15, Math.max(0, sail.v) * 0.004) - b.rotation.x) * Math.min(1, dt * 5); // 빠를수록 뱃머리가 들린다
   if (b.userData.flag) b.userData.flag.rotation.y = Math.sin(elapsed * 9) * 0.25 + 0.4;
   const [x, z] = toWorld(b.position, b.rotation.y, 0, 1.6);
   player.position.set(x, b.position.y + 0.62, z);
   player.rotation.y = sail.yaw; P.facing = sail.yaw; P.vy = 0; P.vx = 0; P.vz = 0; P.onGround = true;
   animateHumanoid(player, 0, dt, false);
-  if (Math.abs(sail.v) > 4 && Math.random() < dt * 22) { const side = Math.random() < 0.5 ? -1 : 1; const [wx, wz] = toWorld(b.position, b.rotation.y, side * 1.3, 2.2); burst(new THREE.Vector3(wx, SEA_Y + 0.3, wz), '#ffffff', 2, 2.5); }
+  if (Math.abs(sail.v) > 4 && Math.random() < dt * (bo ? 60 : 22)) { const side = Math.random() < 0.5 ? -1 : 1; const [wx, wz] = toWorld(b.position, b.rotation.y, side * 1.3, 2.2); burst(new THREE.Vector3(wx, SEA_Y + 0.3, wz), '#ffffff', 2, 2.5); }
   if (!camLock && Math.abs(sail.v) > 1) { let d = sail.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 2); }
   seaLootCheck(); raceStep(dt);
 }
@@ -2560,7 +2576,7 @@ function abortSail() {
 // ================= 비행기 직접 조종 (물에서 떠올라 하늘섬까지) =================
 // 앞으로 밀면 속도가 붙어 떠오르고, 하늘에서는 앞=올라가기, 뒤=내려가기. 물에 내려앉아 부두 가까이에서 내린다.
 const SEA_BG = new THREE.Color('#0b6a8a');
-const plane = { from: null, x: 0, y: 0, z: 0, yaw: 0, v: 0, vy: 0, steer: 0, air: false, auto: null, autoT: 0, skip: new Set(), done: false };
+const plane = { from: null, x: 0, y: 0, z: 0, yaw: 0, v: 0, vy: 0, steer: 0, air: false, airT: 0, auto: null, autoT: 0, skip: new Set(), done: false };
 const PLANE_TOP = 30; const PLANE_LIFT = 17; const PLANE_CEIL = 120;
 const overSky = (x, z, pad = 0) => Math.hypot(x - SKY.x, z - SKY.z) < SKY.r + pad;
 // 착륙 지점: 부두 배 옆의 빈 물 위 (이륙할 때 서는 자리와 같다)
@@ -2576,24 +2592,22 @@ function planeSpot(D) {
 let landZones = null;
 function planeZones() {
   if (landZones) return landZones;
-  const hs = planeSpot(HARBOR);
-  landZones = [{ id: 'main', name: '반딧불 항구', emoji: '⚓', x: 0, z: 0, r: WORLD_R + 15, sx: hs.x, sz: hs.z, dock: HARBOR }];
+  // 큰 섬은 항구마다 착륙 지점이 있다 (구역은 같고, 가장 가까운 항구에 내린다)
+  landZones = HARBORS.map((H) => { const hs = planeSpot(H); return { id: 'main', name: H.name, emoji: '⚓', x: 0, z: 0, r: WORLD_R + 15, sx: hs.x, sz: hs.z, dock: H }; });
   for (const I of ISLANDS) { const sp = planeSpot(I); landZones.push({ id: I.id, name: I.name, emoji: I.emoji, x: I.x, z: I.z, r: I.r + 25, sx: sp.x, sz: sp.z, dock: I }); }
   landZones.push({ id: 'sky', name: SKY.name, emoji: SKY.emoji, x: SKY.x, z: SKY.z, r: SKY.r + 40, sx: isles.skyPad.x, sz: isles.skyPad.z, sky: true });
   return landZones;
 }
 const zoneDist = (Z, x, z) => Math.hypot(Z.x - x, Z.z - z);
 const spotDist = (Z, x, z) => Math.hypot(Z.sx - x, Z.sz - z);
-function planeZoneAt(x, z, skip) { // 지금 들어와 있는 구역 (여러 곳이면 착륙 지점이 가까운 쪽)
+function planeZoneAt(x, z, skip, pad = 0) { // 지금 들어와 있는 구역 (여러 곳이면 착륙 지점이 가까운 쪽)
   let best = null; let bd = 1e9;
-  for (const Z of planeZones()) { if (skip.has(Z.id) || zoneDist(Z, x, z) > Z.r) continue; const d = spotDist(Z, x, z); if (d < bd) { bd = d; best = Z; } }
+  for (const Z of planeZones()) { if (skip?.has(Z.id) || zoneDist(Z, x, z) > Z.r + pad) continue; const d = spotDist(Z, x, z); if (d < bd) { bd = d; best = Z; } }
   return best;
 }
-function nearestPlaneZone(x, z) { // 🛬 단추: 어디서든 가장 가까운 착륙 지점
-  let best = null; let bd = 1e9;
-  for (const Z of planeZones()) { const d = spotDist(Z, x, z); if (d < bd) { bd = d; best = Z; } }
-  return best;
-}
+// 🛬 말풍선(E): 섬 근처(착륙 구역 안이나 바로 옆)에 있을 때만 뜬다. 먼바다 위에서는 안 뜬다 (v5.8)
+const LAND_PAD = 12;
+const planeZoneNear = (x, z) => planeZoneAt(x, z, null, LAND_PAD);
 function startAutoLand(Z, byHand) {
   const A = plane; if (!Z || P.ride !== 'plane' || !A.air || A.done) return;
   A.auto = Z; A.autoT = 0; A.skip.delete(Z.id);
@@ -2684,7 +2698,7 @@ function startPlane(from) {
   if (pk.on) endParkour('✈️ 비행기를 타서 파쿠르를 그만뒀어요.');
   const sky = from === 'sky';
   // 출발한 섬은 한 번 벗어났다 돌아와야 자동 착륙한다 (뜨자마자 다시 내리지 않게)
-  const st = { v: 0, vy: 0, steer: 0, air: false, auto: null, autoT: 0, done: false, skip: new Set([sky ? 'sky' : from.id]) };
+  const st = { v: 0, vy: 0, steer: 0, air: false, auto: null, autoT: 0, done: false, skip: new Set([sky ? 'sky' : from.main ? 'main' : from.id]) };
   if (sky) Object.assign(plane, st, { from, x: isles.skyPad.x, y: SKY.y + 0.75, z: isles.skyPad.z, yaw: Math.PI / 2 });
   else { const sp = planeSpot(from); Object.assign(plane, st, { from, x: sp.x, y: SEA_Y + 0.55, z: sp.z, yaw: from.boat.yaw }); } // 배 옆 물 위에서 출발
   P.ride = 'plane'; P.work = null; P.dashT = 0; P.plat = null; P.vy = 0;
@@ -2692,21 +2706,24 @@ function startPlane(from) {
   const b = isles.skyPlane; b.visible = true;
   cam.yaw = plane.yaw;
   sfx.bell();
-  toast(isTouch ? '✈️ 앞으로 밀면 떠올라요. 섬 근처에 가면 알아서 착륙해요!' : '✈️ W로 달리면 떠올라요 · W=위로, S=아래로 · 섬 근처에 가면 알아서 착륙해요');
+  toast(isTouch ? '✈️ 앞으로 밀면 떠올라요. 🚀를 꾹 누르면 부스터! 섬 근처에 가면 알아서 착륙해요.' : '✈️ W로 달리면 떠올라요 · W=위로, S=아래로 · Shift 꾹 = 🚀 부스터 · 섬 근처에 가면 알아서 착륙해요');
   planeMove(0.016, 0, 0);
 }
 function planeMove(dt, mx, mz) {
-  const A = plane;
+  const A = plane; const bo = BOOST.on;
   if (A.done) { mx = 0; mz = 0; } // 내려앉아 부두로 옮겨 가는 중
   if (A.air && !A.done) {
     if (A.skip.size) for (const Zs of planeZones()) if (A.skip.has(Zs.id) && zoneDist(Zs, A.x, A.z) > Zs.r + 35) A.skip.delete(Zs.id); // 멀리 벗어나면 다시 자동 착륙 대상
-    if (!A.auto) { const Zn = planeZoneAt(A.x, A.z, A.skip); if (Zn) startAutoLand(Zn, false); }
-  }
+    A.airT += dt;
+    // 뜨자마자(5초 안에) 닿는 옆 섬은 자동으로 붙잡지 않는다 (서쪽 항구 바로 앞이 놀이섬). 그 섬은 E로 내리거나, 벗어났다 다시 오면 자동 착륙
+    if (!A.auto) { const Zn = planeZoneAt(A.x, A.z, A.skip); if (Zn) { if (A.airT < 5) A.skip.add(Zn.id); else startAutoLand(Zn, false); } }
+  } else A.airT = 0;
   if (!(A.air && A.auto)) A.steer += (Math.max(-1, Math.min(1, mx)) - A.steer) * Math.min(1, dt * 4);
   const onSky = !A.air && A.y > SKY.y - 1;
   if (A.air && A.auto) { if (!autoLandStep(dt)) { if (P.ride !== 'plane') return; } }
   else if (!A.air) { // 물 위 (또는 하늘섬 위): 달려서 속도를 붙인다
-    if (mz > 0.1) A.v += 11 * mz * dt; else if (mz < -0.1) A.v += (A.v > 0 ? 24 : 5) * mz * dt; else A.v -= Math.sign(A.v) * Math.min(Math.abs(A.v), 9 * dt); // 손을 떼면 금방 선다
+    if (mz > 0.1) A.v += 11 * mz * dt; else if (mz < -0.1) A.v += (A.v > 0 ? 24 : 5) * mz * dt; else if (!bo) A.v -= Math.sign(A.v) * Math.min(Math.abs(A.v), 9 * dt); // 손을 떼면 금방 선다
+    if (bo) A.v += 26 * dt; // 부스터: 물 위에서도 금방 속도가 붙어 떠오른다
     A.v = Math.max(-4, Math.min(PLANE_TOP, A.v));
     A.yaw += A.steer * 1.2 * Math.max(-1, Math.min(1, A.v / 4 + 0.3 * Math.sign(A.v || 1))) * dt;
     const nx = A.x + Math.sin(A.yaw) * A.v * dt; const nz = A.z + Math.cos(A.yaw) * A.v * dt;
@@ -2721,8 +2738,8 @@ function planeMove(dt, mx, mz) {
       if (Math.abs(A.v) > 5 && Math.random() < dt * 26) { const [wx, wz] = toWorld(A, A.yaw, (Math.random() < 0.5 ? -1 : 1) * 1.2, -1.5); burst(new THREE.Vector3(wx, SEA_Y + 0.3, wz), '#ffffff', 2, 2.5); }
     }
   } else { // 하늘
-    A.v += ((mz < -0.1 ? 15 : PLANE_TOP - 2) - A.v) * Math.min(1, dt * (mz < -0.1 ? 1.6 : 0.8)); // 뒤로 당기면 속도도 줄어든다
-    const want = mz > 0.1 ? 10 * mz : mz < -0.1 ? 13 * mz : 0;
+    A.v += ((bo ? PLANE_BOOST : mz < -0.1 ? 15 : PLANE_TOP - 2) - A.v) * Math.min(1, dt * (bo ? 2.2 : mz < -0.1 ? 1.6 : 0.8)); // 뒤로 당기면 속도도 줄어든다 · 부스터는 훨씬 빠르게
+    const want = (mz > 0.1 ? 10 * mz : mz < -0.1 ? 13 * mz : 0) * (bo ? 1.5 : 1);
     A.vy += (want - A.vy) * Math.min(1, dt * 2.5);
     A.yaw += A.steer * 0.95 * dt;
     let nx = A.x + Math.sin(A.yaw) * A.v * dt; let nz = A.z + Math.cos(A.yaw) * A.v * dt; let ny = Math.min(PLANE_CEIL, A.y + A.vy * dt);
@@ -2793,6 +2810,62 @@ function abortPlane() {
   player.userData.tool.visible = true; parcel.visible = Boolean(job);
   player.userData.legL.rotation.z = 0; player.userData.legR.rotation.z = 0;
 }
+// ================= v5.8 부스터 (직접 모는 배·비행기) =================
+// Shift(폰은 🚀 단추)를 꾹 누르는 동안 연료를 쓰면서 훨씬 빨라진다. 손을 떼면 연료가 다시 찬다.
+const BOOST = { fuel: 1, on: false, held: false, wait: 0, lock: false, k: 0, puff: 0 };
+const SAIL_BOOST = 36; const PLANE_BOOST = 54;
+const BOOST_USE = 3.6; const BOOST_FILL = 6.5; // 다 쓰는 데 3.6초, 다 차는 데 6.5초
+const boostable = () => P.ride === 'sail' || (P.ride === 'plane' && !plane.auto && !plane.done);
+function boostFlame(b, y, z, color, core) { // 탈것 꼬리에 붙는 불꽃 (처음 쓸 때 만든다)
+  if (b.userData.flame) return b.userData.flame;
+  const g = new THREE.Group(); g.position.set(0, y, z);
+  const mk = (r, len, c, op) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 14, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -len / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); g.add(m); return m; };
+  mk(0.5, 3.4, color, 0.75); mk(0.27, 2.1, core, 0.95);
+  g.visible = false; b.add(g); b.userData.flame = g;
+  return g;
+}
+function boostStep(dt) {
+  const B = BOOST; const can = boostable();
+  const want = can && canAct() && !typing() && (keys.has('shift') || B.held);
+  if (B.fuel <= 0) B.lock = true; // 다 쓰면 조금 찰 때까지 쉰다
+  if (B.lock && B.fuel >= 0.35) B.lock = false;
+  const was = B.on;
+  B.on = want && !B.lock && B.fuel > 0;
+  if (B.on) { B.fuel = Math.max(0, B.fuel - dt / BOOST_USE); B.wait = 0.5; }
+  else { B.wait -= dt; if (B.wait <= 0) B.fuel = Math.min(1, B.fuel + dt / BOOST_FILL); }
+  if (B.on && !was) { sfx.dash(); shake = Math.max(shake, 0.22); }
+  B.k += ((B.on ? 1 : 0) - B.k) * Math.min(1, dt * (B.on ? 6 : 3.5));
+  if (B.k > 0.01) fovKick = Math.min(fovKick, -11 * B.k); // 빨라지면 화면이 넓어진다
+  // 불꽃·연기
+  const plane0 = P.ride === 'plane'; const b = plane0 ? isles.skyPlane : isles.sailBoat;
+  for (const v of [isles.skyPlane, isles.sailBoat]) if (v.userData.flame && (v !== b || !can)) v.userData.flame.visible = false;
+  if (can) {
+    const f = plane0 ? boostFlame(b, 0.55, -2.3, '#ff8a2a', '#fff3b0') : boostFlame(b, 0.75, -3.5, '#4fd8ff', '#ffffff');
+    f.visible = B.k > 0.03;
+    if (f.visible) { const fl = 0.85 + Math.random() * 0.3; f.scale.set(B.k * fl, B.k * fl, B.k * (0.8 + Math.random() * 0.5)); }
+    B.puff -= dt;
+    if (B.on && B.puff <= 0) {
+      B.puff = 0.05;
+      const [tx, tz] = toWorld(b.position, b.rotation.y, (Math.random() - 0.5) * 0.6, plane0 ? -4.5 : -5);
+      burst(new THREE.Vector3(tx, b.position.y + (plane0 ? 0.5 : 0.6), tz), plane0 ? (Math.random() < 0.5 ? '#ffd27a' : '#ff9a4a') : '#e8fbff', plane0 ? 1 : 2, plane0 ? 1.6 : 3.2);
+    }
+  }
+  // 연료 막대: 쓰는 중이거나 다시 차는 동안에만 탈것 아래에 작게 보인다
+  const bar = $('boostBar'); const show = can && (B.on || B.fuel < 0.995) && !fading;
+  bar.classList.toggle('hidden', !show);
+  if (show) {
+    bar.classList.toggle('low', B.lock); bar.classList.toggle('on', B.on);
+    $('boostFill').style.width = `${Math.round(B.fuel * 100)}%`;
+    _promptV.set(b.position.x, b.position.y - (plane0 ? 1.6 : 0.4), b.position.z).project(camera);
+    const r = canvas.getBoundingClientRect(); const w = bar.offsetWidth || 76;
+    const off = _promptV.z > 1 || Math.abs(_promptV.x) > 1 || Math.abs(_promptV.y) > 1;
+    const x = off ? r.left + r.width / 2 : r.left + (_promptV.x + 1) / 2 * r.width; const y = off ? r.top + r.height * 0.7 : Math.min(r.bottom - 82, r.top + (1 - _promptV.y) / 2 * r.height + 14); // 맨 아래 가방 단추는 가리지 않는다
+    bar.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y)}px)`;
+  }
+  // 폰: 달리기 단추가 탈것에서는 🚀 부스터 단추가 된다
+  if (isTouch && BOOST.btn !== can) { BOOST.btn = can; $('tRun').textContent = can ? '🚀' : '🏃'; $('tRun').classList.toggle('on', can ? false : autoRun); if (!can) B.held = false; }
+  if (isTouch && can) $('tRun').classList.toggle('on', B.on);
+}
 // ================= 잠수 (산호 바다) =================
 // 배를 몰고 🤿 부표에 가서 잠수한다. 숨이 다하거나 ⬆를 누르면 배로 돌아온다.
 const dive = { on: false, air: 0, max: 80, boat: null, bub: 0 };
@@ -2811,7 +2884,7 @@ function startDive() {
     toast(isTouch ? '🤿 점프 단추로 헤엄쳐 올라가요. ⬆ 말풍선을 누르면 배로 돌아가요.' : '🤿 Space로 헤엄쳐 올라가요 · 아무것도 없는 곳에서 E = 배로 올라가기');
   });
 }
-function diveOff() { dive.on = false; document.body.classList.remove('diving'); if (!pk.on && !seaRace.on) $('pkHud').classList.add('hidden'); }
+function diveOff() { dive.on = false; player.rotation.x = 0; document.body.classList.remove('diving'); if (!pk.on && !seaRace.on) $('pkHud').classList.add('hidden'); }
 function endDive(msg = '') {
   if (!dive.on || fading) return;
   fadeTo(() => {
@@ -2823,6 +2896,16 @@ function endDive(msg = '') {
     if (msg) toast(msg);
     persist();
   });
+}
+// 헤엄치는 자세: 물에 떠 있을 때는 몸을 앞으로 눕히고 팔다리를 젓는다 (바닥에 서면 그냥 걷는다)
+function swimPose(dt, moving) {
+  const u = player.userData; const sw = !P.onGround;
+  player.rotation.order = 'YXZ';
+  player.rotation.x += ((sw ? (moving > 0.5 ? 1.1 : 0.3) : 0) - player.rotation.x) * Math.min(1, dt * 4);
+  if (!sw) return;
+  const t = elapsed * (moving > 0.5 ? 7 : 3);
+  u.armL.rotation.x = -2.5 + Math.sin(t) * 0.7; u.armR.rotation.x = -2.5 - Math.sin(t) * 0.7; u.armL.rotation.z *= 0.3; u.armR.rotation.z *= 0.3;
+  u.legL.rotation.x = Math.sin(t * 1.3) * 0.5; u.legR.rotation.x = -Math.sin(t * 1.3) * 0.5;
 }
 function diveStep(dt) {
   dive.air -= dt;
@@ -3067,7 +3150,7 @@ function finderList() {
   list.push({ cat: '놀 거리', name: PARKOUR.name, emoji: PARKOUR.emoji, x: parkour.start.x, z: parkour.start.z });
   list.push({ cat: '놀 거리', name: '연못 낚시터', emoji: '🎣', x: POND.x, z: POND.z - POND.r - 1.5 });
   list.push({ cat: '놀 거리', name: '바다 부두', emoji: '⚓', x: (PIER.x1 + PIER.x2) / 2, z: 120 });
-  list.push({ cat: '섬', name: HARBOR.name, emoji: '⛵', x: HARBOR.land.x, z: HARBOR.land.z, sub: '배 타는 곳' });
+  for (const H of HARBORS) list.push({ cat: '섬', name: H.name, emoji: '⛵', x: H.land.x, z: H.land.z, sub: `배 타는 곳 · 큰 섬 ${H.side}` });
   list.push({ cat: '섬', name: SKY.name, emoji: SKY.emoji, x: SKY.x, z: SKY.z, sub: '비행기로 가요' }, { cat: '섬', name: REEF.name, emoji: '🤿', x: REEF.x, z: REEF.z, sub: '배를 몰고 가서 잠수해요' });
   for (const I of ISLANDS) {
     list.push({ cat: '섬', name: I.name, emoji: I.emoji, x: I.land.x, z: I.land.z, sub: I.desc });
@@ -3155,11 +3238,11 @@ function nearestInteractable() {
   if (P.ride === 'plane' && plane.done) return null;
   if (P.ride === 'plane' && plane.air) {
     if (plane.auto) return { kind: 'planeland', label: `🛬 ${plane.auto.emoji} ${plane.auto.name}에 착륙하는 중 · ${isTouch ? '누르면 취소' : '취소'}` };
-    const Zn = nearestPlaneZone(plane.x, plane.z);
-    return { kind: 'planeland', label: `🛬 ${Zn.emoji} ${Zn.name}에 착륙` };
+    const Zn = planeZoneNear(plane.x, plane.z);
+    return Zn ? { kind: 'planeland', label: `🛬 ${Zn.emoji} ${Zn.name}에 착륙` } : null; // 섬 근처에서만 뜬다
   }
-  if (P.ride === 'plane') { const Dk = dockNearPlane(); return Dk ? { kind: 'planedock', dock: Dk, label: `⚓ ${Dk.id === 'main' ? '반딧불 항구' : Dk.name}에 내리기` } : null; }
-  if (P.ride === 'sail') { const Dk = dockNearSail(); return Dk ? { kind: 'saildock', dock: Dk, label: `⚓ ${Dk.id === 'main' ? '반딧불 항구' : Dk.name}에 내리기` } : Math.hypot(sail.x - REEF.x, sail.z - REEF.z) < 24 ? { kind: 'dive', label: '🤿 잠수하기' } : null; }
+  if (P.ride === 'plane') { const Dk = dockNearPlane(); return Dk ? { kind: 'planedock', dock: Dk, label: `⚓ ${Dk.name}에 내리기` } : null; }
+  if (P.ride === 'sail') { const Dk = dockNearSail(); return Dk ? { kind: 'saildock', dock: Dk, label: `⚓ ${Dk.name}에 내리기` } : Math.hypot(sail.x - REEF.x, sail.z - REEF.z) < 24 ? { kind: 'dive', label: '🤿 잠수하기' } : null; }
   if (P.ride === 'fun') return { kind: 'funleave', label: `⏏ 내리기 · ${Math.max(0, Math.ceil(rideSt?.left ?? 0))}초` };
   if (P.ride) return { kind: 'leave', label: P.ride === 'car' ? '🚗 차에서 내리기' : '🚋 전차에서 내리기' };
   if (P.area === 'city') {
@@ -3179,7 +3262,7 @@ function nearestInteractable() {
     }
     const dp = Math.hypot(x - POND.x, z - POND.z) - POND.r;
     if (dp < 3.2) consider(dp + 0.6, { kind: 'fish', sea: false, label: '🎣 연못 낚시' });
-    if ((inRect(x, z, PIER) && z > 121) || ISLANDS.some((I) => inRect(x, z, I.dock) && Math.hypot(x - I.boat.x, z - I.boat.z) < 11)) consider(1.2, { kind: 'fish', sea: true, label: '🎣 바다낚시' });
+    if (HARBORS.some((H) => inRect(x, z, H.dock) && Math.hypot(x - H.boat.x, z - H.boat.z) < 9) || ISLANDS.some((I) => inRect(x, z, I.dock) && Math.hypot(x - I.boat.x, z - I.boat.z) < 11)) consider(1.2, { kind: 'fish', sea: true, label: '🎣 바다낚시' });
     for (const r of isles.rides) { const d = Math.hypot(r.board.x - x, r.board.z - z); if (d < 2.8) consider(d - 1.2, { kind: 'ride', ride: r, label: `${r.emoji} ${r.name} 타기` }); }
     { const Dk = nearDock(x, z); if (Dk) consider(Math.hypot(Dk.boat.x - x, Dk.boat.z - z) - 2.8, { kind: 'ferry', dock: Dk, label: '⛵ 배 타기' }); }
     for (const c of isles.chests) {
@@ -3276,7 +3359,7 @@ function interact() {
   else if (t.kind === 'dive') startDive();
   else if (t.kind === 'surface') endDive();
   else if (t.kind === 'clam') openClam(t.clam);
-  else if (t.kind === 'planeland') { if (plane.auto) cancelAutoLand(); else startAutoLand(nearestPlaneZone(plane.x, plane.z), true); }
+  else if (t.kind === 'planeland') { if (plane.auto) cancelAutoLand(); else startAutoLand(planeZoneNear(plane.x, plane.z), true); }
   else if (t.kind === 'parkour') startParkour();
 }
 function faceTowards(x, z) { const p = lp(); P.facing = Math.atan2(x - p.x, z - p.z); }
@@ -5212,10 +5295,14 @@ function drawMapShapes(g) {
   g.fillStyle = '#d8c58e'; circle(POND.x, POND.z, POND.r + 0.9); g.fill();
   g.fillStyle = '#4aa3df'; circle(POND.x, POND.z, POND.r); g.fill();
   g.fillStyle = '#7cc3ee'; circle(POND.x - POND.r * 0.25, POND.z - POND.r * 0.25, POND.r * 0.45); g.fill();
-  g.fillStyle = '#7a4e28'; g.fillRect(PIER.x1 - 0.3, PIER.z1 - 0.3, PIER.x2 - PIER.x1 + 0.6, PIER.z2 - PIER.z1 + 0.6);
-  g.fillStyle = '#b98248'; g.fillRect(PIER.x1, PIER.z1, PIER.x2 - PIER.x1, PIER.z2 - PIER.z1);
-  g.strokeStyle = 'rgba(80,45,20,.5)'; g.lineWidth = 0.18; g.lineCap = 'butt';
-  for (let z = PIER.z1 + 1; z < PIER.z2; z += 1) { g.beginPath(); g.moveTo(PIER.x1, z); g.lineTo(PIER.x2, z); g.stroke(); }
+  for (const H of HARBORS) { // 항구 부두 (남·동·서·북)
+    const R = H.dock;
+    g.fillStyle = '#7a4e28'; g.fillRect(R.x1 - 0.3, R.z1 - 0.3, R.x2 - R.x1 + 0.6, R.z2 - R.z1 + 0.6);
+    g.fillStyle = '#b98248'; g.fillRect(R.x1, R.z1, R.x2 - R.x1, R.z2 - R.z1);
+    g.strokeStyle = 'rgba(80,45,20,.5)'; g.lineWidth = 0.18; g.lineCap = 'butt';
+    if (R.z2 - R.z1 > R.x2 - R.x1) for (let z = R.z1 + 1; z < R.z2; z += 1) { g.beginPath(); g.moveTo(R.x1, z); g.lineTo(R.x2, z); g.stroke(); }
+    else for (let x = R.x1 + 1; x < R.x2; x += 1) { g.beginPath(); g.moveTo(x, R.z1); g.lineTo(x, R.z2); g.stroke(); }
+  }
   // 섬: 뱃길(점선), 부두, 오아시스·포자샘, 발판
   g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.1; g.setLineDash([3, 3.5]);
   for (const I of ISLANDS) { const pts = voyagePath(HARBOR, I).getSpacedPoints(60); g.beginPath(); g.moveTo(pts[0].x, pts[0].z); for (const q of pts) g.lineTo(q.x, q.z); g.stroke(); }
@@ -5433,7 +5520,7 @@ function drawBigMap() {
   for (const c of isles.chests) if (!chestOpen(c)) text('🎁', c.x, c.z, 14);
   isles.seaLoot.forEach((L, i) => { if (seaLootReady(i)) text('🧰', L.x, L.z, 12); });
   { const G0 = isles.race.gates[0]; text('🏁', G0.x, G0.z, 14); }
-  text('⚓', HARBOR.boat.x + 4, HARBOR.boat.z, 15);
+  for (const H of HARBORS) text('⚓', H.land.x + Math.sin(H.boat.yaw) * 5, H.land.z + Math.cos(H.boat.yaw) * 5, 15);
   text('🏃', parkour.start.x + 8, parkour.start.z + 9, 16);
   text('🚗', car.x, car.z, 14);
   text('🚋', city.tram.position.x, city.tram.position.z, 14);
@@ -5702,6 +5789,7 @@ function step(dt) {
   if (P.area === 'city') parkour.update(elapsed);
   if (P.area === 'city' && !P.ride && player.position.y < SEA_Y - 1.6 && Math.hypot(player.position.x, player.position.z) > WORLD_R + 30 && !fading && !dive.on) seaRescue();
   if (dive.on) diveStep(dt);
+  boostStep(dt);
   if (P.ride === 'boat') sailStep(dt);
   else if (P.ride === 'sail') sailMove(dt, mx, mz);
   else if (P.ride === 'plane') planeMove(dt, mx, mz);
@@ -5779,6 +5867,7 @@ function step(dt) {
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * (P.area === 'dungeon' ? 28 : 18));
   animateHumanoid(player, moving, dt, !P.onGround, { vy: P.vy, turn: P.spinT > 0 ? 0 : diff, roll: P.dashT > 0 ? Math.min(1, 1 - P.dashT / DASH_T) : null });
+  if (dive.on) swimPose(dt, moving);
   // 일하는 자세: 채집 중엔 계속 휘두르고 몸을 숙인다
   if (P.work) {
     const w = P.work;
@@ -6151,7 +6240,7 @@ else
 // 테스트용
 window.__game = {
   music, scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get bugs() { return bugs; }, stargaze, starView, starDome, setSkyDate, skyAt, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, previewBuilding, previewVillaLevel, previewVillaDeco, closePreview, pv, startGhost, placeGhost, cancelGhost, rotateGhost, startPick, pickBuilding, groundUnder, moveGhostTo, removeGhostBuilding, get ghost() { return ghost; }, get editPick() { return editPick; }, thumbs, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, planeZones, planeSpot, startAutoLand, cancelAutoLand, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
+  get D() { return D; }, get bugs() { return bugs; }, stargaze, starView, starDome, setSkyDate, skyAt, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, previewBuilding, previewVillaLevel, previewVillaDeco, closePreview, pv, startGhost, placeGhost, cancelGhost, rotateGhost, startPick, pickBuilding, groundUnder, moveGhostTo, removeGhostBuilding, get ghost() { return ghost; }, get editPick() { return editPick; }, thumbs, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, planeZones, planeSpot, planeZoneNear, BOOST, boostable, HARBORS, nearestHarbor, startDive, endDive, get dive() { return dive; }, startAutoLand, cancelAutoLand, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
   ensureStory, storyQuest, objWhere, npcQuestReady, syncLost, lostMeshes, layoutHud, verifyKey, ensureBounties, acceptOffer, deliverTo, guideTodo, get pendingOffer() { return pendingOffer; }, OBJ_BY_KEY,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },

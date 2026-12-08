@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.mjs';
 import { mat, makeLabel, makeRock, makeTree } from './models.js';
 import { tmat, tone } from './textures.js';
 import { compact, mergeStatic, disposeTree } from './merge.js';
-import { heightAt, islandById, VILLA_PLOT as VP, inRect } from './world.js?v=5.7';
+import { heightAt, islandById, VILLA_PLOT as VP, inRect } from './world.js?v=5.8';
 
 export const VILLA_ISLE = 'lone';
 // 별장 단계 (0은 빈 터)

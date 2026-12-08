@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY, REEF } from './world.js?v=5.7';
+import { heightAt, ISLANDS, HARBOR, HARBORS, ALL_DOCKS, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY, REEF } from './world.js?v=5.8';
 
 const mesh = (geo, color, opts) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, opts) : color); m.castShadow = true; m.receiveShadow = true; return m; };
 const keep = (o) => { o.userData.keep = true; return o; };
@@ -224,18 +224,23 @@ export function buildIslands(parent, rng) {
   // ---- 부두와 배 (모든 섬 + 반딧불 항구) ----
   const boats = {};
   const dockMat = mat('#b98248', { roughness: 0.85 });
-  for (const I of ISLANDS) {
+  for (const I of [...ISLANDS, ...HARBORS.slice(1)]) { // 남쪽 항구 부두는 city.js가 만든다
     const d = I.dock; const w = d.x2 - d.x1; const dd = d.z2 - d.z1;
     const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, dd), dockMat); deck.position.set((d.x1 + d.x2) / 2, DOCK_Y - 0.15, (d.z1 + d.z2) / 2); deck.receiveShadow = true; deck.castShadow = true; deco.add(deck);
-    for (let x = d.x1 + 1; x < d.x2; x += 3) for (const z of [d.z1 + 0.3, d.z2 - 0.3]) { const post = mesh(new THREE.CylinderGeometry(0.16, 0.18, 4, 8), '#7a4e28'); post.position.set(x, DOCK_Y - 1.6, z); deco.add(post); }
-    for (let x = d.x1 + 0.5; x < d.x2; x += 1.1) { const line = box(0.05, 0.02, dd - 0.1, '#8a5a32'); line.position.set(x, DOCK_Y + 0.005, (d.z1 + d.z2) / 2); deco.add(line); }
+    if (w >= dd) { // 동서로 뻗은 부두
+      for (let x = d.x1 + 1; x < d.x2; x += 3) for (const z of [d.z1 + 0.3, d.z2 - 0.3]) { const post = mesh(new THREE.CylinderGeometry(0.16, 0.18, 4, 8), '#7a4e28'); post.position.set(x, DOCK_Y - 1.6, z); deco.add(post); }
+      for (let x = d.x1 + 0.5; x < d.x2; x += 1.1) { const line = box(0.05, 0.02, dd - 0.1, '#8a5a32'); line.position.set(x, DOCK_Y + 0.005, (d.z1 + d.z2) / 2); deco.add(line); }
+    } else { // 남북으로 뻗은 부두
+      for (let z = d.z1 + 1; z < d.z2; z += 3) for (const x of [d.x1 + 0.3, d.x2 - 0.3]) { const post = mesh(new THREE.CylinderGeometry(0.16, 0.18, 4, 8), '#7a4e28'); post.position.set(x, DOCK_Y - 1.6, z); deco.add(post); }
+      for (let z = d.z1 + 0.5; z < d.z2; z += 1.1) { const line = box(w - 0.1, 0.02, 0.05, '#8a5a32'); line.position.set((d.x1 + d.x2) / 2, DOCK_Y + 0.005, z); deco.add(line); }
+    }
   }
   const boatColors = { fun: ['#ece6da', '#ff6fa3', '#3fa9ff'], main: ['#ece6da', '#e2533f', '#ffd23f'], shroom: ['#ece6da', '#8f6aff', '#ff7eb6'], dune: ['#ece6da', '#e08a2f', '#3fa3d6'], wind: ['#ece6da', '#2f9f6a', '#ffd84a'], lone: ['#ece6da', '#2fa7c9', '#ffffff'] };
-  for (const D of [HARBOR, ...ISLANDS]) {
-    const b = makeBoat(...boatColors[D.id]); b.position.set(D.boat.x, SEA_Y + 0.1, D.boat.z); b.rotation.y = D.boat.yaw; live.add(b); boats[D.id] = b;
-    const sign = makeLabel(D.id === 'main' ? '⛵ 배 타는 곳' : `⛵ ${D.emoji} ${D.name} ${'⭐'.repeat(D.stars ?? 0)}`, '#fff6c8', 'rgba(20,60,110,0.62)', true);
+  for (const D of ALL_DOCKS) {
+    const b = makeBoat(...(boatColors[D.id] ?? boatColors.main)); b.position.set(D.boat.x, SEA_Y + 0.1, D.boat.z); b.rotation.y = D.boat.yaw; live.add(b); boats[D.id] = b;
+    const sign = makeLabel(D.id === 'main' ? '⛵ 배 타는 곳' : D.main ? `⛵ ${D.name}` : `⛵ ${D.emoji} ${D.name} ${'⭐'.repeat(D.stars ?? 0)}`, '#fff6c8', 'rgba(20,60,110,0.62)', true);
     // 표지판은 부두 뭍 쪽 끝 위에 (지나가는 길을 가리지 않게)
-    const sx = D.id === 'main' ? 20 : D.seaSide > 0 ? D.dock.x1 + 1 : D.dock.x2 - 1; const sz = D.id === 'main' ? 108 : (D.dock.z1 + D.dock.z2) / 2;
+    const sx = D.main ? D.sign.x : D.seaSide > 0 ? D.dock.x1 + 1 : D.dock.x2 - 1; const sz = D.main ? D.sign.z : (D.dock.z1 + D.dock.z2) / 2;
     sign.scale.set(4.4, 1.1, 1); sign.position.set(sx, DOCK_Y + 4.6, sz); live.add(sign); signs.push(sign);
   }
   const sailBoat = makeBoat(...boatColors.main); sailBoat.visible = false; live.add(sailBoat);

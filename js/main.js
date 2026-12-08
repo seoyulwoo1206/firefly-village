@@ -2303,11 +2303,18 @@ function resolveCollisions(pos, prevX, prevZ) {
 }
 
 const canAct = () => !(P.busy || dialogNpc || minigame.active || save.hp <= 0 || fading);
+// v5.12 점프 판정: 발판 끝을 살짝 지나서 눌러도(COYOTE), 땅에 닿기 직전에 미리 눌러도(JUMP_BUF) 뛴다.
+const COYOTE = 0.12; // 땅을 떠난 뒤에도 점프를 받아 주는 시간(초)
+const JUMP_BUF = 0.15; // 공중에서 누른 점프를 기억해 두는 시간(초)
+const EDGE = 0.3; // 발판 가장자리 밖으로 이만큼 벗어나도 서 있다 (몸 반지름 0.4보다 조금 작게)
+const HEAD = 1.8; // 머리 높이: 발판 밑에서 뛰면 여기까지 올라가서 닿는다
 function jump() {
   if (dive.on) { if (canAct()) { P.vy = 6.5; P.onGround = false; } return; } // 물속: 언제든 헤엄쳐 올라간다
   if (P.ride) { if (P.ride === 'car' && canAct()) sfx.honk(); return; }
-  if (!canAct() || !P.onGround) return;
-  P.vy = P.area === 'dungeon' ? 12.5 : 12; P.onGround = false;
+  if (!canAct() || (P.onGround && P.lowCeil)) return;
+  const late = !P.onGround && P.coyote > 0 && P.vy <= 0.5 && !P.plunge; // 방금 발판에서 걸어 나왔다 (튕겨 오르는 중·내려찍는 중은 아님)
+  if (!P.onGround && !late) { P.jumpBuf = JUMP_BUF; return; } // 공중: 곧 땅에 닿으면 그때 뛴다
+  P.vy = P.area === 'dungeon' ? 12.5 : 12; P.onGround = false; P.coyote = 0; P.jumpBuf = 0;
   sfx.jump();
 }
 
@@ -3844,7 +3851,7 @@ function floorBelow() {
   if (D.pit.inPit(x, z)) g = -60;
   for (const p of D.pit.platforms) {
     if (p.off) continue;
-    const inside = p.r !== undefined ? Math.hypot(x - p.x, z - p.z) <= p.r + 0.18 : Math.abs(x - p.x) <= p.hw + 0.18 && Math.abs(z - p.z) <= p.hd + 0.18;
+    const inside = p.r !== undefined ? Math.hypot(x - p.x, z - p.z) <= p.r + EDGE : Math.abs(x - p.x) <= p.hw + EDGE && Math.abs(z - p.z) <= p.hd + EDGE;
     if (inside && p.top <= player.position.y + 0.1 && p.top > g) g = p.top;
   }
   return g;
@@ -5827,6 +5834,7 @@ function step(dt) {
     if (joy.x || joy.y) { mx = -joy.x; mz = -joy.y; }
   }
   if (P.area === 'city') parkour.update(elapsed);
+  if (P.jumpBuf > 0) P.jumpBuf -= dt; // 미리 누른 점프는 잠깐만 기억한다 (탈것에 타도 시간은 흐른다)
   if (P.area === 'city' && !P.ride && !fading && !dive.on && player.position.y < SKY.y - 20 && player.position.y > SEA_Y + 4 && Math.hypot(player.position.x - SKY.x, player.position.z - SKY.z) < SKY_WALK_R) skyCatch(); // 하늘섬 아래는 바다뿐이라, 이 높이에 있으면 떨어지는 중이다
   if (P.area === 'city' && !P.ride && player.position.y < SEA_Y - 1.6 && Math.hypot(player.position.x, player.position.z) > WORLD_R + 30 && !fading && !dive.on) seaRescue();
   if (dive.on) diveStep(dt);
@@ -5879,24 +5887,34 @@ function step(dt) {
     const lim = D.pit.hw - 0.45; player.position.z = Math.max(-lim, Math.min(lim, player.position.z));
   }
   const { x: lx, z: lz } = lp();
-  let g = groundAt(lx, lz); let plat = null;
+  let g = groundAt(lx, lz); let plat = null; let ceil = Infinity;
   if (P.area === 'dungeon' && D?.pit?.inPit(lx, lz)) g = -60;
   if (plats) {
     for (const p of plats) {
       if (p.off) continue; // 깜빡여서 사라진 발판
-      const inside = p.r !== undefined ? Math.hypot(lx - p.x, lz - p.z) <= p.r + 0.18 : Math.abs(lx - p.x) <= p.hw + 0.18 && Math.abs(lz - p.z) <= p.hd + 0.18;
-      if (!inside) continue;
+      const ex = p.r !== undefined ? Math.hypot(lx - p.x, lz - p.z) - p.r : Math.max(Math.abs(lx - p.x) - p.hw, Math.abs(lz - p.z) - p.hd); // 가장자리에서 밖으로 나간 거리
+      if (ex > EDGE) continue;
       if (p.top <= y0 + 0.55) { if (p.top > g) { g = p.top; plat = p; } }
-      else if (P.vy > 0 && y0 < p.bot && y0 + 2.9 > p.bot) P.vy = -1; // 머리가 발판 밑에 닿았다
+      else if (ex <= 0 && y0 < p.bot) ceil = Math.min(ceil, p.bot - HEAD); // 머리 위에 발판이 있다
     }
   }
-  P.vy -= (dive.on ? (P.vy > -2.6 ? 7 : 0) : P.area === 'dungeon' ? (P.plunge ? 0 : P.vy > 0 ? 36 : 52) : P.vy > 0 ? 38 : 56) * dt; // v4.5: 도시도 체공을 줄였다 (0.73초 → 0.58초, 파쿠르 최대 틈 3.0은 걸으며 뛰어도 약 4까지 닿음)
-  player.position.y += P.vy * dt;
+  const wasGround = P.onGround; P.lowCeil = ceil - y0 < 0.25; // 머리 바로 위가 막혀 있으면 뛰지 않는다
+  if (dive.on) { P.vy -= (P.vy > -2.6 ? 7 : 0) * dt; player.position.y += P.vy * dt; } else {
+    // v5.12: 화면이 느려도(프레임이 낮아도) 점프 높이·거리가 같게, 한 프레임 안의 움직임을 정확히 계산한다 (오르다 꼭대기를 지나면 그 뒤는 내려가는 중력으로).
+    // 도시: 뛰는 속도 12, 중력 오를 때 38 / 내려올 때 56 → 높이 1.89, 체공 0.58초. 던전: 12.5, 36/52 → 높이 2.17
+    const dun = P.area === 'dungeon'; const gUp = dun ? 36 : 38; const gDn = dun ? (P.plunge ? 0 : 52) : 56;
+    let t = dt;
+    if (P.vy > 0) { const tu = Math.min(t, P.vy / gUp); player.position.y += P.vy * tu - 0.5 * gUp * tu * tu; P.vy -= gUp * tu; t -= tu; if (t > 0) P.vy = 0; }
+    if (t > 0) { player.position.y += P.vy * t - 0.5 * gDn * t * t; P.vy -= gDn * t; }
+  }
+  if (player.position.y > ceil && player.position.y > y0) { player.position.y = Math.max(y0, ceil); if (P.vy > 0) P.vy = -1; } // 머리가 발판 밑에 닿았다
+  // 내리막을 달릴 때 한 프레임에 땅이 꺼지는 만큼은 붙어서 간다 (느린 화면·구르기에서 공중으로 뜨지 않게)
+  const stick = wasGround && P.vy <= 0 ? Math.min(0.7, Math.max(0.3, Math.hypot(P.vx, P.vz) * dt * 1.1 + 0.05)) : 0.3;
   if (player.position.y <= g) {
     if (!P.onGround && P.vy < -8) { sfx.land(); burst(player.position.clone(), '#d8c9a8', 5, 2); player.userData.land = 1; }
     player.position.y = g; P.vy = 0; P.onGround = true;
     if (P.plunge) plungeLand();
-  } else if (player.position.y > g + 0.3) P.onGround = false;
+  } else if (player.position.y > g + stick) P.onGround = false;
   else if (P.vy <= 0) { player.position.y = g; P.vy = 0; P.onGround = true; } // 내리막에서 붙어 걷기
   P.plat = P.onGround ? plat : null;
   if (P.plat && !(P.plat.hw >= 3)) P.platAt = elapsed;
@@ -5904,6 +5922,9 @@ function step(dt) {
     P.vy = P.plat.bounce; P.onGround = false; P.plat.squash = 1; P.plat = null;
     sfx.boing(); burst(player.position.clone(), '#7fe0ff', 8, 4);
   }
+  // 점프 판정: 땅을 떠난 지 얼마 안 됐으면 아직 뛸 수 있고, 미리 누른 점프는 땅에 닿자마자 뛴다
+  if (P.onGround) P.coyote = COYOTE; else if (P.vy > 0.5 || P.plunge || dive.on) P.coyote = 0; else P.coyote = (P.coyote ?? 0) - dt;
+  if (P.onGround && !dive.on && P.jumpBuf > 0) jump();
   let diff = P.facing - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   if (P.spinT > 0) { P.spinT -= dt; player.rotation.y += dt * 26; } else player.rotation.y += diff * Math.min(1, dt * (P.area === 'dungeon' ? 28 : 18));
@@ -6286,7 +6307,7 @@ window.__game = {
   ensureStory, storyQuest, objWhere, npcQuestReady, syncLost, lostMeshes, layoutHud, verifyKey, ensureBounties, acceptOffer, deliverTo, guideTodo, get pendingOffer() { return pendingOffer; }, OBJ_BY_KEY,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
-  sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },
+  sim(sec, dt = 0.05) { for (let t = 0; t < sec - 1e-9; t += dt) step(dt); },
   errors: [], renderer,
 };
 loop();

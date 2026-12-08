@@ -937,3 +937,23 @@ body:not(.is-touch) .build-hint #placeBtn { display: none; }
 body.is-touch .build-hint { padding: 7px 10px; gap: 5px; font-size: .78rem; }
 body.is-touch .build-hint button { padding: 6px 10px; font-size: .86rem; }
 .build-item .meta { white-space: normal; max-width: none; overflow: visible; }
+
+/* ===== v5.3: HUD 겹침 정리 (js layoutHud가 자리를 비켜 준다) ===== */
+.q-body { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.35) transparent; }
+.q-body::-webkit-scrollbar { width: 5px; } .q-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 99px; }
+/* 폰: 가방은 지도 위를 덮는 서랍처럼 (☰ 단추 아래에서 시작) */
+@media (max-height: 500px), (max-width: 640px) { body.is-touch #invPanel.bag-panel { z-index: 62; } }
+.quests.squeezed .q-body { display: none; }
+.quests.squeezed .q-head { margin: 0; }
+/* 큰 창(가게·성장·짓기·지도·배·별장)은 위쪽 지도·미션·☰보다 앞에 뜬다. 예전엔 폰에서 지도와 미션 줄이 창 제목을 가렸다 */
+.side-panel:not(.bag-panel) { z-index: 70; }
+.pv { z-index: 80; }
+/* 가로 폰 미션 줄: 제목과 "어디" 단추를 한 줄에, 좁으면 말줄임 */
+@media (max-height: 500px) {
+  body.is-touch .quests .q-main { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+  body.is-touch .quests .q-main .q-title2 { flex: 1 1 150px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.is-touch .quests .q-prog { display: none; }
+  body.is-touch .quests .q-where { width: auto; flex: 0 1 auto; margin-top: 0; min-width: 0; }
+  body.is-touch .quests .q-where .q-wtext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  body.is-touch .quests .q-count { margin-left: 0; white-space: nowrap; }
+}

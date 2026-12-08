@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.3';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.6';
 
 // ================= 주민 =================
 // sched: [시각, 종류, 대상, 동작]  종류: home | work | spot | loop

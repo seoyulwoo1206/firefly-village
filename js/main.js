@@ -11,8 +11,8 @@ import { createResidents } from './residents.js';
 import { buildDungeon } from './dungeons.js?v=5.2';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
-import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.4';
-import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } from './stars.js?v=5.4';
+import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
+import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } from './stars.js?v=5.5';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,

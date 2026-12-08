@@ -1,6 +1,6 @@
 // 진짜 밤하늘: 별 목록 풀기 · 오늘 날짜와 게임 시각에 맞는 하늘 계산 · 망원경 화면(별자리 찾기)
 import * as THREE from '../vendor/three.mjs';
-import { STAR_DATA, STAR_NAMES, CONSTELLATIONS, ASTERISMS } from './stardata.js?v=5.4';
+import { STAR_DATA, STAR_NAMES, CONSTELLATIONS, ASTERISMS } from './stardata.js?v=5.5';
 
 const RAD = Math.PI / 180;
 export const SEOUL = { lat: 37.57, lon: 126.98 }; // 하늘을 올려다보는 곳

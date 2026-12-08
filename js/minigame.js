@@ -95,6 +95,9 @@ export function memoryGame({ title, hint = '순서를 잘 보고 그대로 눌�
   });
 }
 
+// 별 보기처럼 화면을 다 덮는 놀이가 열려 있는 동안 미니게임 중인 것으로 친다 (돌려받은 함수를 부르면 끝)
+export function holdMini() { const mine = { press: () => {} }; active = mine; return () => { if (active === mine) active = null; }; }
+
 export const minigame = {
   get active() { return Boolean(active); },
   key(k) { if (!active) return false; if (active.key && /^[1-9]$/.test(k)) active.key(k); else if ([' ', 'e', 'f', 'enter'].includes(k)) active.press(); return true; },

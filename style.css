@@ -136,7 +136,7 @@ input, select {
 .touch .joy { position: fixed; left: 24px; bottom: 96px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.15); border: 2px solid rgba(255,255,255,.35); touch-action: none; }
 .knob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.75); }
 .tbtns { position: fixed; right: 20px; bottom: 100px; display: grid; grid-template-columns: 70px 70px; gap: 10px; align-items: end; }
-.tbtn { width: 70px; height: 70px; border-radius: 50%; font-size: 1.7rem; padding: 0; background: rgba(26,22,38,.6); box-shadow: none; border: 2px solid rgba(255,255,255,.3); }
+.tbtn { width: 70px; height: 70px; border-radius: 50%; font-size: 1.7rem; padding: 0; touch-action: none; background: rgba(26,22,38,.6); box-shadow: none; border: 2px solid rgba(255,255,255,.3); }
 .tbtn.small { width: 58px; height: 58px; font-size: 1.3rem; grid-column: 1 / 3; justify-self: center; }
 
 /* 패널 */

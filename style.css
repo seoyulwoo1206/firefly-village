@@ -945,6 +945,7 @@ body.is-touch .build-hint button { padding: 6px 10px; font-size: .86rem; }
 @media (max-height: 500px), (max-width: 640px) { body.is-touch #invPanel.bag-panel { z-index: 62; } }
 .quests.squeezed .q-body { display: none; }
 .quests.squeezed .q-head { margin: 0; }
+.quests.tucked { visibility: hidden; }
 /* 큰 창(가게·성장·짓기·지도·배·별장)은 위쪽 지도·미션·☰보다 앞에 뜬다. 예전엔 폰에서 지도와 미션 줄이 창 제목을 가렸다 */
 .side-panel:not(.bag-panel) { z-index: 70; }
 .pv { z-index: 80; }
@@ -957,3 +958,15 @@ body.is-touch .build-hint button { padding: 6px 10px; font-size: .86rem; }
   body.is-touch .quests .q-where .q-wtext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
   body.is-touch .quests .q-count { margin-left: 0; white-space: nowrap; }
 }
+/* v5.3 미션: 오늘의 이야기 줄, 키 상태 */
+.q-other.story { border-style: solid; border-color: rgba(255,217,160,.6); background: rgba(255,200,120,.14); }
+.key-status:empty { display: none; }
+.key-status { font-weight: 800; }
+.key-status.ok { color: #1f7a2a; } .key-status.bad { color: #b3261e; }
+.q-todo.q-guild { margin-top: 4px; border-style: dashed; }
+.q-todo.q-bounty { grid-template-columns: 1fr auto; align-items: center; column-gap: 6px; padding: 3px 8px; font-size: .74rem; }
+.q-todo.q-bounty.done { opacity: .55; }
+@media (max-width: 900px), (max-height: 520px) { body.is-touch .quests .q-guild, body.is-touch .quests .q-bounty { display: none; } }
+@media (max-width: 640px) { .banner, body.is-touch .banner { width: 92vw; white-space: normal; font-size: 1.3rem; line-height: 1.25; } }
+body.is-touch.talking .chips { visibility: hidden; }
+.toasts.few .toast:nth-last-child(n+3) { display: none; }

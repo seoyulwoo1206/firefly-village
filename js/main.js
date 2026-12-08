@@ -5,27 +5,28 @@ import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.2';
+} from './world.js?v=5.3';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=5.2';
+import { buildDungeon } from './dungeons.js?v=5.3';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame } from './minigame.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.2';
-import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.2';
-import { npcTalk, designBuilding, GameAIError } from './ai.js?v=5.2';
+} from './data.js?v=5.3';
+import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.3';
+import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.3';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.3';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.2';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.2';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.3';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.3';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -52,6 +53,7 @@ function freshSave() {
     bounty: { day: 0, list: [] }, dun: {}, daily: { day: 0, cook: 0, deliver: 0 }, crate: null,
     buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [], isles: { seen: [], chest: {} }, villa: freshVilla(),
     quest: { idx: 0, prog: 0, done: [], progs: {}, pick: null },
+    story: null, storyLog: [], talkDay: { day: 0, ids: [] },
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
 }
@@ -678,6 +680,13 @@ function banner(title, sub = '', kind = '') {
   b.replaceChildren(document.createTextNode(title));
   if (sub) b.appendChild(el('small', null, sub));
   b.classList.remove('hidden');
+  // 큰 알림은 대화창 위쪽으로, 좁은 화면에서는 미션 창 아래로 (글자끼리 겹치지 않게)
+  b.style.top = '';
+  const bw = b.offsetWidth; const bh = b.offsetHeight; const bx = innerWidth / 2 - bw / 2; const by = b.offsetTop;
+  const hits = (e) => { if (!shown(e)) return null; const r = e.getBoundingClientRect(); return r.left < bx + bw - 2 && r.right > bx + 2 && r.top < by + bh && r.bottom > by ? r : null; };
+  const d = hits($('dialog')); const qr = d ? null : hits($('quests'));
+  if (d && d.top - bh - 6 >= 4) b.style.top = `${Math.round(d.top - bh - 6)}px`;
+  else if (qr && qr.bottom + 8 + bh < innerHeight * 0.72) b.style.top = `${Math.round(qr.bottom + 8)}px`;
   clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.add('hidden'), 2600);
 }
 let lastPop = null;
@@ -690,7 +699,7 @@ function addItem(name, qty, quiet = false) {
     if (!quiet) floatText(above(), `${ICON[name] ?? '📦'} +${qty}`, '#fff3a0');
     questEvent('gather', name, qty);
     // 이웃이 부탁한 물건을 방금 다 모았으면 알려 준다
-    if (residents) for (const n of residents.list) { const q = save.npcs[n.id].quest; if (q && q.item === name && save.inventory[name] >= q.qty && save.inventory[name] - qty < q.qty) toast(`✅ ${n.name}의 부탁 물건을 다 모았어요! 가져다주러 가요.`); }
+    if (residents) for (const n of residents.list) { const q = save.npcs[n.id].quest; if (q && questKind(q) === 'fetch' && q.item === name && save.inventory[name] >= q.qty && save.inventory[name] - qty < q.qty) toast(`✅ ${n.name}의 부탁 물건을 다 모았어요! 가져다주러 가요.`); }
   }
   renderHotbar();
   renderQuests();
@@ -853,7 +862,7 @@ function layoutHud() {
     if (q.getBoundingClientRect().bottom > mapR.top - 2) q.style.right = `${Math.round(vw - Math.min(menuR.left, mapR.left) + 8)}px`;
   } else { q.style.left = ''; q.style.right = ''; }
   // 1) 미션 창: 화면 아래로 넘치거나 폰 조작 버튼·대화창을 덮지 않게, 넘치면 창 안에서 스크롤
-  q.classList.remove('squeezed');
+  q.classList.remove('squeezed', 'tucked');
   if (shown(q) && !q.classList.contains('closed')) {
     const qr = q.getBoundingClientRect();
     let limit = vh - 12;
@@ -863,7 +872,10 @@ function layoutHud() {
       if (t.left < qr.right - 2 && t.right > qr.left + 2 && t.bottom > qr.top + 30) limit = Math.min(limit, t.top - 8);
     }
     const room = Math.round(limit - qb.getBoundingClientRect().top - 10);
-    if (room < 70) { q.classList.add('squeezed'); qb.style.maxHeight = ''; } // 자리가 없으면 잠깐 제목 줄만
+    if (room < 70) { // 자리가 없으면 잠깐 제목 줄만, 그래도 대화창에 걸치면 대화하는 동안 숨긴다
+      q.classList.add('squeezed'); qb.style.maxHeight = '';
+      if (shown(dlg)) { const a = q.getBoundingClientRect(); const d = dlg.getBoundingClientRect(); if (a.left < d.right - 2 && a.right > d.left + 2 && a.top < d.bottom - 2 && a.bottom > d.top + 2) q.classList.add('tucked'); }
+    }
     else qb.style.maxHeight = `${room}px`;
   } else qb.style.maxHeight = '';
   // 2) 가방: PC·패드는 미션 창·지도 왼쪽으로 비키고, 폰은 ☰ 단추와 미션 창 아래까지만 커진다
@@ -872,13 +884,13 @@ function layoutHud() {
     const col = [q, document.querySelector('.map-wrap')].filter(shown).map((e) => e.getBoundingClientRect());
     const br = bag.getBoundingClientRect();
     if (!phone) {
-      const hit = col.filter((r) => hitBox(br, r));
+      const hit = [...col, ...(isTouch && shown(tb) ? [tb.getBoundingClientRect()] : [])].filter((r) => hitBox(br, r));
       if (hit.length) {
         bag.style.right = `${Math.round(vw - Math.min(...hit.map((r) => r.left)) + 8)}px`;
         // 비킨 자리에 가방 단추·기술 칸이 있으면 그 위로 올린다
         const b2 = bag.getBoundingClientRect();
         const low = [$('invBtn'), $('skillbar')].filter(shown).map((e) => e.getBoundingClientRect()).filter((r) => hitBox(b2, r));
-        if (low.length) { const up = Math.round(vh - Math.min(...low.map((r) => r.top)) + 8); bag.style.bottom = `${up}px`; bag.style.maxHeight = `${Math.max(150, Math.min(b2.height, vh - up - 12))}px`; }
+        if (low.length) { const up = Math.round(vh - Math.min(...low.map((r) => r.top)) + 8); bag.style.bottom = `${up}px`; bag.style.maxHeight = `${Math.max(150, Math.min(b2.height, vh - up - 58))}px`; } // 맨 위 알림 한 줄 자리는 남긴다
       }
     } else {
       let top = $('menuBtn').getBoundingClientRect().bottom + 6;
@@ -888,18 +900,23 @@ function layoutHud() {
   }
   // 3) 위쪽 가운데에 뜨는 것들(던전 표시 → 보스 체력 → 알림): 상태 창·미션 창에 닿으면 그 아래로, 서로도 차례로
   const ts = $('toasts');
-  ts.style.left = ''; ts.style.width = ''; ts.style.minWidth = ''; ts.style.top = '';
-  const tsTop = ts.getBoundingClientRect().top < vh * 0.4; // 좁은 화면의 알림은 아래쪽에 따로 뜬다
+  ts.style.left = ''; ts.style.width = ''; ts.style.minWidth = ''; ts.style.top = ''; ts.style.bottom = '';
+  const ts0 = ts.getBoundingClientRect(); const tsTop = ts0.top < vh - ts0.bottom; // 좁은 화면의 알림은 아래쪽에 따로 뜬다
   if (tsTop) {
     const l = hudR.right + 8; let r2 = (shown(q) && !bar ? Math.min(mapR.left, q.getBoundingClientRect().left) : mapR.left) - 8;
     if (phone && shown(bag)) r2 = Math.min(r2, bag.getBoundingClientRect().left - 8);
-    ts.style.left = `${Math.round((l + r2) / 2)}px`; ts.style.width = `${Math.round(Math.max(200, Math.min(440, r2 - l)))}px`; ts.style.minWidth = '0';
+    ts.style.left = `${Math.round((l + r2) / 2)}px`; ts.style.width = `${Math.round(Math.max(phone ? 130 : 200, Math.min(440, r2 - l)))}px`; ts.style.minWidth = '0';
   }
-  ts.style.bottom = '';
+  let few = false;
   if (!tsTop && isTouch) { // 세로 폰: 알림은 가방 단추(열려 있으면 가방 창) 바로 위에
     const tops = [$('invBtn'), bag].filter(shown).map((e) => e.getBoundingClientRect().top);
     if (tops.length) ts.style.bottom = `${Math.round(vh - Math.min(...tops) + 8)}px`;
+    if (shown(q)) { // 미션 창이 거기까지 내려와 있으면 그 왼쪽 빈자리로 좁힌다
+      const qr = q.getBoundingClientRect(); const bot = ts.getBoundingClientRect().bottom; const w = Math.round(qr.left - 16);
+      if (qr.bottom > bot - 150 && qr.top < bot && w >= 120) { ts.style.left = `${8 + w / 2}px`; ts.style.width = `${w}px`; ts.style.minWidth = '0'; few = true; }
+    }
   }
+  ts.classList.toggle('few', few); // 좁은 빈자리에서는 최근 알림 두 개만
   const fixedTop = [$('hud'), q, $('chips')];
   const stack = [];
   for (const e of [dh, $('bossBar'), ts]) {
@@ -910,6 +927,12 @@ function layoutHud() {
     for (let pass = 0; pass < 3; pass++) for (const o of [...fixedTop.filter(shown).map((x) => x.getBoundingClientRect()), ...stack]) if (o.width > 0 && o.left < r.right - 2 && o.right > r.left + 2 && o.top < top + h && o.bottom > top) top = o.bottom + 6;
     if (Math.abs(top - r.top) > 1) e.style.top = `${Math.round(top)}px`;
     if (e !== ts) stack.push({ left: r.left, right: r.right, top, bottom: top + h, width: r.width });
+  }
+  // 4) 가방이 위로 길어져 던전 표시·보스 체력에 닿으면 그 아래까지만
+  if (shown(bag)) for (const e of [dh, $('bossBar')]) {
+    if (!shown(e)) continue;
+    const b = bag.getBoundingClientRect(); const o = e.getBoundingClientRect();
+    if (hitBox(b, o)) bag.style.maxHeight = `${Math.max(150, Math.round(b.bottom - o.bottom - 8))}px`;
   }
 }
 if (window.ResizeObserver) { const ro = new ResizeObserver(queueLayout); for (const e of [$('quests'), $('qBody'), $('hud'), $('chips'), $('invPanel'), $('dunHud'), $('bossBar'), $('dialog'), document.querySelector('.tbtns'), document.querySelector('.map-wrap')]) if (e) ro.observe(e); }
@@ -1007,10 +1030,11 @@ function renderStats() {
 const BOSS_OF = { golem: 'moss', 'slime:king': 'sewer', 'golem:magma': 'ember', 'spider:queen': 'frost', 'wisp:keeper': 'light' };
 // 미션은 앞에서부터 아직 안 끝낸 3개 중에 골라서 한다 (고른 미션이 길 안내를 받는다)
 const OPEN_N = 3;
-function openQuests() { return QUESTS.filter((q) => !save.quest.done.includes(q.id)).slice(0, OPEN_N); }
+function openQuests() { const list = QUESTS.filter((q) => !save.quest.done.includes(q.id)).slice(0, OPEN_N); const sq = storyQuest(); if (sq) list.push(sq); return list; }
 function currentQuest() { const open = openQuests(); return open.find((q) => q.id === save.quest.pick) ?? open[0] ?? null; }
 function pickQuest(id) { save.quest.pick = id; sfx.pickup(); renderQuests(); const q = currentQuest(); if (q) questIntro(q); persist(); }
 function questProgress(q) {
+  if (q.story) return save.quest.progs.story ?? 0;
   if (q.type === 'rank') return save.rank;
   if (q.type === 'friends') return Object.values(save.npcs).filter((n) => n.friendship >= 4).length;
   if (q.type === 'floor') return save.dun[q.target]?.best ?? 0;
@@ -1028,12 +1052,14 @@ function questProgress(q) {
 const evMatch = (want, type, target) => want == null || want === target || (type === 'kill' && typeof target === 'string' && !want.includes(':') && target.split(':')[0] === want);
 function questEvent(type, target = null, qty = 1) {
   bountyEvent(type, target, qty);
+  npcTaskEvent(type, target, qty);
   for (const q of openQuests()) if (q.type === type && evMatch(q.target ?? null, type, target)) save.quest.progs[q.id] = (save.quest.progs[q.id] ?? 0) + qty;
   checkQuestDone();
 }
 let questLock = false;
 function checkQuestDone() {
   const q = openQuests().find((o) => questProgress(o) >= o.need);
+  if (q?.story && !questLock) { advanceStory(); renderQuests(); return; }
   if (q && !questLock) {
     questLock = true;
     const wasPick = currentQuest()?.id === q.id;
@@ -1062,25 +1088,44 @@ function goalPos() {
   return t ? { x: t.x, z: t.z } : null;
 }
 // 미션을 어디서 하는지: 가게·던전 입구, 아니면 가장 가까운 주민·나무, 집터
+function gateWhere(id) { const g = GATE_SPOT[id]; const T = DUNGEONS[id]; return g ? { x: g.x, z: g.z, name: T.name, emoji: T.emoji, lock: save.level < T.lv ? T.lv : 0, rec: recPower(T.lv) } : null; }
+function nearestNpc(skip = () => false) {
+  const { x, z } = lp(); let best = null; let bd = Infinity;
+  for (const n of residents.list) { if (n.state === 'inside' || skip(n)) continue; const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; } }
+  return best ? { x: best.x, z: best.z, name: `가까운 주민 ${best.name}`, emoji: best.emoji, track: () => best } : null;
+}
+function nearestNode(want) {
+  const { x, z } = lp(); let best = null; let bd = Infinity;
+  for (const n of nodes) { if (!n.alive || n.area !== 'city' || n.type !== want) continue; const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; } }
+  return best ? { x: best.x, z: best.z, name: want === 'tree' ? '가까운 나무' : '가까운 바위', emoji: want === 'tree' ? '🌳' : '🪨' } : null;
+}
+const MAIN_DUNS = ['moss', 'sewer', 'ember', 'frost', 'light'];
+// v5.3 목표(js/missions.js OBJ)를 어디서 하는지
+function objWhere(o) {
+  const w = o?.where; if (!w || !residents) return null;
+  if (w.gate) {
+    const open = MAIN_DUNS.filter((id) => DUNGEONS[id].lv <= save.level);
+    if (w.gate !== '*') return gateWhere(open.find((id) => DUNGEONS[id].mobs.some(([m]) => m.split(':')[0] === w.gate)) ?? MAIN_DUNS.find((id) => DUNGEONS[id].mobs.some(([m]) => m.split(':')[0] === w.gate)) ?? 'moss');
+    return gateWhere([...open].reverse().find((id) => recPower(DUNGEONS[id].lv) <= basePower()) ?? 'moss');
+  }
+  if (w.dungeon) return gateWhere(w.dungeon);
+  if (w.place && PLACES[w.place]) { const p = PLACES[w.place]; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
+  if (w.spot) { const sp = SPOT_BY_ID[w.spot]; return { x: sp.x, z: sp.z, name: sp.name, emoji: sp.emoji }; }
+  if (w.harbor) return { x: HARBOR.land.x, z: HARBOR.land.z, name: HARBOR.name, emoji: '⛵' };
+  if (w.find) { const it = finderList().find((i) => i.name === w.find); if (!it) return null; const pp = it.track ? it.track() : it; return { x: pp.x, z: pp.z, name: it.name, emoji: it.emoji, track: it.track }; }
+  if (w.npc) { const n = residents.list.find((r) => r.id === w.npc); return n ? { x: n.x, z: n.z, name: n.name, emoji: n.emoji, track: () => n } : null; }
+  if (w.npcAny) return nearestNpc();
+  if (w.node) return nearestNode(w.node);
+  return null;
+}
 function questTarget(q = currentQuest()) {
   if (!q || !residents) return null;
+  if (q.obj) return objWhere(q.obj);
   const { x, z } = lp();
-  if (q.goal?.startsWith('gate:')) { const id = q.goal.slice(5); const g = GATE_SPOT[id]; const T = DUNGEONS[id]; return g ? { x: g.x, z: g.z, name: T.name, emoji: T.emoji, lock: save.level < T.lv ? T.lv : 0, rec: recPower(T.lv) } : null; }
+  if (q.goal?.startsWith('gate:')) return gateWhere(q.goal.slice(5));
   if (q.goal && PLACES[q.goal]) { const p = PLACES[q.goal]; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
-  if (q.type === 'meet' || q.type === 'friends') {
-    let best = null; let bd = Infinity;
-    for (const n of residents.list) {
-      if (n.state === 'inside' || (q.type === 'meet' && save.met.includes(n.id)) || (q.type === 'friends' && save.npcs[n.id].friendship >= 4)) continue;
-      const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; }
-    }
-    return best ? { x: best.x, z: best.z, name: `가까운 주민 ${best.name}`, emoji: best.emoji, track: () => best } : null;
-  }
-  if (q.type === 'gather') {
-    const want = q.target === '돌' ? 'rock' : 'tree';
-    let best = null; let bd = Infinity;
-    for (const n of nodes) { if (!n.alive || n.area !== 'city' || n.type !== want) continue; const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; } }
-    return best ? { x: best.x, z: best.z, name: want === 'tree' ? '가까운 나무' : '가까운 바위', emoji: want === 'tree' ? '🌳' : '🪨' } : null;
-  }
+  if (q.type === 'meet' || q.type === 'friends') return nearestNpc((n) => (q.type === 'meet' && save.met.includes(n.id)) || (q.type === 'friends' && save.npcs[n.id].friendship >= 4));
+  if (q.type === 'gather') return nearestNode(q.target === '돌' ? 'rock' : 'tree');
   if (q.type === 'build' || q.type === 'buildCustom') return { x: 36, z: 14, name: '내 집터', emoji: '🔨' };
   if (q.type === 'island' || q.type === 'isleChest') return { x: HARBOR.land.x, z: HARBOR.land.z, name: HARBOR.name, emoji: '⛵' };
   if (q.type === 'villa') { const d = villa.doorPos; return landOf(x, z) === VILLA_ISLE ? { x: d.x, z: d.z, name: '내 별장', emoji: '🏝️' } : { x: HARBOR.land.x, z: HARBOR.land.z, name: `${HARBOR.name} → 🏝️ ${VILLA_I.name}`, emoji: '⛵' }; }
@@ -1090,8 +1135,139 @@ function questTarget(q = currentQuest()) {
 // 새 미션을 시작할 때: 무엇을, 어디서 하는지 크게 알려 준다
 function questIntro(q) {
   const t = questTarget(q);
-  banner(`🎯 ${q.title}`, `${t ? `📍 ${t.emoji} ${t.name} · ` : ''}${q.desc}`, 'quest');
+  banner(q.story ? `📖 ${q.title} · ${q.stepNo}/${q.stepN}` : `🎯 ${q.title}`, `${t ? `📍 ${t.emoji} ${t.name} · ` : ''}${q.desc}`, 'quest');
 }
+
+// ================= v5.3 오늘의 이야기: 세 걸음짜리 작은 이야기 =================
+// 키가 있으면 Claude가 그날 이야기를 새로 쓰고, 없으면 이야기책(js/missions.js)에서 꺼낸다.
+const storyCtx = () => ({ lv: save.level, sea: save.isles.seen.length > 0, night: isNightNow() });
+function storyQuest() {
+  const st = save.story; if (!st || st.done || !Array.isArray(st.steps)) return null;
+  const sp = st.steps[st.step]; const o = OBJ_BY_KEY[sp?.key]; if (!o) return null;
+  const last = st.step === st.steps.length - 1;
+  return { id: 'story', story: true, title: st.title, desc: sp.text, type: o.type, target: o.target, need: sp.n, obj: o, reward: last ? storyReward(save.level) : { coins: 0, xp: 12 }, stepNo: st.step + 1, stepN: st.steps.length };
+}
+function advanceStory() {
+  const st = save.story; const wasPick = currentQuest()?.id === 'story';
+  delete save.quest.progs.story;
+  sfx.quest();
+  if (st.step < st.steps.length - 1) {
+    st.step += 1;
+    const nq = storyQuest(); const t = questTarget(nq);
+    banner(`📖 ${st.title} · ${st.step + 1}/${st.steps.length}`, `${t ? `📍 ${t.emoji} ${t.name} · ` : ''}${nq.desc}`, 'quest');
+    setTimeout(() => gainXp(12), 900);
+  } else {
+    const r = storyReward(save.level);
+    st.done = true; save.storyLog = [...(save.storyLog ?? []), st.id].slice(-10);
+    save.coins += r.coins; for (const [k, v] of Object.entries(r.items ?? {})) addItem(k, v, true);
+    banner(`📖 이야기 끝! ${st.title}`, `${st.outro ? `${st.outro} · ` : ''}✨+${r.coins} · ⭐+${r.xp}`, 'win');
+    burst(above(1.5), '#ffd9a0', 26, 6);
+    if (wasPick) save.quest.pick = null;
+    setTimeout(() => gainXp(r.xp), 900);
+  }
+  persist();
+  setTimeout(checkQuestDone, 1500);
+}
+let guildOpen = false;
+let storyBusy = false;
+function ensureStory(announce = true) {
+  const st = save.story;
+  if (storyBusy || (st && Array.isArray(st.steps) && (!st.done || st.day >= save.day))) return;
+  const start = (story) => {
+    save.story = { ...story, day: save.day, done: false }; delete save.quest.progs.story;
+    renderQuests(); persist();
+    if (announce) setTimeout(() => { if (!save.story.done) banner(`📖 오늘의 이야기: ${save.story.title}`, save.story.intro, 'quest'); }, 4200);
+  };
+  const recent = save.storyLog ?? [];
+  if (!apiKey) { start(bookStory(storyCtx(), recent)); return; }
+  storyBusy = true; renderQuests();
+  writeStory({ apiKey, model, player: { level: save.level, title: RANKS[save.rank].name, day: save.day, been_to_sea: save.isles.seen.length > 0 }, objectives: storyObjectives(storyCtx()), recentTitles: save.storyTitles ?? [] })
+    .then((res) => { const made = storyFromAI(res, storyCtx()); if (!made) throw new GameAIError('이야기를 읽지 못했어요.'); save.storyTitles = [...(save.storyTitles ?? []), made.title].slice(-8); start(made); })
+    .catch((err) => { console.error(err); start(bookStory(storyCtx(), recent)); toast(`📖 Claude가 이야기를 못 써서 이야기책에서 꺼냈어요. (${err instanceof GameAIError ? err.message : '연결 문제'})`); })
+    .finally(() => { storyBusy = false; renderQuests(); });
+}
+
+// ================= v5.3 이웃의 부탁: 가져오기 말고도 전해 주기·해 보기·찾아 주기 =================
+const questKind = (q) => q?.kind ?? 'fetch';
+// 부탁을 다 했는지 (전해 주기는 받는 사람에게 가면 끝나서 "다 했다"가 따로 없다)
+function npcQuestReady(q) {
+  if (!q) return false;
+  const k = questKind(q);
+  return k === 'task' ? q.prog >= q.qty : k === 'find' ? Boolean(q.found) : k === 'deliver' ? false : has(q.item, q.qty);
+}
+// 할 일 목록 한 줄: 무엇을 얼마나 했는지
+function npcQuestStatus(q) {
+  const k = questKind(q);
+  if (k === 'task') return `${npcQuestText(q)} · ${Math.min(q.prog, q.qty)}/${q.qty}`;
+  if (k === 'find') return q.found ? `🔎 ${q.thing} 찾았어요!` : npcQuestText(q);
+  if (k === 'deliver') return npcQuestText(q);
+  return `${ICON[q.item] ?? ''} ${q.item} ${Math.min(save.inventory[q.item] ?? 0, q.qty)}/${q.qty}`;
+}
+function npcTaskEvent(type, target, qty) {
+  if (!residents) return;
+  for (const n of residents.list) {
+    const q = save.npcs[n.id].quest;
+    if (!q || q.kind !== 'task' || q.prog >= q.qty || q.type !== type || !evMatch(q.target ?? null, type, target)) continue;
+    q.prog = Math.min(q.qty, q.prog + qty);
+    if (q.prog >= q.qty) toast(`✅ ${n.name}의 부탁을 다 했어요! 돌아가서 알려 줘요.`);
+  }
+}
+// 이 주민에게 전해 줄 물건을 들고 있나 (다른 이웃이 맡긴 것)
+const deliveryFor = (npc) => residents.list.find((n) => { const q = save.npcs[n.id].quest; return q?.kind === 'deliver' && q.to === npc.id; }) ?? null;
+// 잃어버린 물건: 부탁을 받으면 그 근처에 반짝이며 놓인다
+const lostMeshes = new Map();
+function makeLost() {
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36), new THREE.MeshStandardMaterial({ color: '#ffe27a', emissive: '#ffb300', emissiveIntensity: 1.4, roughness: 0.3 }));
+  gem.position.y = 0.9; g.add(gem);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, 7, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = 3.6; g.add(beam);
+  g.userData.gem = gem;
+  return g;
+}
+function placeLost(q) { // 물이나 건물 속이 아닌 자리로
+  const sp = SPOT_BY_ID[q.spot];
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2; const r = 4 + Math.random() * 8;
+    const [x, z] = pushOut(sp.x + Math.cos(a) * r, sp.z + Math.sin(a) * r, 0.8, colliders.city);
+    if (heightAt(x, z) > SEA_Y + 0.4) { q.x = Math.round(x * 10) / 10; q.z = Math.round(z * 10) / 10; return; }
+  }
+  q.x = sp.x; q.z = sp.z;
+}
+function syncLost() {
+  if (!residents) return;
+  for (const [id, m] of lostMeshes) { const q = save.npcs[id]?.quest; if (!q || q.kind !== 'find' || q.found) { village.remove(m); lostMeshes.delete(id); } }
+  for (const n of residents.list) {
+    const q = save.npcs[n.id].quest;
+    if (q?.kind !== 'find' || q.found || lostMeshes.has(n.id)) continue;
+    const m = makeLost(); m.position.set(q.x, heightAt(q.x, q.z), q.z); village.add(m); lostMeshes.set(n.id, m);
+  }
+}
+let visitT = 0;
+function updateErrands(dt, t, lx, lz) {
+  for (const [id, m] of lostMeshes) {
+    m.userData.gem.rotation.y = t * 2; m.userData.gem.position.y = 0.9 + Math.sin(t * 3) * 0.15;
+    if (Math.hypot(m.position.x - lx, m.position.z - lz) < 1.9) {
+      const q = save.npcs[id].quest; const n = residents.list.find((r) => r.id === id);
+      q.found = true; sfx.quest(); burst(m.position.clone().add(new THREE.Vector3(0, 1, 0)), '#ffe27a', 18, 5);
+      toast(`🔎 ${q.thing}! ${n.name}에게 돌려주러 가요.`);
+      syncLost(); renderQuests(); persist();
+    }
+  }
+  visitT -= dt; if (visitT > 0) return; visitT = 0.4;
+  for (const sp of VISIT_SPOTS) {
+    if (Math.hypot(sp.x - lx, sp.z - lz) > VISIT_R || !visitWanted(sp.id)) continue;
+    toast(`📍 ${sp.emoji} ${sp.name}에 도착했어요!`);
+    questEvent('visit', sp.id);
+  }
+}
+function visitWanted(id) {
+  const sq = storyQuest(); if (sq && sq.type === 'visit' && sq.target === id) return true;
+  if (save.bounty.day === save.day && save.bounty.list.some((b) => b.type === 'visit' && b.target === id && !b.done && b.prog < b.need)) return true;
+  return residents.list.some((n) => { const q = save.npcs[n.id].quest; return q?.kind === 'task' && q.type === 'visit' && q.target === id && q.prog < q.qty; });
+}
+// 던전에서 기술을 실제로 썼을 때 (수련장에서는 수련 기록으로, 밖에서는 미션으로 센다)
+function moveEvent(name) { if (run.train) drill.event(name); else questEvent('move', name); }
 
 // ================= v4.5 강해지는 느낌: 전투력·레벨업 연출·오라 =================
 // 전투력 = 공격(무기×힘) + 버티는 힘(최대 체력÷받는 피해) + 민첩. 먹은 버프는 빼고 센다
@@ -1210,7 +1386,7 @@ async function stargaze() {
   P.busy = true;
   const score = await memoryGame({ title: '🔭 별자리 잇기', hint: '반짝인 별 순서대로 눌러요!', len: 5, pool: ['⭐', '🌟', '✨', '🌙', '💫', '🪐'], sfx: miniSfx });
   P.busy = false;
-  save.stars = night;
+  save.stars = night; questEvent('star');
   gainStat('int', 10 + Math.round(score * 14));
   gainXp(10 + Math.round(score * 10));
   if (score >= 0.8) { addItem('달빛 조각', 1); toast('🌙 별똥별이 떨어졌어요! 달빛 조각을 주웠어요.'); }
@@ -1292,8 +1468,8 @@ function renderQuests() {
   if (q) {
     const prog = questProgress(q);
     const bar = el('div', 'q-prog'); const fill = el('div'); fill.style.width = `${Math.min(1, prog / q.need) * 100}%`; bar.appendChild(fill);
-    const tl = el('b', 'q-title2', `🎯 ${q.title} `); tl.appendChild(el('small', 'q-num', `${Math.min(prog, q.need)}/${q.need}`));
-    main.append(tl, bar, el('div', 'q-how', q.desc));
+    const tl = el('b', 'q-title2', q.story ? `📖 ${q.desc} ` : `🎯 ${q.title} `); tl.appendChild(el('small', 'q-num', `${Math.min(prog, q.need)}/${q.need}`));
+    main.append(tl, bar, el('div', 'q-how', q.story ? `오늘의 이야기 「${q.title}」 ${q.stepNo}/${q.stepN}${save.story.by === 'claude' ? ' · ✍️ Claude' : ''}` : q.desc));
     const t = questTarget(q);
     if (t) {
       const w = el('button', 'q-where'); w.type = 'button'; w.id = 'qWhere';
@@ -1305,7 +1481,7 @@ function renderQuests() {
       else if (t.rec && basePower() < t.rec) main.appendChild(el('div', 'q-lock warn', `⚔️ 권장 전투력 ${t.rec} · 내 전투력 ${basePower()}`));
     }
     const r = q.reward;
-    main.appendChild(el('div', 'q-rew', `🎁 ✨${r.coins ?? 0}${r.xp ? ` ⭐${r.xp}` : ''}${Object.keys(r.items ?? {}).map((k) => ` ${ICON[k] ?? k}`).join('')}`));
+    main.appendChild(el('div', 'q-rew', `🎁 ${r.coins ? `✨${r.coins}` : ''}${r.xp ? ` ⭐${r.xp}` : ''}${Object.keys(r.items ?? {}).map((k) => ` ${ICON[k] ?? k}`).join('')}${q.story && q.stepNo < q.stepN ? ' · 끝까지 하면 큰 보상' : ''}`));
     // 다른 미션: 눌러서 이걸로 바꾸기
     const others = openQuests().filter((o) => o.id !== q.id);
     if (others.length) {
@@ -1314,62 +1490,65 @@ function renderQuests() {
       for (const o of others) {
         const b = el('button', 'q-other'); b.type = 'button';
         const op = questProgress(o);
-        b.append(el('span', null, o.title), el('small', null, `${op ? `${Math.min(op, o.need)}/${o.need} · ` : ''}✨${o.reward.coins ?? 0}${o.reward.xp ? ` ⭐${o.reward.xp}` : ''}`));
+        const sr = o.story ? storyReward(save.level) : o.reward;
+        b.append(el('span', null, o.story ? `📖 ${o.title}` : o.title), el('small', null, `${o.story ? `${o.stepNo}/${o.stepN} · ` : op ? `${Math.min(op, o.need)}/${o.need} · ` : ''}✨${sr.coins ?? 0}${sr.xp ? ` ⭐${sr.xp}` : ''}`));
         b.title = o.desc;
+        if (o.story) b.classList.add('story');
         b.addEventListener('click', (e) => { e.stopPropagation(); pickQuest(o.id); });
         box.appendChild(b);
       }
       main.appendChild(box);
     }
-    setText('qStep', `${save.quest.done.length + 1}/${QUESTS.length}`);
-  } else { main.appendChild(el('b', null, '모든 미션 완료! 🌙')); setText('qStep', ''); }
+    setText('qStep', q.story ? '📖' : `${save.quest.done.length + 1}/${QUESTS.length}`);
+  } else { main.appendChild(el('b', null, storyBusy ? '📖 Claude가 오늘의 이야기를 쓰는 중…' : '오늘 미션은 다 했어요! 🌙')); setText('qStep', ''); }
+  if (q && storyBusy) main.appendChild(el('div', 'q-how', '📖 Claude가 오늘의 이야기를 쓰는 중…'));
+  else if (q && save.story?.done) main.appendChild(el('div', 'q-how', '📖 오늘의 이야기는 끝! 내일 아침에 새 이야기가 와요'));
   if (isNightNow()) main.appendChild(nightRow());
   const side = $('qSide'); side.replaceChildren();
   const todo = residents.list.filter((n) => save.npcs[n.id].quest);
-  const nReady = todo.filter((n) => has(save.npcs[n.id].quest.item, save.npcs[n.id].quest.qty)).length;
+  const nReady = todo.filter((n) => npcQuestReady(save.npcs[n.id].quest)).length;
   setText('qBadge', todo.length ? `${nReady ? '✅' : '📋'}${todo.length}` : '');
+  // 오늘의 길드 의뢰: 한 줄로 접어 두고, 누르면 펴진다
+  if (save.registered && save.bounty.day === save.day && save.bounty.list.length) {
+    const bl = save.bounty.list; const got = bl.filter((b) => b.done).length; const ok = bl.filter((b) => !b.done && b.prog >= b.need).length;
+    const head = el('button', `q-todo q-guild${ok ? ' ready' : ''}`); head.type = 'button';
+    head.append(el('b', null, `⚔️ 오늘의 길드 의뢰 ${got}/${bl.length}`), el('small', null, ok ? `✅ ${ok}개 달성! 길드에서 보상 받기` : guildOpen ? '눌러서 접기' : '눌러서 펴기'));
+    head.addEventListener('click', () => { guildOpen = !guildOpen; renderQuests(); });
+    side.appendChild(head);
+    if (guildOpen) for (const b of bl) {
+      const row = el('button', `q-todo q-bounty${b.done ? ' done' : b.prog >= b.need ? ' ready' : ''}`); row.type = 'button';
+      row.append(el('span', null, `${b.done ? '✅ ' : ''}${b.label}`), el('small', null, b.done ? '' : `${b.prog}/${b.need} → ✨${b.coins}`));
+      row.addEventListener('click', () => { if (P.area !== 'city') { toast('던전 밖에서 안내해요.'); return; } const t = b.done || b.prog >= b.need ? { x: PLACES.guild.x, z: PLACES.guild.z, name: PLACES.guild.name, emoji: PLACES.guild.emoji } : objWhere(OBJ_BY_KEY[b.key]); if (t) setPin(t); });
+      side.appendChild(row);
+    }
+  }
   if (todo.length) {
     side.appendChild(el('div', 'q-todo-head', `📋 이웃의 부탁 ${todo.length}`));
     main.appendChild(el('span', 'q-count', `📋 부탁 ${todo.length}`));
   }
   for (const n of todo) {
-    const sq = save.npcs[n.id].quest;
-    const haveN = Math.min(save.inventory[sq.item] ?? 0, sq.qty); const ready = haveN >= sq.qty;
+    const sq = save.npcs[n.id].quest; const k = questKind(sq);
+    const ready = npcQuestReady(sq);
     const b = el('button', `q-todo${ready ? ' ready' : ''}`); b.type = 'button';
-        b.append(el('b', null, `${n.emoji} ${n.name}`), el('span', null, `${ICON[sq.item] ?? ''} ${sq.item} ${haveN}/${sq.qty} → ✨${sq.reward_coins}`), el('small', null, ready ? '✅ ➜' : ''));
-    b.title = ready ? '다 모았어요! 눌러서 길 안내' : `${ITEM_SOURCE[sq.item]?.how ?? '여기저기서 구해요'} · 눌러서 길 안내`;
+    b.append(el('b', null, `${n.emoji} ${n.name}`), el('span', null, `${npcQuestStatus(sq)} → ✨${sq.reward_coins}`), el('small', null, ready ? '✅ 돌아가서 알려 주기 ➜' : ''));
+    b.title = ready ? '다 했어요! 눌러서 길 안내' : k === 'fetch' ? `${ITEM_SOURCE[sq.item]?.how ?? '여기저기서 구해요'} · 눌러서 길 안내` : '눌러서 길 안내';
     b.addEventListener('click', () => guideTodo(n));
     side.appendChild(b);
   }
   for (const n of residents.list) {
     const mem = save.npcs[n.id];
-    n.mark.visible = Boolean(mem.quest && has(mem.quest.item, mem.quest.qty)) || (q?.type === 'meet' && !save.met.includes(n.id));
+    n.mark.visible = npcQuestReady(mem.quest) || Boolean(deliveryFor(n)) || (q?.type === 'meet' && !save.met.includes(n.id)) || (q?.type === 'talkto' && q.target === n.id);
   }
+  syncLost();
+  queueLayout();
 }
 
-// ================= 길드 의뢰 (매일 3개) =================
+// ================= 길드 의뢰 (매일 4개) =================
 function ensureBounties() {
   if (save.bounty.day === save.day && save.bounty.list.length) return;
-  const rng = seeded(save.day * 7919 + 13);
-  const lv = save.level;
-  const pool = [
-    { type: 'kill', target: null, label: '👾 몬스터 아무거나 물리치기', need: 5, coins: 24, xp: 20 },
-    { type: 'kill', target: 'slime', label: '🫧 슬라임 물리치기', need: 4, coins: 20, xp: 18 },
-    { type: 'kill', target: 'bat', label: '🦇 박쥐 물리치기', need: 3, coins: 20, xp: 18 },
-    { type: 'kill', target: 'spider', label: '🕷️ 거미 물리치기', need: 3, coins: 26, xp: 24 },
-    { type: 'gather', target: '나무', label: '🪵 나무 모으기', need: 8, coins: 16, xp: 14 },
-    { type: 'gather', target: '돌', label: '🪨 돌 캐기', need: 6, coins: 16, xp: 14 },
-    { type: 'gather', target: '빛나는 수정', label: '💎 빛나는 수정 캐기', need: 3, coins: 24, xp: 20 },
-    { type: 'fish', target: null, label: '🎣 물고기 낚기', need: 3, coins: 18, xp: 16 },
-    { type: 'job', target: null, label: '📦 알바 하기', need: 2, coins: 18, xp: 16 },
-    { type: 'train', target: null, label: '💪 훈련하기', need: 2, coins: 16, xp: 16 },
-  ];
-  if (lv >= 3) pool.push({ type: 'kill', target: 'shroom', label: '🍄 버섯돌이 물리치기', need: 3, coins: 34, xp: 30 }, { type: 'gather', target: '낡은 톱니', label: '⚙️ 낡은 톱니 캐기', need: 3, coins: 34, xp: 28 });
-  if (lv >= 6) pool.push({ type: 'kill', target: 'beetle', label: '🪲 뿔딱정벌레 물리치기', need: 4, coins: 48, xp: 44 }, { type: 'gather', target: '불씨 광석', label: '🔥 불씨 광석 캐기', need: 3, coins: 50, xp: 40 });
-  if (lv >= 9) pool.push({ type: 'kill', target: 'wisp', label: '👻 도깨비불 물리치기', need: 4, coins: 70, xp: 60 });
-  const list = [];
-  while (list.length < 3 && pool.length) list.push({ ...pool.splice(Math.floor(rng() * pool.length), 1)[0], prog: 0, done: false });
-  save.bounty = { day: save.day, list };
+  // v5.3: 목표 60여 가지에서 종류가 겹치지 않게 4개. 어제 나온 건 오늘 안 나온다 (js/missions.js)
+  const prev = (save.bounty.list ?? []).map((b) => b.key ?? `${b.type}${b.target ? `:${b.target}` : ''}`);
+  save.bounty = { day: save.day, list: rollBounties(seeded(save.day * 7919 + 13), { lv: save.level, sea: save.isles.seen.length > 0 }, prev) };
 }
 function bountyEvent(type, target, qty) {
   if (save.bounty.day !== save.day) return;
@@ -1453,7 +1632,7 @@ function sellRows(body, filter = () => true) {
     const each = Math.max(1, Math.round(SELL[name] * sellMul()));
     body.appendChild(itemRow({
       icon: ICON[name], name: `${name} × ${qty}`, desc: `하나에 ✨${each}`, right: `전부 ✨${each * qty}`,
-      onClick: () => { addItem(name, -qty, true); save.coins += each * qty; sfx.coin(); toast(`✨ +${each * qty}`); afterBuy(); },
+      onClick: () => { addItem(name, -qty, true); save.coins += each * qty; sfx.coin(); toast(`✨ +${each * qty}`); questEvent('sell', null, each * qty); afterBuy(); },
     }));
   }
 }
@@ -1733,8 +1912,8 @@ function renderPlace() {
     for (const b of save.bounty.list) {
       const ready = b.prog >= b.need && !b.done;
       body.appendChild(itemRow({
-        icon: b.done ? '✅' : '📋', name: b.label, desc: `${b.prog}/${b.need}${b.done ? ' · 보상 받음' : ready ? ' · 달성! 눌러서 보상 받기' : ''}`, right: `✨${b.coins} ⭐${b.xp}`, own: b.done, disabled: !ready,
-        onClick: () => { if (!ready) return; b.done = true; save.coins += b.coins; sfx.quest(); toast(`⚔️ 의뢰 완료! ✨+${b.coins}`); gainXp(b.xp); questEvent('bounty'); afterBuy(); },
+        icon: b.done ? '✅' : '📋', name: b.label, desc: `${b.prog}/${b.need}${b.done ? ' · 보상 받음' : ready ? ' · 달성! 눌러서 보상 받기' : objWhere(OBJ_BY_KEY[b.key]) ? ' · 눌러서 길 안내' : ''}`, right: `✨${b.coins} ⭐${b.xp}`, own: b.done, disabled: b.done || (!ready && !objWhere(OBJ_BY_KEY[b.key])),
+        onClick: () => { if (b.done) return; if (!ready) { const t = objWhere(OBJ_BY_KEY[b.key]); if (t) { togglePanel('placePanel', false); setPin(t); } return; } b.done = true; save.coins += b.coins; sfx.quest(); toast(`⚔️ 의뢰 완료! ✨+${b.coins}`); gainXp(b.xp); questEvent('bounty'); afterBuy(); },
       }));
     }
     h3('🗝️ 던전 안내');
@@ -1762,7 +1941,7 @@ function renderPlace() {
     if (!fishSell.length) body.appendChild(el('p', 'hint', '연못이나 부두 끝에서 E로 낚시해요!'));
     for (const [name, qty] of fishSell) {
       const each = Math.round(SELL[name] * sellMul() * 1.2);
-      body.appendChild(itemRow({ icon: ICON[name], name: `${name} × ${qty}`, desc: `하나에 ✨${each}`, right: `전부 ✨${each * qty}`, onClick: () => { addItem(name, -qty, true); save.coins += each * qty; sfx.coin(); toast(`✨ +${each * qty}`); afterBuy(); } }));
+      body.appendChild(itemRow({ icon: ICON[name], name: `${name} × ${qty}`, desc: `하나에 ✨${each}`, right: `전부 ✨${each * qty}`, onClick: () => { addItem(name, -qty, true); save.coins += each * qty; sfx.coin(); toast(`✨ +${each * qty}`); questEvent('sell', null, each * qty); afterBuy(); } }));
     }
   }
 }
@@ -2182,6 +2361,7 @@ function seatRider(dt) {
 function startRide(kind) {
   if (pk.on) endParkour('🏃 탈것에 타서 파쿠르를 그만뒀어요.');
   P.ride = kind; P.work = null; P.dashT = 0; P.plat = null;
+  P.rideFrom = { x: player.position.x, z: player.position.z };
   player.userData.tool.visible = false; parcel.visible = false;
   if (kind === 'car') {
     car.col.off = true; car.v = 0;
@@ -2206,6 +2386,7 @@ function endRide() {
   const isCar = kind === 'car';
   const base = isCar ? car : city.tram.position; const yaw = isCar ? car.yaw : city.tram.rotation.y;
   if (isCar) { car.v = 0; car.steer = 0; car.col.off = false; car.col.x = car.x; car.col.z = car.z; } else city.tramSt.boost = 1;
+  if (P.rideFrom && Math.hypot(base.x - P.rideFrom.x, base.z - P.rideFrom.z) > 28) questEvent('vehicle', kind); // 다른 동네까지 갔을 때만
   const side = isCar ? 2.3 : 3.1;
   let best = null;
   for (const [ax, az] of [[side, 0], [-side, 0], [0, -(side + 1.8)], [0, side + 1.8]]) {
@@ -2720,6 +2901,7 @@ function finishParkour() {
   const t = Math.round(pk.t * 10) / 10; const rec = save.parkour; const lv = parkour.level;
   const first = !rec.bests[lv]; const best = !rec.bests[lv] || t < rec.bests[lv];
   rec.clears += 1; if (best) rec.bests[lv] = t;
+  questEvent('parkour');
   if (lv === 1 && (!rec.best || t < rec.best)) rec.best = t;
   endParkour();
   const coins = first ? 100 + 30 * lv : best ? 20 + 5 * lv : 10 + 2 * lv;
@@ -2934,6 +3116,8 @@ function placePrompt(pos) {
   x = Math.min(innerWidth - w / 2 - 8, Math.max(w / 2 + 8, x));
   y = Math.min(innerHeight - 8, Math.max(h + 8, y));
   for (const o of promptAvoid()) if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) y = o.bottom + h + 4; // 위쪽 창에 가리지 않게
+  const bag = $('invPanel'); // 열린 가방 밑으로 들어가면 가방 왼쪽으로 비킨다
+  if (shown(bag)) { const o = bag.getBoundingClientRect(); if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) x = Math.max(w / 2 + 8, o.left - w / 2 - 6); }
   el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
 }
 function interact() {
@@ -2954,6 +3138,7 @@ function interact() {
   else if (t.kind === 'stairs') {
     if (!D.stairs.open) { sfx.fail(); toast(`🔒 💀 ${Math.max(0, D.needKills - run.kills)}마리 더`); return; }
     const id = run.id; const f = run.floor + 1;
+    questEvent('descend', id);
     fadeTo(() => enterDungeon(id, f));
   } else if (t.kind === 'chest') openChest(t.chest);
   else if (t.kind === 'crate') openCrate();
@@ -3089,6 +3274,7 @@ function newDay(quiet = false) {
   if (interest > 0) { save.bank += interest; setTimeout(() => toast(`🏦 은행 이자가 붙었어요! ✨+${interest}`), 3200); }
   save.daily = { day: save.day, cook: 0, deliver: 0 };
   ensureBounties();
+  ensureStory(!quiet);
   spawnOrbs();
   spawnCrate();
   if (!quiet) setTimeout(() => toast('⭐ 별똥별! 🗺️ M'), 5200);
@@ -3261,6 +3447,7 @@ function killMonster(m) {
   if (u.spore) addTempHazard(m.position.x, m.position.z, 2.6, 'poison', 5);
   questEvent('kill', u.spec);
   if (u.boss && !arena) {
+    questEvent('boss', run.id);
     save.dun[run.id].cleared = true;
     grantWear('goggles');
     banner('🏆 보스 처치!', `${u.name} · 잠시 후 밖으로`);
@@ -3309,7 +3496,7 @@ function hurt(dmg, from = null) {
 // ================= 내 공격·기술 =================
 function rollDamage(mult = 1) {
   let crit = Math.random() < 0.05 + 0.01 * stat('agi');
-  if (P.counter > 0) { crit = true; mult *= 1.5; P.counter = 0; counterFx(false); if (run.train) drill.event('counter'); } // 회피 직후 반격
+  if (P.counter > 0) { crit = true; mult *= 1.5; P.counter = 0; counterFx(false); moveEvent('counter'); } // 회피 직후 반격
   return { dmg: Math.max(1, Math.round(atkPower() * mult * (0.9 + Math.random() * 0.2) * (crit ? 1.6 : 1))), crit };
 }
 function nearestMonster(range) {
@@ -3386,7 +3573,7 @@ function attack() {
   sfx.swing(P.combo);
   slashFx(col, save.tools.sword >= 2 || P.combo === 3, false, C.style);
   if (P.combo === 3) { ringFx(player.position.clone().add(new THREE.Vector3(Math.sin(P.facing) * 1.6, 0, Math.cos(P.facing) * 1.6)), col, 3.4); burst(player.position.clone().add(new THREE.Vector3(Math.sin(P.facing) * 1.8, 0.3, Math.cos(P.facing) * 1.8)), '#d8c9a8', 10, 4); }
-  if (strike(C) && P.combo === 3 && run.train) drill.event('combo3');
+  if (strike(C) && P.combo === 3) moveEvent('combo3');
 }
 function dashStrike(col) {
   const u = player.userData;
@@ -3406,7 +3593,7 @@ function dashStrike(col) {
     damageMonster(m, dmg, new THREE.Vector3(fx0, 0, fz0), crit, 10, { power: 1.5 });
     n += 1;
   }
-  if (n) { landHit(n, 0.09, 0.3, 2, 'hit'); if (run.train) drill.event('dashStab'); }
+  if (n) { landHit(n, 0.09, 0.3, 2, 'hit'); moveEvent('dashStab'); }
 }
 // 발밑에서 가장 가까운 바닥 (낭떠러지 발판 포함, 허공이면 -60)
 function floorBelow() {
@@ -3479,6 +3666,7 @@ function releaseHold() {
   const hit = strike({ range: 3 + c * 1.8, mult: 1.2 + c * 1.5, kb: 10 + c * 8, stop: 0.08 + c * 0.1, shake: 0.3 + c * 0.3, launch: c >= 1 ? 8 : 4, fov: c >= 1 ? 6 : 3, sound: 'heavy' });
   if (!hit) { sfx.spin(); shake = Math.max(shake, 0.15); }
   if (hit && run.train) { if (c >= 1) drill.event('chargeFull'); if (hit >= 3) drill.event('charge3'); }
+  else if (hit) questEvent('move', 'charge');
 }
 function updateCharge(dt) {
   if (P.holding) {
@@ -3529,7 +3717,7 @@ function useSkill(id) {
       // 아슬아슬 회피: 시간은 그대로 두고, 잔상과 작은 반짝임만. 다음 한 방은 치명타
       P.counter = 2.5; P.hurtCd = Math.max(P.hurtCd, 0.7); P.cd.dash = 0.15;
       afterImage(); counterFx(true); sfx.dodge();
-      if (run.train) drill.event('dodge');
+      moveEvent('dodge');
     }
     sfx.dash();
     burst(player.position.clone().add(new THREE.Vector3(0, 0.3, 0)), '#e8e0d0', 8, 3);
@@ -4045,7 +4233,8 @@ function playerSummary() {
     dungeons_cleared: Object.entries(save.dun).filter(([, v]) => v.cleared).map(([k]) => DUNGEONS[k].name),
     buildings: placed.map((b) => b.bp.name),
     main_quest: mainQuestInfo(),
-    neighbor_requests: residents.list.filter((n) => save.npcs[n.id].quest).map((n) => `${n.name}: ${save.npcs[n.id].quest.item} ${save.npcs[n.id].quest.qty}개`),
+    neighbor_requests: residents.list.filter((n) => save.npcs[n.id].quest).map((n) => `${n.name}: ${npcQuestText(save.npcs[n.id].quest)}`),
+    today_story: save.story && !save.story.done ? save.story.title : null,
   };
 }
 function mainQuestInfo() {
@@ -4077,13 +4266,19 @@ function openDialog(npc) {
   const first = !save.met.includes(npc.id);
   if (first) { save.met.push(npc.id); gainStat('cha', 3, true); questEvent('meet', npc.id); }
   let opener = first ? '(도시에 막 이사 온 플레이어가 다가와 처음 인사한다)' : '(플레이어가 다가와 말을 건다)';
-  if (mem.quest && has(mem.quest.item, mem.quest.qty)) opener = `(플레이어가 부탁받은 ${mem.quest.item} ${mem.quest.qty}개를 다 모아서 찾아왔다. 아직 건네지는 않았다)`;
+  if (save.talkDay?.day !== save.day) save.talkDay = { day: save.day, ids: [] };
+  if (!save.talkDay.ids.includes(npc.id)) { save.talkDay.ids.push(npc.id); questEvent('talk', npc.id); } // "이웃 n명과 이야기"는 하루에 한 사람 한 번
+  questEvent('talkto', npc.id);
+  const mq = mem.quest; const from = deliveryFor(npc);
+  if (from) opener = `(플레이어가 ${from.name}의 부탁으로 ${save.npcs[from.id].quest.thing}을(를) 전해 주러 왔다. 아직 건네지는 않았다)`;
+  else if (npcQuestReady(mq)) opener = questKind(mq) === 'fetch' ? `(플레이어가 부탁받은 ${mq.item} ${mq.qty}개를 다 모아서 찾아왔다. 아직 건네지는 않았다)` : `(플레이어가 부탁받은 일을 다 하고 찾아왔다: ${npcQuestText(mq)})`;
   say(opener, true);
 }
 function closeDialog() {
   if (!dialogNpc) return;
   dialogNpc.talking = false;
   dialogNpc = null; pendingOffer = null; askIntent = '';
+  talkSeq++; dialogBusy = false; // 답을 기다리다 닫아도 다음 대화가 막히지 않게 (늦게 온 답은 버린다)
   clearInterval(typeTimer);
   $('dialog').classList.add('hidden');
   document.body.classList.remove('talking');
@@ -4097,6 +4292,7 @@ $('dTypeBtn').addEventListener('click', () => { $('dForm').classList.toggle('hid
 const TYPE_HINT = '하고 싶은 말을 써요 (예: 은행 어디야? 나무 어디서 구해?)';
 let askIntent = '';
 let pendingOffer = null; // 주민이 방금 한 부탁 (수락하기 전)
+let talkSeq = 0;
 $('dAskQuest').addEventListener('click', () => say('도와줄 거 있어요?', false, 'quest'));
 $('dAskTip').addEventListener('click', () => say('뭘 하면 좋을지 조언해 줘요.', false, 'tip'));
 $('dAskWhere').addEventListener('click', () => {
@@ -4105,30 +4301,48 @@ $('dAskWhere').addEventListener('click', () => {
   $('dInput').placeholder = '찾는 곳이나 물건 이름을 써요 (예: 은행, 나무, 낚시)';
   $('dInput').focus();
 });
-$('dHandBtn').addEventListener('click', handIn);
-// 부탁받은 물건 건네기: 게임이 바로 처리하고, 주민은 고맙다고 답한다
+$('dHandBtn').addEventListener('click', () => { if (dialogNpc && deliveryFor(dialogNpc) && !npcQuestReady(save.npcs[dialogNpc.id].quest)) deliverTo(); else handIn(); });
+// 부탁 끝내기: 게임이 바로 처리하고(물건 건네기·다 했다고 알리기), 주민은 고맙다고 답한다
 function handIn() {
   const npc = dialogNpc;
   if (!npc || dialogBusy) return;
   const mem = save.npcs[npc.id]; const q = mem.quest;
-  if (!q || !has(q.item, q.qty)) return;
-  addItem(q.item, -q.qty, true);
+  if (!npcQuestReady(q)) return;
+  const k = questKind(q);
+  if (k === 'fetch') addItem(q.item, -q.qty, true);
   addCoins(q.reward_coins, npc.mesh.position.clone().add(new THREE.Vector3(0, 3.4, 0)));
   sfx.quest(); sfx.coin();
   toast(`✅ ${npc.name}의 부탁 완료! ✨+${q.reward_coins}`);
   addFriend(mem, 1);
-  gainXp(15); gainStat('cha', 6, true);
+  gainXp(k === 'fetch' ? 15 : 22); gainStat('cha', 6, true);
   mem.quest = null;
+  questEvent('favor', npc.id);
   renderHotbar(); renderQuests(); renderDQuest(npc);
-  say(`(플레이어가 부탁받은 ${q.item} ${q.qty}개를 건넸다)`, true, 'handin');
+  say(k === 'fetch' ? `(플레이어가 부탁받은 ${q.item} ${q.qty}개를 건넸다)` : k === 'find' ? `(플레이어가 잃어버린 ${q.thing}을(를) 찾아서 돌려줬다)` : `(플레이어가 부탁받은 일을 다 했다고 알려 줬다: ${npcQuestText(q)})`, true, 'handin');
+}
+// 다른 이웃이 맡긴 물건을 이 주민에게 전해 준다 (부탁은 여기서 끝난다)
+function deliverTo() {
+  const npc = dialogNpc; const from = npc && deliveryFor(npc);
+  if (!npc || !from || dialogBusy) return;
+  const fm = save.npcs[from.id]; const q = fm.quest;
+  addCoins(q.reward_coins, npc.mesh.position.clone().add(new THREE.Vector3(0, 3.4, 0)));
+  sfx.quest(); sfx.coin();
+  toast(`✅ ${from.name}의 부탁 완료! ${q.thing} 전달 · ✨+${q.reward_coins}`);
+  addFriend(fm, 1); addFriend(save.npcs[npc.id], 1);
+  gainXp(22); gainStat('cha', 6, true);
+  fm.quest = null;
+  questEvent('favor', from.id);
+  renderQuests(); renderDQuest(npc);
+  say(`(플레이어가 ${from.name}이(가) 보낸 ${q.thing}을(를) 건네줬다)`, true, 'delivered');
 }
 function acceptOffer() {
   const npc = dialogNpc; const o = pendingOffer;
   if (!npc || !o || dialogBusy) return;
   pendingOffer = null;
+  if (o.kind === 'find') placeLost(o);
   save.npcs[npc.id].quest = o;
   sfx.quest();
-  toast(`📋 할 일에 추가했어요: ${npc.name}에게 ${ICON[o.item] ?? ''}${o.item} ${o.qty}개`);
+  toast(`📋 할 일에 추가했어요: ${npc.name} · ${npcQuestText(o)}`);
   renderQuests(); renderDQuest(npc);
   persist();
   say('(플레이어가 부탁을 수락했다)', true, 'accept');
@@ -4139,13 +4353,17 @@ function declineOffer() {
   renderDQuest(dialogNpc);
   say('(플레이어가 지금은 어렵다고 부탁을 거절했다)', true, 'decline');
 }
-// 할 일 목록에서 누르면: 다 모았으면 그 주민에게, 아니면 물건 구하는 곳으로 안내
+// 할 일 목록에서 누르면: 다 했으면 그 주민에게, 아니면 그 일을 하는 곳으로 안내
 function guideTodo(n) {
   const q = save.npcs[n.id].quest;
   if (!q) return;
   if (P.area !== 'city') { toast('던전 밖에서 쓸 수 있어요.'); return; }
-  const list = finderList();
-  if (has(q.item, q.qty)) { setPin(list.find((i) => i.name === n.name)); return; }
+  const list = finderList(); const k = questKind(q);
+  const toNpc = (id) => { const it = list.find((i) => i.name === residents.list.find((r) => r.id === id)?.name); if (it) setPin(it); };
+  if (npcQuestReady(q)) { toNpc(n.id); return; }
+  if (k === 'deliver') { toNpc(q.to); return; }
+  if (k === 'find') { const sp = SPOT_BY_ID[q.spot]; setPin({ x: q.x, z: q.z, name: `${sp.name} 근처 (반짝이는 ${q.thing})`, emoji: '🔎' }); return; }
+  if (k === 'task') { const t = objWhere(OBJ_BY_KEY[q.key]); if (t) setPin(t); else toast(npcQuestText(q)); return; }
   const srcIt = list.find((i) => i.name === ITEM_SOURCE[q.item]?.go);
   if (srcIt) { setPin(srcIt); toast(`${ICON[q.item] ?? ''} ${q.item}: ${ITEM_SOURCE[q.item].how}`); } else toast(`${ICON[q.item] ?? ''} ${q.item}: ${ITEM_SOURCE[q.item]?.how ?? '여기저기서 구할 수 있어요'}`);
 }
@@ -4189,7 +4407,7 @@ async function say(message, silent = false, intent = '') {
   if (!dialogNpc || dialogBusy) return;
   const npc = dialogNpc;
   const mem = save.npcs[npc.id];
-  dialogBusy = true;
+  dialogBusy = true; const my = ++talkSeq;
   const line = $('dLine');
   clearInterval(typeTimer);
   line.textContent = '💭 ...';
@@ -4200,10 +4418,11 @@ async function say(message, silent = false, intent = '') {
   try {
     const res = await npcTalk({
       apiKey, model,
-      npc: { name: npc.name, kind: npc.kind, job: npc.job, lines: npc.lines, persona: npc.persona, friendship: mem.friendship, history: mem.history, quest: mem.quest },
+      npc: { id: npc.id, name: npc.name, kind: npc.kind, job: npc.job, lines: npc.lines, persona: npc.persona, friendship: mem.friendship, history: mem.history, quest: mem.quest ? { ...mem.quest, text: npcQuestText(mem.quest), ready: npcQuestReady(mem.quest) } : null },
+      ctx: { ...storyCtx(), avoid: save.offerLog ?? [] },
       player: playerSummary(), message, intent, places: P.area === 'city' ? finderList().map((i) => i.name) : [],
     });
-    if (dialogNpc !== npc) return;
+    if (dialogNpc !== npc || my !== talkSeq) return;
     const text = String(res.line ?? '').slice(0, 200) || '...';
     line.classList.remove('thinking');
     typeLine(text);
@@ -4216,15 +4435,11 @@ async function say(message, silent = false, intent = '') {
       if (delta > 0) floatText(npc.mesh.position.clone().add(new THREE.Vector3(0, 3.6, 0)), '♥', '#ff8aa0');
     }
     if (!silent) gainStat('cha', 2, true);
-    if (res.quest?.active && !mem.quest && NPC_QUEST_ITEMS.includes(res.quest.item) && !['accept', 'decline', 'handin'].includes(intent)) {
-      // 부탁은 제안이다. 수락해야 할 일 목록에 들어간다
-      pendingOffer = {
-        description: String(res.quest.description ?? '').slice(0, 80),
-        item: res.quest.item,
-        qty: Math.max(1, Math.min(6, Math.round(res.quest.qty) || 1)),
-        reward_coins: Math.max(5, Math.min(40, Math.round(res.quest.reward_coins) || 10)),
-      };
-      sfx.pickup();
+    if (res.quest?.active && !mem.quest && !deliveryFor(npc) && !['accept', 'decline', 'handin', 'delivered'].includes(intent)) { // 전해 줄 물건을 들고 왔으면 그 일부터
+      // 부탁은 제안이다. 수락해야 할 일 목록에 들어간다 (종류: 가져오기·전해 주기·해 보기·찾아 주기)
+      if (res.quest.made) { const { active, made, ...rest } = res.quest; pendingOffer = rest; } // 체험 모드가 만든 부탁
+      else pendingOffer = offerFromAI(res.quest, npc, storyCtx());
+      if (pendingOffer) { sfx.pickup(); save.offerLog = [...(save.offerLog ?? []), offerTag(pendingOffer)].slice(-3); }
     }
     if (res.guide_to && P.area === 'city') { const it = finderList().find((i) => i.name === res.guide_to); if (it && pin?.name !== it.name) setPin(it); }
     const gq = Math.round(res.gift?.qty) || 0;
@@ -4234,7 +4449,8 @@ async function say(message, silent = false, intent = '') {
     let choices = (Array.isArray(res.choices) ? res.choices : []).map((c) => String(c).slice(0, 30)).filter(Boolean).map((c) => ({ text: c }));
     const isBye = (c) => /또 올게|안녕|갈게|다음에 봐|잘 있어/.test(c);
     if (pendingOffer) choices = [{ text: '✅ 좋아요, 할게요!', run: acceptOffer }, { text: '🙅 지금은 어려워요', run: declineOffer }, ...choices.filter((c) => isBye(c.text))];
-    else if (mem.quest && has(mem.quest.item, mem.quest.qty)) choices = [{ text: `📦 ${mem.quest.item} 건네주기`, run: handIn }, ...choices.filter((c) => !/가져|여기 있/.test(c.text))];
+    else if (deliveryFor(npc)) choices = [{ text: `💌 ${save.npcs[deliveryFor(npc).id].quest.thing} 전해 주기`, run: deliverTo }, ...choices];
+    else if (npcQuestReady(mem.quest)) choices = [{ text: questKind(mem.quest) === 'fetch' ? `📦 ${mem.quest.item} 건네주기` : questKind(mem.quest) === 'find' ? `🔎 ${mem.quest.thing} 돌려주기` : '✅ 다 했어요!', run: handIn }, ...choices.filter((c) => !/가져|여기 있/.test(c.text))];
     if (!choices.some((c) => isBye(c.text))) choices.push({ text: '또 올게요!' });
     choices = choices.slice(0, 3);
     choices.forEach((c, i) => {
@@ -4251,22 +4467,26 @@ async function say(message, silent = false, intent = '') {
     persist();
   } catch (err) {
     console.error(err);
+    if (my !== talkSeq) return;
     line.classList.remove('thinking');
     line.textContent = `⚠️ ${err instanceof GameAIError ? err.message : '문제가 생겼어요. 다시 말을 걸어 주세요.'}`;
   } finally {
-    dialogBusy = false;
+    if (my === talkSeq) dialogBusy = false;
   }
 }
 function renderDQuest(npc) {
-  const q = save.npcs[npc.id].quest; const o = pendingOffer;
+  const q = save.npcs[npc.id].quest; const o = pendingOffer; const from = deliveryFor(npc);
   const e = $('dQuest');
   e.classList.toggle('offer', Boolean(o));
-  if (!q && !o) { e.classList.add('hidden'); return; }
+  if (!q && !o && !from) { e.classList.add('hidden'); return; }
   e.classList.remove('hidden');
-  const ready = Boolean(q && has(q.item, q.qty));
-  $('dHandBtn').classList.toggle('hidden', !ready);
-  if (o) setText('dQuestText', `📜 부탁: ${ICON[o.item] ?? ''} ${o.item} ${o.qty}개 가져다주기 → 보상 ✨${o.reward_coins} · 수락하면 할 일에 들어가요`);
-  else setText('dQuestText', `📋 할 일: ${ICON[q.item] ?? ''} ${q.item} ${Math.min(save.inventory[q.item] ?? 0, q.qty)}/${q.qty}개 → 보상 ✨${q.reward_coins}${ready ? '' : ` · ${ITEM_SOURCE[q.item]?.how ?? ''}`}`);
+  const ready = npcQuestReady(q);
+  const hb = $('dHandBtn');
+  hb.classList.toggle('hidden', !(ready || (from && !o)));
+  hb.textContent = from && !o ? '💌 전해 주기' : ready && questKind(q) !== 'fetch' ? '✅ 다 했어요' : '📦 건네주기';
+  if (o) setText('dQuestText', `📜 부탁: ${npcQuestText(o)} → 보상 ✨${o.reward_coins} · 수락하면 할 일에 들어가요`);
+  else if (from) setText('dQuestText', `💌 ${from.name}이(가) 보낸 ${save.npcs[from.id].quest.thing}을(를) 전해 줄 수 있어요 → 보상 ✨${save.npcs[from.id].quest.reward_coins}`);
+  else setText('dQuestText', `📋 할 일: ${npcQuestStatus(q)} → 보상 ✨${q.reward_coins}${ready ? '' : questKind(q) === 'fetch' ? ` · ${ITEM_SOURCE[q.item]?.how ?? ''}` : questKind(q) === 'deliver' ? ' · 받는 이웃에게 말을 걸어요' : questKind(q) === 'find' ? ' · 반짝이는 빛 기둥을 찾아요' : ''}`);
 }
 function onGreet(r) {
   const f = save.npcs[r.id].friendship; const h = hourNow();
@@ -5218,11 +5438,36 @@ $('pinHud').addEventListener('click', () => clearPin('📍 길 안내를 껐어�
 $('pkHud').addEventListener('click', () => { if (pk.on) endParkour('🏃 파쿠르를 그만뒀어요.'); });
 
 // ================= 설정 =================
+// 키 상태: ''(확인 전) · checking · ok · bad
+let keyState = ''; let keyNote = '';
 function renderBadge() {
   const b = $('modeBadge');
-  b.textContent = apiKey ? '🤖' : '🧪';
-  b.title = apiKey ? `Claude · ${model.replace('claude-', '')}` : '체험 모드 (설정에서 API 키를 넣으면 Claude가 대화해요)';
-  b.classList.toggle('live', Boolean(apiKey));
+  b.textContent = !apiKey ? '🧪' : keyState === 'bad' ? '⚠️' : '🤖';
+  b.title = !apiKey ? '체험 모드 (설정에서 API 키를 넣으면 Claude가 대화·부탁·오늘의 이야기·건물 설계를 해요)' : keyState === 'bad' ? `Claude 연결 문제: ${keyNote}` : `Claude · ${model.replace('claude-', '')} · 대화·부탁·오늘의 이야기·건물 설계를 내 키로`;
+  b.dataset.label = !apiKey ? '체험 모드' : keyState === 'bad' ? 'Claude 연결 문제' : keyState === 'checking' ? 'Claude 확인 중…' : 'Claude 연결됨';
+  b.classList.toggle('live', Boolean(apiKey) && keyState !== 'bad');
+  const ks = $('keyStatus');
+  ks.textContent = !apiKey ? '🧪 지금은 체험 모드예요.' : keyState === 'checking' ? '⏳ 키를 확인하는 중…' : keyState === 'ok' ? `✅ 연결됨 · ${keyNote}` : keyState === 'bad' ? `⚠️ ${keyNote}` : '';
+  ks.className = `hint key-status ${keyState}`;
+}
+// 키와 모델이 맞는지 확인 (토큰을 쓰지 않는 요청). loud: 결과를 알림으로도 보여 준다
+async function verifyKey(loud = true) {
+  if (!apiKey) { keyState = ''; keyNote = ''; renderBadge(); return false; }
+  const key0 = apiKey; const model0 = model;
+  keyState = 'checking'; renderBadge();
+  try {
+    const r = await checkKey({ apiKey: key0, model: model0 });
+    if (key0 !== apiKey || model0 !== model) return false;
+    keyState = 'ok'; keyNote = r.name;
+    if (loud) toast(`🤖 Claude 연결 완료 (${r.name})! 주민 대화·이웃의 부탁·오늘의 이야기·건물 설계를 이제 이 키로 해요.`);
+  } catch (err) {
+    if (key0 !== apiKey || model0 !== model) return false;
+    console.error(err);
+    keyState = 'bad'; keyNote = err instanceof GameAIError ? err.message : '확인하지 못했어요. 잠시 후 다시 해 주세요.';
+    toast(`⚠️ Claude: ${keyNote}`);
+  }
+  renderBadge();
+  return keyState === 'ok';
 }
 function openSettings(showKeys = false) {
   $('keyInput').value = apiKey;
@@ -5240,6 +5485,7 @@ function showMusicNow() { setText('musicNow', music.on && music.volume > 0 ? (mu
 $('musicCheck').addEventListener('change', () => { music.setOn($('musicCheck').checked); showMusicNow(); });
 $('musicVol').addEventListener('input', () => { music.setVolume($('musicVol').value / 100); showMusicNow(); });
 $('saveSettingsBtn').addEventListener('click', () => {
+  const changed = $('keyInput').value.trim() !== apiKey || $('modelSelect').value !== model;
   apiKey = $('keyInput').value.trim();
   model = $('modelSelect').value;
   store.set(MODEL_KEY, model);
@@ -5247,8 +5493,13 @@ $('saveSettingsBtn').addEventListener('click', () => {
   store.set(HQ_KEY, hq ? '1' : '0');
   if (apiKey && $('rememberKey').checked) store.set(KEY_KEY, apiKey); else store.del(KEY_KEY);
   renderBadge();
+  if (changed || keyState === 'bad') verifyKey(true).then((ok) => {
+    // 키가 생겼으니, 아직 시작 안 한 이야기책 이야기는 Claude가 새로 써 준다
+    const st = save.story;
+    if (ok && st && st.by !== 'claude' && !st.done && st.step === 0 && !(save.quest.progs.story > 0)) { save.story = null; ensureStory(true); }
+  });
 });
-$('clearKeyBtn').addEventListener('click', () => { apiKey = ''; $('keyInput').value = ''; store.del(KEY_KEY); renderBadge(); });
+$('clearKeyBtn').addEventListener('click', () => { apiKey = ''; keyState = ''; keyNote = ''; $('keyInput').value = ''; store.del(KEY_KEY); renderBadge(); });
 $('newGameBtn').addEventListener('click', () => { store.del(SAVE_KEY); store.del(OLD_SAVE_KEY); location.reload(); });
 
 // ================= 하루의 하늘 =================
@@ -5500,7 +5751,7 @@ function step(dt) {
       }
     }
     if (crate) crate.star.rotation.y += dt * 2;
-    updateNight(dt, elapsed); updateQuestCard(dt, lx, lz);
+    updateNight(dt, elapsed); updateQuestCard(dt, lx, lz); updateErrands(dt, elapsed, lx, lz);
     // 목적지 빛기둥
     const goal = goalPos();
     beacon.visible = Boolean(goal) && Math.hypot(goal.x - lx, goal.z - lz) > 3.5;
@@ -5681,6 +5932,8 @@ setToolLook(player, save.tools.sword, save.swordPlus ?? 0);
 residents.init(hourNow());
 teleport('city', 0, 8, Math.PI);
 ensureBounties();
+ensureStory(false);
+if (apiKey) verifyKey(false);
 spawnOrbs();
 spawnCrate();
 refreshAura();
@@ -5779,6 +6032,7 @@ else
 window.__game = {
   music, scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
   get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, previewBuilding, previewVillaLevel, previewVillaDeco, closePreview, pv, startGhost, placeGhost, cancelGhost, rotateGhost, startPick, pickBuilding, groundUnder, moveGhostTo, removeGhostBuilding, get ghost() { return ghost; }, get editPick() { return editPick; }, thumbs, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
+  ensureStory, storyQuest, objWhere, npcQuestReady, syncLost, lostMeshes, layoutHud, verifyKey, ensureBounties, acceptOffer, deliverTo, guideTodo, get pendingOffer() { return pendingOffer; }, OBJ_BY_KEY,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },

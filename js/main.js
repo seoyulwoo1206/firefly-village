@@ -2303,7 +2303,7 @@ function resolveCollisions(pos, prevX, prevZ) {
 }
 
 const canAct = () => !(P.busy || dialogNpc || minigame.active || save.hp <= 0 || fading);
-// v5.12 점프 판정: 발판 끝을 살짝 지나서 눌러도(COYOTE), 땅에 닿기 직전에 미리 눌러도(JUMP_BUF) 뛴다.
+// v5.13 점프 판정: 발판 끝을 살짝 지나서 눌러도(COYOTE), 땅에 닿기 직전에 미리 눌러도(JUMP_BUF) 뛴다.
 const COYOTE = 0.12; // 땅을 떠난 뒤에도 점프를 받아 주는 시간(초)
 const JUMP_BUF = 0.15; // 공중에서 누른 점프를 기억해 두는 시간(초)
 const EDGE = 0.3; // 발판 가장자리 밖으로 이만큼 벗어나도 서 있다 (몸 반지름 0.4보다 조금 작게)
@@ -5900,7 +5900,7 @@ function step(dt) {
   }
   const wasGround = P.onGround; P.lowCeil = ceil - y0 < 0.25; // 머리 바로 위가 막혀 있으면 뛰지 않는다
   if (dive.on) { P.vy -= (P.vy > -2.6 ? 7 : 0) * dt; player.position.y += P.vy * dt; } else {
-    // v5.12: 화면이 느려도(프레임이 낮아도) 점프 높이·거리가 같게, 한 프레임 안의 움직임을 정확히 계산한다 (오르다 꼭대기를 지나면 그 뒤는 내려가는 중력으로).
+    // v5.13: 화면이 느려도(프레임이 낮아도) 점프 높이·거리가 같게, 한 프레임 안의 움직임을 정확히 계산한다 (오르다 꼭대기를 지나면 그 뒤는 내려가는 중력으로).
     // 도시: 뛰는 속도 12, 중력 오를 때 38 / 내려올 때 56 → 높이 1.89, 체공 0.58초. 던전: 12.5, 36/52 → 높이 2.17
     const dun = P.area === 'dungeon'; const gUp = dun ? 36 : 38; const gDn = dun ? (P.plunge ? 0 : 52) : 56;
     let t = dt;

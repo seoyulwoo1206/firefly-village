@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeRock, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { DUNGEONS } from './data.js?v=5.2';
+import { DUNGEONS } from './data.js?v=5.7';
 import { buildChasm } from './chasm.js?v=4.4';
 
 const R = Math.random;

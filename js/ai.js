@@ -1,7 +1,8 @@
 // Claude API 연결 부분. 키는 사용자가 넣은 것만 쓰고, 이 파일에는 어떤 키도 없다.
 // 키가 없으면 mock* 함수가 대신 답한다(체험 모드).
-import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.2';
-import { NPC_QUEST_ITEMS, ITEM_SOURCE } from './data.js?v=5.2';
+import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.7';
+import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.7';
+import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.7';
 
 const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
 도시에는 시청, 도토리 은행, 모험가 길드, 부엉이 도서관, 우체국, 튼튼 체육관, 검바람 도장, 쿵쿵 대장간, 옷가게 "실과 바늘", 달그락 식당, 포리 빵집, 토토 상회가 있고, 남쪽엔 달맞이 공원과 연못, 서쪽엔 속삭임 숲과 새벽 농장, 동쪽엔 돌무지 언덕, 남쪽 끝엔 모래톱 해변과 등대가 있다.
@@ -11,7 +12,7 @@ const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기�
 
 // 주민이 길·물건·방법을 물었을 때 근거로 삼는 사실들 (게임 데이터와 맞춰 둔다)
 const GUIDE = `[도시 안내] 플레이어가 길, 물건, 방법을 물으면 아래 사실만으로 답해. 여기 없는 건 지어내지 말고 "잘 모르겠어, 지도(M)에서 찾아봐"처럼 말해.
-- 가게와 시설: 시청(주민 등록·칭호, 9~18시), 도토리 은행(저금, 9~17시), 모험가 길드(매일 의뢰 3개, 8~22시), 부엉이 도서관(지혜 공부, 반딧불 탄 기술, 9~21시), 반딧불 우체국(소포 배달 알바, 8~18시), 튼튼 체육관(힘·체력 운동, 6~22시), 검바람 도장(민첩 수련, 회오리 베기 기술, 8~20시), 쿵쿵 대장간(검·도끼·갑옷, 9~19시), 실과 바늘(옷·모자·장신구, 10~19시), 달그락 식당(식사, 주방 알바, 10~22시), 포리 빵집(도토리빵 5, 꿀 도넛 8, 7~18시), 토토 상회(회복 물약 12, 귀환 깃털 15, 물건 팔기, 9~20시), 철썩 낚시점(낚싯대, 물고기 비싸게 팔기, 공원 연못 옆), 나리 꽃수레(꽃다발 10, 광장), 꽥꽥 꼬치(꼬치 6, 광장).
+- 가게와 시설: 시청(주민 등록·칭호, 9~18시), 도토리 은행(저금, 9~17시), 모험가 길드(매일 의뢰 4개, 8~22시), 부엉이 도서관(지혜 공부, 반딧불 탄 기술, 9~21시), 반딧불 우체국(소포 배달 알바, 8~18시), 튼튼 체육관(힘·체력 운동, 6~22시), 검바람 도장(민첩 수련, 회오리 베기 기술, 8~20시), 쿵쿵 대장간(검·도끼·갑옷, 9~19시), 실과 바늘(옷·모자·장신구, 10~19시), 달그락 식당(식사, 주방 알바, 10~22시), 포리 빵집(도토리빵 5, 꿀 도넛 8, 7~18시), 토토 상회(회복 물약 12, 귀환 깃털 15, 물건 팔기, 9~20시), 철썩 낚시점(낚싯대, 물고기 비싸게 팔기, 공원 연못 옆), 나리 꽃수레(꽃다발 10, 광장), 꽥꽥 꼬치(꼬치 6, 광장).
 - 물건 구하는 법: ${Object.entries(ITEM_SOURCE).map(([k, v]) => `${k}: ${v.how}`).join(' / ')}
 - 던전: 이끼 동굴 Lv1(북쪽 길 끝), 옛 수로 Lv3(공원 동쪽), 불씨 광산 Lv6(동쪽 언덕), 서리 굴 Lv9(북서쪽 산), 그림자 등대 Lv12(남서쪽 해변).
 - 놀 거리: 파쿠르 놀이터(도시 남서쪽), 연못과 부두 낚시, 내 집터에 건물 짓기(B), 내 집터 옆 빨간 차, 도시를 도는 전차.
@@ -25,15 +26,18 @@ ${GUIDE}
 너는 이 도시 주민 한 명을 연기한다. 아래 [이웃 정보]의 성격과 말투를 지켜.
 - line: 플레이어에게 하는 대사. 쉬운 한국어로 1~2문장, 보통 50자 이내. 친구한테 말하듯 개성 있게. 플레이어가 한 말에 바로 반응해. 플레이어가 무언가를 묻거나 원하면 돌려 말하지 말고 첫 문장에서 바로 답을 줘(이때는 90자까지 괜찮아). 가끔 플레이어의 칭호·능력치·가진 물건·지금 시각을 언급해.
 - [플레이어가 원하는 것]이 있으면 그것부터 들어줘:
-  · "부탁 받기": 진행 중인 부탁이 없으면 반드시 quest.active true로 부탁을 하나 줘. 이미 있으면 그 부탁이 뭔지 다시 알려주고 어디서 구하는지 알려줘.
+  · "부탁 받기": 진행 중인 부탁이 없으면 반드시 quest.active true로 부탁을 하나 줘. 이미 있으면 그 부탁이 뭔지 다시 알려주고 어떻게 하면 되는지 알려줘.
   · "길 묻기": [도시 안내]로 어디에 있는지, 어떻게 구하는지 정확히 답하고 guide_to에 그곳 이름을 넣어.
   · "조언 듣기": [플레이어 상황]의 지금 퀘스트와 능력치를 보고 지금 하면 좋은 일 한 가지를 구체적으로 알려줘.
-  · "부탁 수락함": 고마워하고, 그 물건을 어디서 구하는지 한마디로 알려줘. 새 부탁은 주지 마.
+  · "부탁 수락함": 고마워하고, 어디서 어떻게 하면 되는지 한마디로 알려줘. 새 부탁은 주지 마.
   · "부탁 거절함": 괜찮다고 가볍게 넘겨. 새 부탁은 주지 마.
-  · "물건 건넴": 플레이어가 부탁한 물건을 방금 건넸고 보상도 받았어. 진심으로 고마워해.
+  · "부탁 끝냄": 플레이어가 부탁한 일을 방금 끝냈고(물건을 건넸거나, 해 달라던 일을 하고 왔거나, 잃어버린 물건을 찾아 줬어) 보상도 받았어. 진심으로 고마워하고 어땠는지 한마디 물어봐도 좋아. 새 부탁은 주지 마.
+  · "전달받음": 플레이어가 다른 이웃이 보낸 물건을 방금 너에게 건네줬어. 반가워하고 보낸 이웃 이야기를 한마디 해. 새 부탁은 주지 마.
 - choices: 플레이어가 고를 대답 3개. 각각 12자 이내의 아주 짧은 말. 하나는 장난스럽게. 하나는 대화를 끝내는 인사(예: "또 올게요!").
 - friendship_delta: 이번 대화로 친밀도가 얼마나 변했는지 -1~2.
-- quest: 부탁은 "제안"이야. 플레이어가 수락해야 할 일이 돼. 줄 때는 line에서 "무엇을 몇 개" 가져다 달라고 분명히 말하고, item·qty를 그 말과 똑같이 맞춰. item은 반드시 다음 중 하나: ${NPC_QUEST_ITEMS.join(', ')}. 네 직업과 성격에 어울리는 물건을 골라(네 가게에서 파는 물건은 부탁하지 마). qty 1~6, reward_coins 5~40(구하기 어려울수록 많이). 플레이어 레벨이 낮으면 쉬운 것(나무, 돌, 도토리빵, 꼬치, 은빛 송어)만. 부탁이 없으면 active false, item "", 나머지 0.
+- quest: 부탁은 "제안"이야. 플레이어가 수락해야 할 일이 돼. 줄 때는 line에서 무엇을 해 달라는지 분명히 말하고, kind·target·thing·item·qty를 그 말과 똑같이 맞춰. 부탁이 없으면 active false, kind "", item "", target "", thing "", 나머지 0.
+  ${AI_QUEST_GUIDE}
+  fetch의 item은 반드시 다음 중 하나: ${NPC_QUEST_ITEMS.join(', ')} (네 가게에서 파는 물건은 부탁하지 마). 플레이어 레벨이 낮으면 쉬운 것(나무, 돌, 도토리빵, 꼬치, 은빛 송어, 슬라임, 가까운 곳)만.
 - complete_quest: 항상 false로 둬(물건 건네기는 게임이 처리해).
 - gift: 플레이어가 물건을 달라고 하거나 특별한 순간이고 친밀도가 5 이상이면 작은 선물을 줄 수 있어(item은 위 목록 중 하나, qty 1~2). 친밀도가 낮으면 "더 친해지면 줄게"처럼 말하고 item "" qty 0.
 - guide_to: 플레이어를 어떤 곳으로 안내할 때 [안내할 수 있는 곳] 목록에 있는 이름을 글자 그대로 넣어. 안내하지 않으면 "".`;
@@ -66,7 +70,8 @@ const NPC_SCHEMA = S({
   choices: { type: 'array', items: { type: 'string' } },
   friendship_delta: { type: 'integer' },
   quest: S({
-    active: { type: 'boolean' }, description: { type: 'string' }, item: { type: 'string', enum: [...NPC_QUEST_ITEMS, ''] },
+    active: { type: 'boolean' }, kind: { type: 'string', enum: [...AI_QUEST_KINDS, ''] }, description: { type: 'string' },
+    item: { type: 'string', enum: [...NPC_QUEST_ITEMS, ''] }, target: { type: 'string', enum: [...AI_QUEST_TARGETS, ''] }, thing: { type: 'string' },
     qty: { type: 'integer' }, reward_coins: { type: 'integer' },
   }),
   complete_quest: { type: 'boolean' },
@@ -127,15 +132,16 @@ async function callClaude({ apiKey, model, system, schema, userText, effort = 'l
   try { return JSON.parse(text); } catch { throw new GameAIError('Claude의 답을 읽지 못했어요. 다시 해 주세요.'); }
 }
 
-const INTENT_TEXT = { quest: '부탁 받기', where: '길 묻기', tip: '조언 듣기', accept: '부탁 수락함', decline: '부탁 거절함', handin: '물건 건넴' };
+const INTENT_TEXT = { quest: '부탁 받기', where: '길 묻기', tip: '조언 듣기', accept: '부탁 수락함', decline: '부탁 거절함', handin: '부탁 끝냄', delivered: '전달받음' };
 
 // intent: 플레이어가 누른 빠른 질문(없으면 그냥 대화). places: 안내할 수 있는 곳 이름들
-export async function npcTalk({ apiKey, model, npc, player, message, intent = '', places = [] }) {
-  if (!apiKey) return mockNpc(npc, player, message, intent, places);
+export async function npcTalk({ apiKey, model, npc, player, message, intent = '', places = [], ctx = { lv: 1, sea: false, night: false } }) {
+  if (!apiKey) return mockNpc(npc, player, message, intent, places, ctx);
   const userText = [
     '[이웃 정보]', `${npc.name} (${npc.job ?? '주민'}): ${npc.persona}`, `친밀도 ${npc.friendship}/10`,
-    '', '[현재 부탁]', npc.quest ? `${npc.quest.description} (${npc.quest.item} ${npc.quest.qty}개, 보상 ${npc.quest.reward_coins} 별조각)` : '없음',
+    '', '[현재 부탁]', npc.quest ? `${npc.quest.text} (보상 ${npc.quest.reward_coins} 별조각, ${npc.quest.ready ? '플레이어가 다 해 왔다' : '아직 하는 중'})` : '없음',
     '', '[플레이어 상황]', JSON.stringify(player),
+    '', '[최근에 플레이어가 받은 부탁 종류] (이번에 부탁을 준다면 여기 없는 종류로)', (ctx.avoid ?? []).join(', ') || '없음',
     '', '[안내할 수 있는 곳]', places.join(', '),
     '', '[최근 대화]', npc.history.length ? npc.history.slice(-8).join('\n') : '(처음 만남)',
     '', '[플레이어가 원하는 것]', INTENT_TEXT[intent] ?? '없음 (그냥 대화)',
@@ -150,6 +156,51 @@ export async function designBuilding({ apiKey, model, request }) {
     apiKey, model, system: BLUEPRINT_SYSTEM, schema: BLUEPRINT_SCHEMA, effort: 'medium',
     userText: `플레이어가 원하는 건물: ${request}`,
   });
+}
+
+// ---------- 오늘의 이야기 ----------
+const STORY_SYSTEM = `${WORLD}
+
+너는 이 도시의 이야기꾼이다. 플레이어가 오늘 하루 따라갈 "세 걸음짜리 작은 이야기"를 하나 쓴다. 따뜻하고 조금 엉뚱한 동네 이야기로, 무섭거나 슬프지 않게.
+- 주민 한 명(giver)이 이야기의 실마리를 준다. giver는 [주민 목록]의 이름을 글자 그대로.
+- steps는 정확히 3개. 각 걸음의 objective는 [할 수 있는 일] 목록의 key를 글자 그대로 고른다. 세 걸음은 서로 다른 종류로 하고, 이야기의 흐름(시작 → 알아보기 → 마무리)에 맞게 이어지게 해. "talkto:주민"으로 시작하거나 끝내면 자연스럽다.
+- count는 그 일의 횟수·개수. 목록의 최소~최대 안에서, 부담 없게 작은 쪽으로.
+- text는 플레이어에게 보이는 그 걸음의 할 일. 22자 이내의 쉬운 한국어로, 무엇을 몇 번 하는지 objective·count와 똑같이 맞춰(예: "밤에 반딧불 3마리 모으기").
+- title은 12자 이내. intro는 누가 무슨 일로 도움을 청하는지 1문장(45자 이내). outro는 다 끝냈을 때의 훈훈한 마무리 1문장(45자 이내).
+- [최근 이야기]와 겹치지 않는 새 소재로. 플레이어 레벨에 맞게, 목록에 없는 일은 시키지 마.`;
+
+const STORY_SCHEMA = S({
+  title: { type: 'string' }, giver: { type: 'string', enum: RESIDENTS.map((r) => r.name) }, intro: { type: 'string' },
+  steps: { type: 'array', items: S({ objective: { type: 'string', enum: STORY_KEYS }, count: { type: 'integer' }, text: { type: 'string' } }) },
+  outro: { type: 'string' },
+});
+
+// 키가 있을 때만 부른다. objectives: [{ key, text, min, max }] (지금 플레이어가 할 수 있는 일)
+export async function writeStory({ apiKey, model, player, objectives, recentTitles = [] }) {
+  const userText = [
+    '[플레이어]', JSON.stringify(player),
+    '', '[주민 목록]', RESIDENTS.map((r) => `${r.name}(${r.job})`).join(', '),
+    '', '[할 수 있는 일] key: 설명 (최소~최대)', objectives.map((o) => `${o.key}: ${o.text} (${o.min}~${o.max})`).join('\n'),
+    '', '[최근 이야기]', recentTitles.length ? recentTitles.join(', ') : '(없음)',
+  ].join('\n');
+  return callClaude({ apiKey, model, system: STORY_SYSTEM, schema: STORY_SCHEMA, userText });
+}
+
+// 설정에서 키를 저장할 때: 토큰을 쓰지 않고 키와 모델이 맞는지만 확인한다 (모델 정보 한 번 읽기)
+export async function checkKey({ apiKey, model }) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  try {
+    const m = await client.models.retrieve(model);
+    return { ok: true, name: m.display_name ?? model };
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) throw new GameAIError('API 키가 맞지 않아요. 다시 확인해 주세요.');
+    if (err instanceof Anthropic.PermissionDeniedError || err instanceof Anthropic.NotFoundError) throw new GameAIError('이 키로는 이 모델을 쓸 수 없어요. 다른 모델을 골라 보세요.');
+    if (err instanceof Anthropic.RateLimitError) throw new GameAIError('요청이 많아요. 잠깐 뒤에 다시 해 주세요.');
+    if (err instanceof Anthropic.APIConnectionError) throw new GameAIError('Claude에 연결하지 못했어요. 인터넷을 확인해 주세요.');
+    if (err instanceof Anthropic.APIError) throw new GameAIError(`Claude 오류 (${err.status ?? '?'})`);
+    throw err;
+  }
 }
 
 // ---------- 체험 모드 ----------
@@ -177,27 +228,34 @@ const HARD_QUEST = ['이끼', '빛나는 수정', '무지개 붕어', '통통 �
 const QUEST_PAY = { 나무: 4, 돌: 4, 도토리빵: 9, 꼬치: 10, '은빛 송어': 9, '꿀 도넛': 12, 꽃다발: 16, 이끼: 7, '빛나는 수정': 14, '무지개 붕어': 13, '통통 새우': 14, '끈적 젤리': 10, '고대 목재': 12 };
 const NO_QUEST = { active: false, description: '', item: '', qty: 0, reward_coins: 0 };
 
-function mockNpc(npc, player, message, intent = '', places = []) {
+function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, sea: false, night: false }) {
   const q = npc.quest;
-  const have = q ? (player.inventory[q.item] ?? 0) : 0;
+  const fetch = q && (q.kind ?? 'fetch') === 'fetch';
+  const have = fetch ? (player.inventory[q.item] ?? 0) : 0;
   const lines = npc.lines?.length ? npc.lines : ['안녕하세요! 오늘도 좋은 하루예요.', '도시 생활은 좀 익숙해졌어요?', '요즘 던전 이야기가 자자해요.'];
-  const out = (line, extra = {}) => ({ line, choices: q ? ['어디서 구해요?', '조언 좀 해 줘요', '또 올게요!'] : ['도와줄 거 있어요?', '조언 좀 해 줘요', '또 올게요!'], friendship_delta: 0, quest: NO_QUEST, complete_quest: false, gift: { item: '', qty: 0 }, guide_to: '', ...extra });
+  const out = (line, extra = {}) => ({ line, choices: q ? [fetch ? '어디서 구해요?' : '어떻게 하면 돼요?', '조언 좀 해 줘요', '또 올게요!'] : ['도와줄 거 있어요?', '조언 좀 해 줘요', '또 올게요!'], friendship_delta: 0, quest: NO_QUEST, complete_quest: false, gift: { item: '', qty: 0 }, guide_to: '', ...extra });
   const src = (item) => ITEM_SOURCE[item];
   const go = (name) => (places.includes(name) ? name : '');
+  const how = () => (fetch ? `${q.item}은(는) ${src(q.item)?.how ?? '여기저기서 구할 수 있어'}.` : q.kind === 'deliver' ? '받을 이웃한테 가서 말을 걸면 돼. 할 일 목록을 누르면 길을 알려 줘.' : q.kind === 'find' ? '그 근처에 반짝이는 빛 기둥이 보일 거야. 할 일 목록을 누르면 길을 알려 줘.' : '할 일 목록을 누르면 어디서 하는지 알려 줘. 다 하면 나한테 와!');
 
-  if (intent === 'handin') return out(pick(['우와, 정말 가져왔구나! 고마워, 이거 받아.', '딱 필요했던 거야. 정말 고마워!', '역시 믿고 맡길 만하네. 고마워!']), { friendship_delta: 1, choices: ['천만에요!', '또 부탁해요', '또 올게요!'] });
-  if (intent === 'accept' && q) return out(`고마워! ${q.item}은(는) ${src(q.item)?.how ?? '여기저기서 구할 수 있어'}. 길도 알려줄게.`, { friendship_delta: 1, guide_to: go(src(q.item)?.go), choices: ['금방 다녀올게요', '조언 좀 해 줘요', '또 올게요!'] });
-  if (q && have >= q.qty && (message.startsWith('(') || /부탁|가져|여기|모았|구했/.test(message))) return out(`오! ${q.item} 다 구해 왔구나? 얼른 보여 줘!`, { choices: ['조언 좀 해 줘요', '또 올게요!'] });
+  if (intent === 'handin') return out(pick(['우와, 정말 해냈구나! 고마워, 이거 받아.', '딱 필요했던 거야. 정말 고마워!', '역시 믿고 맡길 만하네. 고마워!']), { friendship_delta: 1, choices: ['천만에요!', '또 부탁해요', '또 올게요!'] });
+  if (intent === 'delivered') return out(pick(['어머, 이걸 나한테? 전해 줘서 고마워!', '기다리던 거야! 먼 길 와 줘서 고마워.', '오, 고마워! 보낸 사람한테도 안부 전해 줘.']), { friendship_delta: 1, choices: ['천만에요!', '도와줄 거 있어요?', '또 올게요!'] });
+  if (intent === 'accept' && q) return out(`고마워! ${how()}`, { friendship_delta: 1, guide_to: fetch ? go(src(q.item)?.go) : '', choices: ['금방 다녀올게요', '조언 좀 해 줘요', '또 올게요!'] });
+  if (q && q.ready && (message.startsWith('(') || /부탁|가져|여기|모았|구했|했어|찾았/.test(message))) return out(fetch ? `오! ${q.item} 다 구해 왔구나? 얼른 보여 줘!` : '오! 벌써 다 하고 온 거야? 얼른 얘기해 줘!', { choices: ['조언 좀 해 줘요', '또 올게요!'] });
   if (intent === 'decline') return out(pick(['괜찮아, 바쁠 때도 있지. 다음에 부탁할게!', '그래그래, 마음 쓰지 마!']));
 
   // 부탁을 받고 싶다
   if (intent === 'quest' || /부탁|도와|도울|도움|심부름|시킬|할 일|필요한 거/.test(message)) {
-    if (q) return out(`아직 ${q.item} ${q.qty}개를 기다리고 있어! (지금 ${Math.min(have, q.qty)}개) ${src(q.item)?.how ?? ''}`, { guide_to: go(src(q.item)?.go) });
-    const pool = (player.level >= 3 ? [...EASY_QUEST, ...HARD_QUEST] : EASY_QUEST).filter((i) => !(npc.job ?? '').includes('빵') || !/빵|도넛/.test(i));
-    const item = pick(pool);
-    const qty = QUEST_PAY[item] >= 9 ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 2);
-    const quest = { active: true, description: `${item} ${qty}개 가져다주기`, item, qty, reward_coins: Math.min(40, 6 + QUEST_PAY[item] * qty) };
-    return out(`마침 잘 됐다! ${item} ${qty}개만 구해다 줄래? 답례는 넉넉히 할게.`, { quest, choices: [] });
+    if (q) return out(`아직 기다리고 있어! ${q.text ?? ''} ${how()}`, { guide_to: fetch ? go(src(q.item)?.go) : '' });
+    const fetchQuest = () => {
+      const pool = (player.level >= 3 ? [...EASY_QUEST, ...HARD_QUEST] : EASY_QUEST).filter((i) => !(npc.job ?? '').includes('빵') || !/빵|도넛/.test(i));
+      const item = pick(pool);
+      const qty = QUEST_PAY[item] >= 9 ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 2);
+      return { kind: 'fetch', item, qty, reward_coins: Math.min(40, 6 + QUEST_PAY[item] * qty) };
+    };
+    // 가져오기만 시키지 않고 전해 주기·찾아 주기·해 보기를 섞는다. made: 게임이 바로 쓸 수 있는 모양
+    const o = mockOffer(npc, ctx, fetchQuest);
+    return out(o.line, { quest: { active: true, made: true, ...o.quest }, choices: [] });
   }
   // 길이나 물건을 묻는다
   const item = Object.keys(ITEM_SOURCE).find((k) => message.includes(k));

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=5.5">
+  <link rel="stylesheet" href="style.css?v=5.7">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -270,7 +270,8 @@
         <input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off">
       </label>
       <label class="check"><input id="rememberKey" type="checkbox"> 이 브라우저에 키 기억하기</label>
-      <p class="hint">키는 이 브라우저 안에만 있고, Anthropic API 말고 다른 곳으로는 보내지 않아요. 키가 없으면 체험 모드(미리 짜둔 대사)로 돌아가요.</p>
+      <p id="keyStatus" class="hint key-status"></p>
+      <p class="hint">키를 넣으면 🤖 주민 대화 · 📋 이웃의 부탁 · 📖 오늘의 이야기 · 🔨 건물 설계를 모두 이 키로 Claude가 만들어요. 키는 이 브라우저 안에만 있고, Anthropic API 말고 다른 곳으로는 보내지 않아요. 키가 없으면 체험 모드(미리 짜둔 대사·이야기책)로 돌아가요.</p>
       <label class="field">
         <span>모델</span>
         <select id="modelSelect">
@@ -321,6 +322,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=5.6"></script>
+  <script type="module" src="js/main.js?v=5.7"></script>
 </body>
 </html>

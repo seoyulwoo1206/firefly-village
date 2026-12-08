@@ -3712,7 +3712,7 @@ function killMonster(m) {
   updateDunHud();
 }
 
-// v5.14: 맞아서 밀려날 때도 짧게 나눠 벽에 막히게 한다 (한 번에 1.2칸 밀리면 얇은 벽·울타리 건너편으로 넘어갔다)
+// v5.15: 맞아서 밀려날 때도 짧게 나눠 벽에 막히게 한다 (한 번에 1.2칸 밀리면 얇은 벽·울타리 건너편으로 넘어갔다)
 function shovePlayer(dir, dist) {
   if (P.ride) { player.position.addScaledVector(dir, dist); return; }
   const n = Math.ceil(dist / SUBSTEP);
@@ -5880,7 +5880,7 @@ function step(dt) {
   const plats = nearPk ? parkour.platforms : P.area === 'city' ? isles.near(prev.x, prev.z) : P.area === 'dungeon' && D?.pit ? D.pit.platforms : null; // 올라설 수 있는 발판 (파쿠르 놀이터·섬·던전 낭떠러지)
   if (plats && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
   const moving = mag > 0.08 || P.dashT > 0 ? Math.hypot(P.vx, P.vz) : 0;
-  { // v5.14: 구르기·구른 뒤 찌르기는 한 프레임에 벽 두께보다 멀리 가서, 벽 속 깊이 들어갔다가 건너편으로 밀려 나갔다(화면이 느릴수록 잘 뚫림). 짧은 걸음으로 나눠 걸음마다 벽에 막히게 한다. 공격 판정은 따로라서 그대로 벽 너머까지 닿는다
+  { // v5.15: 구르기·구른 뒤 찌르기는 한 프레임에 벽 두께보다 멀리 가서, 벽 속 깊이 들어갔다가 건너편으로 밀려 나갔다(화면이 느릴수록 잘 뚫림). 짧은 걸음으로 나눠 걸음마다 벽에 막히게 한다. 공격 판정은 따로라서 그대로 벽 너머까지 닿는다
     const sx = P.vx * dt; const sz = P.vz * dt;
     const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(sx, sz) / SUBSTEP)));
     let px = prev.x; let pz = prev.z;

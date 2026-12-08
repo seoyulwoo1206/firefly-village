@@ -1,48 +1,64 @@
-// 대전에서 줍는 물건들 (무기 4종 × 등급 3단계, 소모품 3종)
+// 대전에서 줍는 물건들 (무기 7종 × 등급 5단계, 소모품 4종)
 export const RARITY = [
-  { name: '일반', color: '#e4e9ee' },
-  { name: '희귀', color: '#4aa8ff' },
-  { name: '전설', color: '#ffc23d' },
+  { name: '일반', color: '#d5dbe2', pre: '낡은', mult: 1 },
+  { name: '고급', color: '#6fd46a', pre: '단단한', mult: 1.15 },
+  { name: '희귀', color: '#4aa8ff', pre: '빛나는', mult: 1.32 },
+  { name: '영웅', color: '#c07bff', pre: '달빛', mult: 1.5 },
+  { name: '전설', color: '#ffc23d', pre: '별똥', mult: 1.72 },
 ];
+export const MAX_R = RARITY.length - 1;
 
+// kind: melee(휘두르기) · shot(쏘기). skill: 무기마다 하나씩 있는 특수기 (R / 우클릭 / 폰 ✨ 단추)
 export const WEAPONS = {
-  fist: { icon: '✊', names: ['맨손', '맨손', '맨손'], dmg: [8, 8, 8], cd: 0.42, range: 2.2, kind: 'melee' },
-  sword: { icon: '🗡️', names: ['나무 검', '강철 검', '별빛 검'], dmg: [16, 23, 31], cd: 0.46, range: 3.0, kind: 'melee', tip: '가까이서 빠르게 베기' },
-  hammer: { icon: '🔨', names: ['돌 망치', '쇠 망치', '천둥 망치'], dmg: [26, 35, 46], cd: 1.0, range: 3.4, kind: 'melee', slam: 3.2, tip: '느리지만 주변을 한꺼번에 내려찍기' },
-  bow: { icon: '🏹', names: ['사냥 활', '바람 활', '별빛 활'], dmg: [13, 19, 26], cd: 0.75, speed: 48, kind: 'shot', tip: '멀리서 빠른 화살' },
-  staff: { icon: '🔥', names: ['불씨 지팡이', '불꽃 지팡이', '태양 지팡이'], dmg: [20, 28, 38], cd: 1.25, speed: 24, splash: 3, kind: 'shot', tip: '느린 불덩이, 맞은 곳 주변까지 데미지' },
+  fist: { icon: '✊', name: '맨손', dmg: 8, cd: 0.4, range: 2.2, kind: 'melee' },
+  sword: { icon: '🗡️', name: '검', dmg: 16, cd: 0.44, range: 3.0, kind: 'melee', tip: '빠른 3단 베기', skill: { id: 'dash', icon: '💨', name: '돌진 베기', cd: 6, tip: '앞으로 뚫고 지나가며 벤다' } },
+  dagger: { icon: '🔪', name: '쌍단검', dmg: 10, cd: 0.25, range: 2.5, kind: 'melee', tip: '아주 빠른 연속 공격', skill: { id: 'blink', icon: '🌫️', name: '그림자 걸음', cd: 7, tip: '적 등 뒤로 순간이동해 찌른다' } },
+  spear: { icon: '🔱', name: '창', dmg: 19, cd: 0.6, range: 4.6, kind: 'melee', thrust: true, tip: '멀리 닿는 찌르기', skill: { id: 'spin', icon: '🌪️', name: '회오리 창', cd: 7, tip: '빙글 돌아 주변을 모두 날린다' } },
+  hammer: { icon: '🔨', name: '망치', dmg: 26, cd: 0.95, range: 3.4, kind: 'melee', slam: 3.4, tip: '느리지만 주변을 한꺼번에', skill: { id: 'leap', icon: '☄️', name: '도약 내려찍기', cd: 9, tip: '높이 뛰어올라 크게 내려찍는다' } },
+  bow: { icon: '🏹', name: '활', dmg: 13, cd: 0.7, speed: 52, kind: 'shot', tip: '멀리서 빠른 화살', skill: { id: 'volley', icon: '🎯', name: '세 갈래 화살', cd: 6, tip: '화살 세 발을 한꺼번에' } },
+  staff: { icon: '🔥', name: '불 지팡이', dmg: 20, cd: 1.15, speed: 26, splash: 3, kind: 'shot', tip: '터지는 불덩이', skill: { id: 'meteor', icon: '🌠', name: '별똥 소환', cd: 10, tip: '조준한 곳에 별똥을 떨어뜨린다' } },
+  frost: { icon: '❄️', name: '얼음 지팡이', dmg: 12, cd: 0.55, speed: 36, chill: 1.6, kind: 'shot', tip: '맞으면 느려지는 얼음 조각', skill: { id: 'nova', icon: '🧊', name: '얼음 폭발', cd: 9, tip: '주변 적을 꽁꽁 얼려 느리게' } },
 };
+export const WEAPON_IDS = Object.keys(WEAPONS).filter((k) => k !== 'fist');
+// 던지는 폭탄 (소모품이지만 날아가는 건 무기처럼 다룬다)
+export const BOMB = { icon: '💣', name: '통통 폭탄', dmg: 46, speed: 17, splash: 4.8, kind: 'lob' };
+export const shotSpec = (w) => (w === 'bomb' ? BOMB : WEAPONS[w]?.kind === 'shot' ? WEAPONS[w] : null);
 
 export const USES = {
   bandage: { icon: '🩹', name: '붕대', heal: 25, cap: 100, time: 1.3, max: 8, tip: '체력 +25 (빨리 감아요)' },
   potion: { icon: '🧪', name: '회복 물약', heal: 50, cap: 100, time: 2.0, max: 3, tip: '체력 +50' },
   shield: { icon: '🛡️', name: '방패 물약', shield: 50, time: 2.0, max: 3, tip: '보호막 +50' },
+  bomb: { icon: '💣', name: '통통 폭탄', throw: true, time: 0, max: 4, tip: '던지면 터져요 (G)' },
 };
-export const USE_ORDER = ['bandage', 'potion', 'shield'];
+export const USE_ORDER = ['bandage', 'potion', 'shield', 'bomb'];
+export const newUses = () => ({ bandage: 0, potion: 0, shield: 0, bomb: 0 });
 
+const rOf = (it) => Math.max(0, Math.min(MAX_R, it?.r ?? 0));
+export const dmgOf = (it) => (it && WEAPONS[it.w] ? Math.round(WEAPONS[it.w].dmg * RARITY[rOf(it)].mult) : WEAPONS.fist.dmg);
 export const itemIcon = (it) => (it.k === 'w' ? WEAPONS[it.w].icon : USES[it.u].icon);
-export const itemName = (it) => (it.k === 'w' ? WEAPONS[it.w].names[it.r] : `${USES[it.u].name}${it.n > 1 ? ` ×${it.n}` : ''}`);
-export const itemColor = (it) => (it.k === 'w' ? RARITY[it.r].color : '#9ff0b0');
+export const itemName = (it) => (it.k === 'w' ? (it.w === 'fist' ? '맨손' : `${RARITY[rOf(it)].pre} ${WEAPONS[it.w].name}`) : `${USES[it.u].name}${it.n > 1 ? ` ×${it.n}` : ''}`);
+export const itemColor = (it) => (it.k === 'w' ? RARITY[rOf(it)].color : it.u === 'bomb' ? '#ff9a6a' : '#9ff0b0');
 
-// luck이 높을수록(상자, 가운데 분화구) 좋은 등급이 잘 나온다
-export function rollRarity(rng, luck = 0) {
+// luck이 높을수록(상자, 가운데 분화구, 별똥별) 좋은 등급이 잘 나온다
+export function rollRarity(rng, luck = 0, min = 0) {
   const x = rng() + luck * 0.25;
-  return x > 0.93 ? 2 : x > 0.62 ? 1 : 0;
+  return Math.max(min, x > 0.975 ? 4 : x > 0.88 ? 3 : x > 0.68 ? 2 : x > 0.4 ? 1 : 0);
 }
-export function rollWeapon(rng, luck = 0) {
-  const w = ['sword', 'sword', 'bow', 'bow', 'staff', 'hammer'][Math.floor(rng() * 6)];
-  return { k: 'w', w, r: rollRarity(rng, luck) };
+const POOL = ['sword', 'sword', 'dagger', 'spear', 'hammer', 'bow', 'bow', 'staff', 'frost'];
+export function rollWeapon(rng, luck = 0, min = 0) {
+  const w = POOL[Math.floor(rng() * POOL.length)];
+  return { k: 'w', w, r: rollRarity(rng, luck, min) };
 }
 export function rollUse(rng) {
   const x = rng();
-  return x < 0.5 ? { k: 'u', u: 'bandage', n: 3 } : x < 0.78 ? { k: 'u', u: 'potion', n: 1 } : { k: 'u', u: 'shield', n: 1 };
+  return x < 0.42 ? { k: 'u', u: 'bandage', n: 3 } : x < 0.64 ? { k: 'u', u: 'potion', n: 1 } : x < 0.84 ? { k: 'u', u: 'shield', n: 1 } : { k: 'u', u: 'bomb', n: 1 };
 }
 export function rollFloor(rng, luck = 0) { return rng() < 0.55 ? rollWeapon(rng, luck) : rollUse(rng); }
 
 // 받은 데이터가 이상하면 버린다
 export function sanitizeItem(it) {
   if (!it || typeof it !== 'object') return null;
-  if (it.k === 'w' && WEAPONS[it.w] && it.w !== 'fist') return { k: 'w', w: it.w, r: Math.max(0, Math.min(2, Math.floor(it.r) || 0)) };
+  if (it.k === 'w' && WEAPONS[it.w] && it.w !== 'fist') return { k: 'w', w: it.w, r: Math.max(0, Math.min(MAX_R, Math.floor(it.r) || 0)) };
   if (it.k === 'u' && USES[it.u]) return { k: 'u', u: it.u, n: Math.max(1, Math.min(USES[it.u].max, Math.floor(it.n) || 1)) };
   return null;
 }

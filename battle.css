@@ -179,3 +179,42 @@ body.is-touch .w-name { bottom: 54px; font-size: .72rem; }
 .vic { height: 100%; width: 100%; grid-template-rows: auto auto auto 1fr auto auto; align-content: stretch; }
 .vic-chips { grid-row: 5; }
 .vic .big { grid-row: 6; }
+
+/* v4: 특수기 단추, 맞은 방향, 위험 표시 */
+.news { margin: 6px 0 0; font-size: .8rem; font-weight: 700; color: #b0701e; }
+.skill { position: absolute; right: 14px; bottom: 92px; display: flex; align-items: center; gap: 8px; }
+.skill b { font-size: .8rem; font-weight: 800; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.skill button { position: relative; width: 54px; height: 54px; padding: 0; border-radius: 50%; overflow: hidden; background: var(--glass); box-shadow: none; border: 3px solid rgba(255, 255, 255, .35); color: #fff; touch-action: none; }
+.skill button span { font-size: 1.5rem; }
+.skill button small { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); font-size: .58rem; opacity: .85; }
+.skill button em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 1.15rem; text-shadow: 0 1px 3px #000; }
+.skill .cdv { position: absolute; inset: 0; background: conic-gradient(rgba(0, 0, 0, .7) calc(var(--cd, 0) * 360deg), transparent 0); pointer-events: none; }
+.skill.ready button { border-color: var(--rc, #ffd23f); box-shadow: 0 0 14px var(--rc, #ffd23f); animation: skready 1.6s ease-in-out infinite; }
+@keyframes skready { 50% { box-shadow: 0 0 4px var(--rc, #ffd23f); } }
+.hurt-dir { position: fixed; left: 50%; top: 50%; width: min(64vmin, 460px); height: min(64vmin, 460px); margin: calc(min(64vmin, 460px) / -2); pointer-events: none; opacity: 0; }
+.hurt-dir i { position: absolute; left: 50%; top: 0; width: 34%; height: 16px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse at 50% 100%, rgba(255, 60, 60, .95), rgba(255, 60, 60, 0) 70%); }
+.hurt-dir.on { animation: hurtdir .9s ease-out both; }
+@keyframes hurtdir { 0% { opacity: 1; } 60% { opacity: .9; } 100% { opacity: 0; } }
+.vignette.low { animation: lowhp 1s ease-in-out infinite; }
+@keyframes lowhp { 0%, 100% { box-shadow: inset 0 0 90px 10px rgba(255, 30, 30, .25); } 50% { box-shadow: inset 0 0 130px 30px rgba(255, 30, 30, .55); } }
+.vignette.chill { box-shadow: inset 0 0 110px 30px rgba(90, 200, 255, .5); }
+.vignette.on { box-shadow: inset 0 0 120px 40px rgba(120, 50, 230, .6); animation: none; }
+#hud.ended .skill { display: none !important; }
+.slot.use .k { font-size: .56rem; }
+/* 폰: 단추가 서로 겹치지 않게 */
+body.is-touch .skill { right: 22px; bottom: 170px; }
+body.is-touch .skill b, body.is-touch .skill button small { display: none; }
+body.is-touch .t-btn.atk { bottom: 86px; }
+body.is-touch .t-btn.jump { bottom: 78px; }
+body.is-touch .t-btn.dash { bottom: 146px; right: 92px; }
+body.is-touch .w-name { bottom: 56px; right: 10px; }
+body.is-touch .announce { top: 27%; font-size: 1.1rem; }
+body.is-touch .center-msg { top: 30%; }
+body.is-touch .toast { top: 92px; }
+body.is-touch .kill-pop { top: 56%; }
+@media (max-width: 520px) {
+  body.is-touch .touch .joy { bottom: 64px; }
+  body.is-touch .slot { width: 38px; height: 38px; }
+  body.is-touch .slot.use { width: 32px; height: 32px; }
+  body.is-touch .announce { font-size: .95rem; }
+}

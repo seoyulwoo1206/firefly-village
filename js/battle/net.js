@@ -2,7 +2,8 @@
 // 테스트용으로 같은 브라우저 탭끼리만 잇는 방식(?net=local, BroadcastChannel)도 있다.
 import { joinRoom } from '../../vendor/trystero.mjs';
 
-const APP_ID = 'seoyulwoo1206.firefly-village.battle.v1';
+// 무기·규칙이 바뀌면 숫자를 올려서 옛 화면을 띄운 사람과 섞이지 않게 한다
+const APP_ID = 'seoyulwoo1206.firefly-village.battle.v2';
 const params = new URLSearchParams(location.search);
 const LOCAL = params.get('net') === 'local';
 const RELAY = params.get('relay'); // 테스트용 릴레이 주소

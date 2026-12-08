@@ -746,8 +746,8 @@ export function buildIslands(parent, rng) {
     for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.2; const d = S.r - 2.5 - (i % 2) * 2; const g = new THREE.Group(); const h = 2.4 + rng() * 2.4;
       const c1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), crystalMat); c1.scale.y = h / 1.2; c1.position.y = h * 0.55; g.add(c1);
       const c2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), crystalMat); c2.scale.y = 1.8; c2.position.set(0.6, 0.6, 0.2); c2.rotation.z = -0.4; g.add(c2);
-      g.position.set(S.x + Math.cos(a) * d, top, S.z + Math.sin(a) * d); deco.add(g); }
-    for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.8; const t = makeTree(rng, 'blossom'); t.position.set(S.x + Math.cos(a) * 6.5, top - 0.2, S.z + Math.sin(a) * 6.5); t.scale.setScalar(1.1 + rng() * 0.4); deco.add(t); }
+      g.position.set(S.x + Math.cos(a) * d, top, S.z + Math.sin(a) * d); deco.add(g); colliders.push({ x: g.position.x, z: g.position.z, r: 0.6 }); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.8; const t = makeTree(rng, 'blossom'); t.position.set(S.x + Math.cos(a) * 6.5, top - 0.2, S.z + Math.sin(a) * 6.5); t.scale.setScalar(1.1 + rng() * 0.4); deco.add(t); colliders.push({ x: t.position.x, z: t.position.z, r: 0.45 }); }
     for (let i = 0; i < 60; i++) { const a = rng() * 6.28; const d = Math.sqrt(rng()) * (S.r - 1.5); const f = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), mat(['#ff9ad0', '#fff2a0', '#b8a0ff', '#ffffff'][i % 4])); f.position.set(S.x + Math.cos(a) * d, top + 0.12, S.z + Math.sin(a) * d); deco.add(f); }
     const lab = makeLabel(`${S.emoji} ${S.name} ${'⭐'.repeat(S.stars)}`, '#fff6c8', 'rgba(60,90,180,0.7)', true); lab.scale.set(6.4, 1.5, 1); lab.position.set(S.x, top + 9, S.z); live.add(lab); signs.push(lab);
     // 비행기 내리는 곳

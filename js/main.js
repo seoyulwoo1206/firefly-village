@@ -5,10 +5,10 @@ import { makeMonster, animateMonster } from './monsters.js';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.8';
+} from './world.js?v=5.9';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=5.8';
+import { buildDungeon } from './dungeons.js?v=5.9';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -16,18 +16,18 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.8';
-import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.8';
-import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.8';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.8';
+} from './data.js?v=5.9';
+import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.9';
+import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.9';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.9';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.8';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.8';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.9';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.9';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -2283,10 +2283,12 @@ function clampDungeon(x, z, pad) {
   else { const lim = D.half - pad; x = Math.max(-lim, Math.min(lim, x)); z = Math.max(-lim, Math.min(lim, z)); }
   return [x, z];
 }
+const SKY_WALK_R = 110; // 하늘섬과 구름 발판·별 조각섬이 모두 들어가고도 남는 반지름 (이 안의 땅은 전부 바다 밑)
 function resolveCollisions(pos, prevX, prevZ) {
   let x = pos.x - ox(); let z = pos.z;
   [x, z] = pushOut(x, z, 0.45, colliders[P.area], false, pos.y);
   if (P.area === 'city' && dive.on) { /* v5.8 잠수 중: 물속을 마음대로 헤엄친다 (산호 바다 둘레는 diveStep이 막는다) */ }
+  else if (P.area === 'city' && Math.hypot(x - SKY.x, z - SKY.z) < SKY_WALK_R) { /* v5.9 구름 하늘섬: 발판 위를 걷는 곳이라 "큰 섬 밖·깊은 물은 못 감"에 걸리면 안 된다. 아래는 바다뿐이고, 떨어지면 구조선이 데려간다 */ }
   else if (P.area === 'city') {
     const d = Math.hypot(x, z); const lim = WORLD_R + 4;
     if (d > lim && !nearIsland(x, z)) { x *= lim / d; z *= lim / d; }
@@ -2792,6 +2794,13 @@ function seaRescue() {
   for (const D of ALL_DOCKS) { const d = Math.hypot(D.land.x - player.position.x, D.land.z - player.position.z); if (d < bd) { bd = d; best = D; } }
   burst(new THREE.Vector3(player.position.x, SEA_Y + 0.4, player.position.z), '#ffffff', 24, 6); sfx.land();
   fadeTo(() => { player.position.set(best.land.x, heightAt(best.land.x, best.land.z), best.land.z); P.vy = 0; P.onGround = true; P.snapCam = true; toast('🛟 풍덩! 구조선이 가까운 부두로 데려다줬어요'); });
+}
+// v5.9 하늘섬·구름 발판에서 떨어지면 구름이 받아서 착륙장 옆에 다시 내려 준다 (먼 부두로 실려 가면 비행기로 또 와야 해서)
+function skyCatch() {
+  burst(player.position.clone(), '#ffffff', 18, 5); sfx.boing();
+  const pad = isles.skyPad; const d = Math.hypot(SKY.x - pad.x, SKY.z - pad.z) || 1;
+  const x = pad.x + ((SKY.x - pad.x) / d) * 4.2; const z = pad.z + ((SKY.z - pad.z) / d) * 4.2;
+  fadeTo(() => { player.position.set(x, SKY.y + 0.05, z); P.vx = 0; P.vz = 0; P.vy = 0; P.dashT = 0; P.lunge = null; P.onGround = true; P.snapCam = true; toast('☁️ 폭신! 구름이 받아서 착륙장 옆에 내려 줬어요'); });
 }
 function dockNearPlane() {
   if (plane.air) return null;
@@ -5787,6 +5796,7 @@ function step(dt) {
     if (joy.x || joy.y) { mx = -joy.x; mz = -joy.y; }
   }
   if (P.area === 'city') parkour.update(elapsed);
+  if (P.area === 'city' && !P.ride && !fading && !dive.on && player.position.y < SKY.y - 20 && player.position.y > SEA_Y + 4 && Math.hypot(player.position.x - SKY.x, player.position.z - SKY.z) < SKY_WALK_R) skyCatch(); // 하늘섬 아래는 바다뿐이라, 이 높이에 있으면 떨어지는 중이다
   if (P.area === 'city' && !P.ride && player.position.y < SEA_Y - 1.6 && Math.hypot(player.position.x, player.position.z) > WORLD_R + 30 && !fading && !dive.on) seaRescue();
   if (dive.on) diveStep(dt);
   boostStep(dt);

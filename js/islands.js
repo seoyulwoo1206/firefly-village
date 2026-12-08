@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY } from './world.js?v=5.0';
+import { heightAt, ISLANDS, HARBOR, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY, REEF } from './world.js?v=5.2';
 
 const mesh = (geo, color, opts) => { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color, opts) : color); m.castShadow = true; m.receiveShadow = true; return m; };
 const keep = (o) => { o.userData.keep = true; return o; };
@@ -772,6 +772,81 @@ export function buildIslands(parent, rng) {
     for (const p of skyPlats) plats.push(p);
   }
 
+  // ================= 산호 바다 (배에서 잠수하는 바닷속) =================
+  const clams = []; const reefBuoy = { x: REEF.x, z: REEF.z };
+  {
+    const R = REEF; const lim = R.r + 30; const SEG = 56;
+    const geo = new THREE.PlaneGeometry(lim * 2, lim * 2, SEG, SEG); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position; const col = new Float32Array(pos.count * 3); const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { const x = R.x + pos.getX(i); const z = R.z + pos.getZ(i); const h = heightAt(x, z); pos.setY(i, h); const k = Math.min(1, Math.max(0, (-3.2 - h) / R.depth)); c.set('#e8d8a8').lerp(new THREE.Color('#4fb0a8'), k * 0.75); const n = 0.92 + ((Math.sin(x * 1.7) + Math.sin(z * 2.3)) * 0.04); col[i * 3] = c.r * n; col[i * 3 + 1] = c.g * n; col[i * 3 + 2] = c.b * n; }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const floor = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); floor.position.set(R.x, 0, R.z); floor.receiveShadow = true; keep(floor); live.add(floor);
+    // 물속에서 올려다보는 수면
+    const ceil = new THREE.Mesh(new THREE.CircleGeometry(lim + 40, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.85, side: THREE.FrontSide, fog: true })); ceil.position.set(R.x, SEA_Y - 0.06, R.z); keep(ceil); live.add(ceil);
+    const fy = (x, z) => heightAt(x, z);
+    const spot = (minD = 0, maxD = R.r * 0.92) => { const a = rng() * 6.28; const d = minD + Math.sqrt(rng()) * (maxD - minD); return [R.x + Math.cos(a) * d, R.z + Math.sin(a) * d]; };
+    const CC = ['#ff5f8a', '#ff9a3f', '#ffd23f', '#b78bff', '#3fd8c8', '#ff7ed0', '#5fa8ff', '#ff6f4a'];
+    const coralMat = (cc) => mat(cc, { roughness: 0.7, emissive: cc, emissiveIntensity: 0.25 });
+    for (let i = 0; i < 90; i++) {
+      const [x, z] = spot(4); const y = fy(x, z); const cc = CC[i % CC.length]; const g = new THREE.Group(); const s = 0.7 + rng() * 1.3; const kind = i % 4;
+      if (kind === 0) { for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 1.2 + rng(), 6), coralMat(cc)); b.position.y = 0.5; const h = new THREE.Group(); h.rotation.set((rng() - 0.5) * 1.1, rng() * 6, (rng() - 0.5) * 1.1); h.add(b); g.add(h); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), coralMat('#fff2d8')); tip.position.y = 1.15; h.add(tip); } }
+      else if (kind === 1) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 10), coralMat(cc)); b.scale.y = 0.65; b.position.y = 0.3; g.add(b); }
+      else if (kind === 2) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.9, 14, 0, Math.PI), new THREE.MeshStandardMaterial({ color: cc, emissive: cc, emissiveIntensity: 0.25, side: THREE.DoubleSide, roughness: 0.8 })); b.rotation.y = rng() * 3; g.add(b); }
+      else { for (let k = 0; k < 4; k++) { const hh = 0.6 + rng() * 1.1; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, hh, 10, 1, true), new THREE.MeshStandardMaterial({ color: cc, emissive: cc, emissiveIntensity: 0.25, side: THREE.DoubleSide })); b.position.set((rng() - 0.5) * 0.7, hh / 2, (rng() - 0.5) * 0.7); g.add(b); } }
+      g.position.set(x, y - 0.05, z); g.scale.setScalar(s); deco.add(g);
+    }
+    for (let i = 0; i < 22; i++) { const [x, z] = spot(6); const r = makeRock(rng, i % 3 ? '#5a7a88' : '#6a6a8a'); r.position.set(x, fy(x, z) - 0.3, z); r.scale.setScalar(1.2 + rng() * 2.2); deco.add(r); }
+    // 흔들리는 다시마 숲
+    const kelpMat = new THREE.MeshStandardMaterial({ color: '#2f9a5a', emissive: '#0f4a2a', emissiveIntensity: 0.4, side: THREE.DoubleSide, roughness: 0.9 });
+    for (let i = 0; i < 12; i++) { const [x, z] = spot(8); const g = new THREE.Group(); g.position.set(x, fy(x, z), z);
+      for (let k = 0; k < 5; k++) { const hh = 5 + rng() * 6; const b = new THREE.Mesh(new THREE.PlaneGeometry(0.45, hh, 1, 6), kelpMat); b.geometry.translate(0, hh / 2, 0); b.position.set((rng() - 0.5) * 2.4, 0, (rng() - 0.5) * 2.4); b.rotation.y = rng() * 3; g.add(b); }
+      keep(g); live.add(g); anims.push((t) => { for (let k = 0; k < g.children.length; k++) { g.children[k].rotation.z = Math.sin(t * 0.9 + i + k) * 0.14; g.children[k].rotation.x = Math.cos(t * 0.7 + k) * 0.08; } }); }
+    // 난파선
+    const W = { x: R.x + 13, z: R.z - 9 }; const wy = fy(W.x, W.z);
+    { const g = new THREE.Group(); g.position.set(W.x, wy + 0.9, W.z); g.rotation.set(0.1, 0.8, 0.38);
+      const hull = makeBoat('#6a4a32', '#4a3020', '#8a6a4a'); hull.scale.setScalar(3.6); g.add(hull);
+      const mast = mesh(new THREE.CylinderGeometry(0.22, 0.3, 11, 8), '#5a3c24'); mast.position.set(0, 5.5, 1); mast.rotation.z = 0.25; g.add(mast);
+      const yard = mesh(new THREE.CylinderGeometry(0.12, 0.12, 6, 6), '#5a3c24'); yard.rotation.z = Math.PI / 2 + 0.25; yard.position.set(-1.6, 8, 1); g.add(yard);
+      const sailRag = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 3.2, 4, 3), new THREE.MeshStandardMaterial({ color: '#d8cfb8', side: THREE.DoubleSide, transparent: true, opacity: 0.8 })); sailRag.position.set(-1.4, 6.2, 1); sailRag.rotation.z = 0.25; g.add(sailRag);
+      for (let k = 0; k < 4; k++) { const pl = box(0.5, 0.12, 3 + rng() * 2, '#5a3c24'); pl.position.set(4 + rng() * 3, -0.6, -3 + k * 2.2); pl.rotation.set(rng() * 0.4, rng() * 3, rng() * 0.4); g.add(pl); }
+      deco.add(g);
+      const lamp = new THREE.PointLight('#ffd27a', 14, 22, 1.6); lamp.position.set(W.x - 2, wy + 3, W.z + 2); keep(lamp); live.add(lamp); }
+    chests.push({ id: 'reef', x: W.x - 3.5, z: W.z + 3.5, y: fy(W.x - 3.5, W.z + 3.5), yaw: 2.2 });
+    // 바위 문 뒤의 두 번째 보물
+    { const a = 2.6; const x = R.x + Math.cos(a) * R.r * 0.62; const z = R.z + Math.sin(a) * R.r * 0.62; const y = fy(x, z);
+      for (const s of [-1, 1]) { const p = makeRock(rng, '#5a6a8a'); p.scale.set(2.2, 5.5, 2.2); p.position.set(x + Math.cos(a + Math.PI / 2) * 3 * s, y + 1.5, z + Math.sin(a + Math.PI / 2) * 3 * s); deco.add(p); }
+      const topR = makeRock(rng, '#5a6a8a'); topR.scale.set(5.5, 1.8, 2.6); topR.position.set(x, y + 6.2, z); topR.rotation.y = -a; deco.add(topR);
+      chests.push({ id: 'reef2', x: x + Math.cos(a) * 2.5, z: z + Math.sin(a) * 2.5, y: fy(x + Math.cos(a) * 2.5, z + Math.sin(a) * 2.5), yaw: -a - Math.PI / 2 }); }
+    // 진주 조개 (하루에 한 번씩)
+    const pearlMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffd8f0', emissiveIntensity: 1.2, roughness: 0.15 }); glows.push(pearlMat);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28 + 0.4; const d = R.r * (0.3 + (i % 3) * 0.2); const x = R.x + Math.cos(a) * d; const z = R.z + Math.sin(a) * d; const y = fy(x, z);
+      const g = new THREE.Group(); const sh = mesh(new THREE.SphereGeometry(0.55, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), '#f0c8e0'); sh.position.y = 0.3; g.add(sh);
+      const lid = new THREE.Group(); lid.position.set(0, 0.3, -0.5); const top = mesh(new THREE.SphereGeometry(0.55, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#ffd8ec'); top.position.z = 0.5; lid.add(top); lid.rotation.x = -0.7; g.add(lid);
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), pearlMat); pearl.position.y = 0.42; g.add(pearl);
+      g.position.set(x, y, z); g.rotation.y = rng() * 6; keep(g); live.add(g); clams.push({ i, x, z, y, g, pearl, lid }); }
+    // 물고기 떼, 해파리, 거북, 물방울
+    const fishGeo = new THREE.ConeGeometry(0.16, 0.6, 6).rotateX(Math.PI / 2);
+    for (let s = 0; s < 5; s++) { const [cx, cz] = spot(0, R.r * 0.7); const cy = fy(cx, cz) + 4 + rng() * 6; const fm = mat(['#ffb13f', '#5fd8ff', '#ff7eb6', '#ffe14a', '#9affc0'][s], { emissive: ['#ffb13f', '#5fd8ff', '#ff7eb6', '#ffe14a', '#9affc0'][s], emissiveIntensity: 0.35 }); const g = new THREE.Group(); g.position.set(cx, Math.min(cy, SEA_Y - 3), cz);
+      const fs = []; for (let k = 0; k < 14; k++) { const f = new THREE.Mesh(fishGeo, fm); const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.25, 4).rotateX(-Math.PI / 2), fm); tail.position.z = -0.4; f.add(tail); f.userData = { r: 3 + rng() * 4, ph: rng() * 6.28, y: (rng() - 0.5) * 2.4, sp: 0.5 + rng() * 0.3 }; g.add(f); fs.push(f); }
+      keep(g); live.add(g); const dir = s % 2 ? 1 : -1;
+      anims.push((t) => { for (const f of fs) { const u = f.userData; const a = u.ph + t * u.sp * dir; f.position.set(Math.cos(a) * u.r, u.y + Math.sin(t * 1.3 + u.ph) * 0.3, Math.sin(a) * u.r); f.rotation.y = -a + (dir > 0 ? 0 : Math.PI); } }); }
+    for (let j = 0; j < 7; j++) { const [x, z] = spot(3); const y0 = fy(x, z) + 5 + rng() * 7; const jc = ['#ff9ad0', '#9ad0ff', '#d0a0ff'][j % 3]; const g = new THREE.Group();
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: jc, emissive: jc, emissiveIntensity: 0.9, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); g.add(bell);
+      for (let k = 0; k < 6; k++) { const tn = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 1.6, 4), new THREE.MeshStandardMaterial({ color: jc, emissive: jc, emissiveIntensity: 0.6, transparent: true, opacity: 0.6 })); tn.position.set(Math.cos(k) * 0.4, -0.8, Math.sin(k) * 0.4); g.add(tn); }
+      g.position.set(x, Math.min(y0, SEA_Y - 3), z); keep(g); live.add(g); const yb = g.position.y; anims.push((t) => { g.position.y = yb + Math.sin(t * 0.8 + j) * 1.0; const p = 1 + Math.sin(t * 2 + j) * 0.12; bell.scale.set(p, 2 - p, p); }); }
+    { const g = new THREE.Group(); const sh = mesh(new THREE.SphereGeometry(1.1, 14, 10), '#4a9a5a'); sh.scale.set(1, 0.45, 1.25); g.add(sh); const hd = mesh(new THREE.SphereGeometry(0.35, 10, 8), '#8fd08a'); hd.position.set(0, 0.05, 1.55); g.add(hd);
+      const flips = []; for (const [sx, sz] of [[1, 0.8], [-1, 0.8], [1, -0.9], [-1, -0.9]]) { const f = mesh(new THREE.SphereGeometry(0.5, 8, 6), '#8fd08a'); f.scale.set(1.3, 0.15, 0.55); f.position.set(sx * 1.2, -0.05, sz); g.add(f); flips.push(f); }
+      keep(g); live.add(g); anims.push((t) => { const a = t * 0.16; g.position.set(R.x + Math.cos(a) * R.r * 0.5, SEA_Y - 7 + Math.sin(t * 0.3) * 1.5, R.z + Math.sin(a) * R.r * 0.5); g.rotation.y = -a; for (let k = 0; k < 4; k++) flips[k].rotation.z = Math.sin(t * 2 + k) * 0.4; }); }
+    const bubMat = new THREE.MeshBasicMaterial({ color: '#dff6ff', transparent: true, opacity: 0.6 });
+    for (let k = 0; k < 36; k++) { const [x, z] = spot(0); const b = new THREE.Mesh(new THREE.SphereGeometry(0.06 + rng() * 0.1, 6, 5), bubMat); const y0 = fy(x, z); const span = SEA_Y - y0; const ph = rng() * span; keep(b); live.add(b); anims.push((t) => { b.position.set(x + Math.sin(t * 2 + k) * 0.3, y0 + ((t * 1.6 + ph) % span), z); }); }
+    // 물 위의 잠수 부표
+    const buoy = new THREE.Group(); const fl = mesh(new THREE.SphereGeometry(0.9, 14, 10), '#ff6f4a'); fl.scale.y = 0.7; buoy.add(fl); const pole = mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), '#ffffff'); pole.position.y = 1.5; buoy.add(pole);
+    const flag = box(1.1, 0.7, 0.05, '#e2533f'); flag.position.set(0.6, 2.4, 0); buoy.add(flag); const stripe = box(1.12, 0.14, 0.06, '#ffffff'); stripe.position.set(0.6, 2.4, 0); stripe.rotation.z = -0.55; buoy.add(stripe);
+    buoy.position.set(R.x, SEA_Y, R.z); keep(buoy); live.add(buoy); anims.push((t) => { buoy.position.y = SEA_Y + Math.sin(t * 1.4) * 0.12; buoy.rotation.z = Math.sin(t * 1.1) * 0.08; });
+    const lab = makeLabel(`🤿 ${R.name}`, '#fff6c8', 'rgba(20,90,130,0.7)', true); lab.scale.set(4.4, 1.1, 1); lab.position.set(R.x, SEA_Y + 5, R.z); live.add(lab); signs.push(lab);
+    const rope = mesh(new THREE.CylinderGeometry(0.05, 0.05, R.depth + 3, 5), '#d9c49a'); rope.position.set(R.x, SEA_Y - (R.depth + 3) / 2, R.z); deco.add(rope);
+  }
+
   // ================= 바다 놀거리: 떠다니는 보물, 부표 레이스 =================
   const seaLoot = [];
   {
@@ -815,7 +890,7 @@ export function buildIslands(parent, rng) {
   root.add(mergeStatic(deco, 40));
 
   return {
-    root, colliders, trees, plats, forage, skyPlane, skyPad, chests, boats, sailBoat, signs, rides, seaLoot, race,
+    root, colliders, trees, plats, forage, skyPlane, skyPad, clams, reefBuoy, chests, boats, sailBoat, signs, rides, seaLoot, race,
     // 섬 근처에 있으면 그 섬의 발판들 (아니면 null)
     near(x, z) {
       for (const I of ISLANDS) if (Math.hypot(x - I.x, z - I.z) < I.r + 12) return byIsland[I.id];

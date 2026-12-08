@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
 import { tmat, tone } from './textures.js';
-import { heightAt, BLOCKS, PLAZA_R, CURB, POND, LOT, PIER, GATES, TRAILS, distSeg } from './world.js?v=5.0';
+import { heightAt, BLOCKS, PLAZA_R, CURB, POND, LOT, PIER, GATES, TRAILS, distSeg } from './world.js?v=5.2';
 
 const YAW = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
 const rot = (yaw, lx, lz) => [lx * Math.cos(yaw) + lz * Math.sin(yaw), -lx * Math.sin(yaw) + lz * Math.cos(yaw)];

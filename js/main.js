@@ -11,7 +11,8 @@ import { createResidents } from './residents.js';
 import { buildDungeon } from './dungeons.js?v=5.2';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
-import { timingGame, memoryGame, minigame } from './minigame.js';
+import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.4';
+import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } from './stars.js?v=5.4';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
@@ -206,6 +207,8 @@ const VILLA_I = islandById(VILLA_ISLE);
 const CAR_HOME = { x: 25.5, z: 20, yaw: Math.PI };
 const car = { mesh: null, x: CAR_HOME.x, z: CAR_HOME.z, yaw: CAR_HOME.yaw, v: 0, steer: 0, col: { x: CAR_HOME.x, z: CAR_HOME.z, r: 1.6, h: 1.6 } };
 const sky = createSky(scene);
+scene.remove(sky.stars); // 아무렇게나 뿌린 별 대신 진짜 별
+const starDome = createStarDome(scene);
 
 // 던전 입구 앞 (들어가고 나오는 자리)
 const GATE_SPOT = {};
@@ -413,6 +416,7 @@ function teleport(area, x, z, facing = null) {
   dungeon.visible = area === 'dungeon';
   document.body.classList.toggle('in-dungeon', area === 'dungeon');
   sky.visible = area === 'city';
+  if (area !== 'city') starDome.update(0, false, 0, player.position, 0);
   $('dunHud').classList.toggle('hidden', area !== 'dungeon');
   if (area === 'city') { $('bossBar').classList.add('hidden'); lastZone = ''; }
 }
@@ -1120,18 +1124,24 @@ const scope = new THREE.Group();
   scope.position.set(SCOPE.x, heightAt(SCOPE.x, SCOPE.z), SCOPE.z); scope.rotation.y = 0.6;
   village.add(scope);
 }
-async function stargaze() {
+// 오늘 진짜 날짜와 게임 시각에 맞는 서울 밤하늘을 보여 준다. 하룻밤에 한 번 별자리 3개 찾기, 그 뒤로는 자유롭게 구경
+async function stargaze(pick = null) {
+  if (starView.open) return;
   if (!isNightNow()) { sfx.fail(); toast('🔭 별은 밤(20시~5시)에 보여요. 그때 다시 와요!'); return; }
   const night = hourNow() < 5 ? save.day - 1 : save.day;
-  if (save.stars === night) { toast('🔭 오늘 밤 별자리는 다 봤어요. 내일 밤에 또 와요!'); return; }
+  if (!Array.isArray(save.constel)) save.constel = [];
   P.busy = true;
-  const score = await memoryGame({ title: '🔭 별자리 잇기', hint: '반짝인 별 순서대로 눌러요!', len: 5, pool: ['⭐', '🌟', '✨', '🌙', '💫', '🪐'], sfx: miniSfx });
-  P.busy = false;
+  const release = holdMini();
+  const res = await openStarView({ hour: hourNow(), quiz: save.stars !== night, found: save.constel, sfx: miniSfx, pick: Array.isArray(pick) ? pick : null });
+  release(); P.busy = false;
+  if (!res) return;
   save.stars = night;
+  for (const id of res.found) if (!save.constel.includes(id)) save.constel.push(id);
+  const score = res.score;
   gainStat('int', 10 + Math.round(score * 14));
   gainXp(10 + Math.round(score * 10));
   if (score >= 0.8) { addItem('달빛 조각', 1); toast('🌙 별똥별이 떨어졌어요! 달빛 조각을 주웠어요.'); }
-  else toast(`🔭 별자리를 ${Math.round(score * 5)}개 이었어요.`);
+  else toast(`🔭 별자리를 찾았어요. (모은 별자리 ${save.constel.length}/${QUIZ_IDS.length})`);
   renderQuests(); persist();
 }
 // 미션 창 아래 "밤 할 일" 줄: 눌러서 바로 길 안내
@@ -2815,7 +2825,7 @@ function nearestInteractable() {
     }
     if (crate) { const d = Math.hypot(crate.x - x, crate.z - z); if (d < 3.4) consider(d - 2, { kind: 'crate', label: '⭐ 별똥 상자 열기' }); }
     if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
-    { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
+    { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 진짜 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
   } else if (D) {
     const de = Math.hypot(x - D.exit.x, z - D.exit.z);
     if (de < 4.6) consider(de, { kind: 'exit', label: '↩ 밖으로 나가기' });
@@ -5445,6 +5455,7 @@ function step(dt) {
     scene.fog.color.copy(horizon); scene.fog.near = 80; scene.fog.far = 240;
     if (dive.on) { scene.background = SEA_BG; scene.fog.color.copy(SEA_BG); scene.fog.near = 3; scene.fog.far = 62; }
     const sunDir = sky.update(dt, sc, night, player.position, horizon);
+    starDome.update(dt, !dive.on, night, player.position, hourNow(), renderer.getPixelRatio());
     sun.position.copy(player.position).addScaledVector(sunDir, 90);
     sun.intensity = 2.6 * (1 - night) + 0.12;
     hemi.intensity = 1.0 * (1 - night) + 0.42;
@@ -5688,7 +5699,7 @@ else
 // 테스트용
 window.__game = {
   music, scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
-  get D() { return D; }, get bugs() { return bugs; }, stargaze, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, previewBuilding, previewVillaLevel, previewVillaDeco, closePreview, pv, startGhost, placeGhost, cancelGhost, rotateGhost, startPick, pickBuilding, groundUnder, moveGhostTo, removeGhostBuilding, get ghost() { return ghost; }, get editPick() { return editPick; }, thumbs, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
+  get D() { return D; }, get bugs() { return bugs; }, stargaze, starView, starDome, setSkyDate, skyAt, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, previewBuilding, previewVillaLevel, previewVillaDeco, closePreview, pv, startGhost, placeGhost, cancelGhost, rotateGhost, startPick, pickBuilding, groundUnder, moveGhostTo, removeGhostBuilding, get ghost() { return ghost; }, get editPick() { return editPick; }, thumbs, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
   sim(sec) { for (let t = 0; t < sec; t += 0.05) step(0.05); },

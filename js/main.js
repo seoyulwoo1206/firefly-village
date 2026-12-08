@@ -2289,6 +2289,7 @@ function clampDungeon(x, z, pad) {
   return [x, z];
 }
 const SKY_WALK_R = 110; // 하늘섬과 구름 발판·별 조각섬이 모두 들어가고도 남는 반지름 (이 안의 땅은 전부 바다 밑)
+const SUBSTEP = 0.35; // 한 번에 움직이는 가장 긴 거리. 가장 얇은 울타리(반 두께 0.3 + 몸 0.45)의 절반보다 짧아야 건너편으로 밀려 나가지 않는다
 function resolveCollisions(pos, prevX, prevZ) {
   let x = pos.x - ox(); let z = pos.z;
   [x, z] = pushOut(x, z, 0.45, colliders[P.area], false, pos.y);
@@ -3711,11 +3712,22 @@ function killMonster(m) {
   updateDunHud();
 }
 
+// v5.14: 맞아서 밀려날 때도 짧게 나눠 벽에 막히게 한다 (한 번에 1.2칸 밀리면 얇은 벽·울타리 건너편으로 넘어갔다)
+function shovePlayer(dir, dist) {
+  if (P.ride) { player.position.addScaledVector(dir, dist); return; }
+  const n = Math.ceil(dist / SUBSTEP);
+  for (let i = 0; i < n; i++) {
+    const { x, z } = lp();
+    player.position.addScaledVector(dir, dist / n);
+    resolveCollisions(player.position, x, z);
+  }
+}
+
 function hurt(dmg, from = null) {
   if (P.hurtCd > 0 || save.hp <= 0 || fading) return;
   if (run.train && P.area === 'dungeon' && drill.onHurt()) { // 훈련장: 체력은 그대로, 맞은 횟수만 센다
     P.hurtCd = 0.75; sfx.hurt(); shake = 0.2; floatText(above(), '💥', '#ff8a6a', 0.9);
-    if (from) { const away = player.position.clone().sub(from).setY(0).normalize(); player.position.addScaledVector(away, 0.8); }
+    if (from) shovePlayer(player.position.clone().sub(from).setY(0).normalize(), 0.8);
     return;
   }
   dmg = Math.max(1, Math.round(dmg * (1 - armorDef())));
@@ -3723,7 +3735,7 @@ function hurt(dmg, from = null) {
   save.hp = Math.max(0, save.hp - dmg);
   sfx.hurt(); shake = 0.3;
   floatText(above(), `-${dmg}`, '#ff5a5a');
-  if (from) { const away = player.position.clone().sub(from).setY(0).normalize(); player.position.addScaledVector(away, 1.2); P.vy = 5; P.onGround = false; }
+  if (from) { shovePlayer(player.position.clone().sub(from).setY(0).normalize(), 1.2); P.vy = 5; P.onGround = false; }
   canvas.style.filter = 'saturate(2) hue-rotate(-25deg) brightness(1.2)';
   setTimeout(() => { canvas.style.filter = ''; }, 120);
   if (navigator.vibrate) try { navigator.vibrate(60); } catch { /* 무시 */ }
@@ -5873,9 +5885,17 @@ function step(dt) {
   const nearPk = P.area === 'city' && Math.hypot(prev.x - PARKOUR.x, prev.z - PARKOUR.z) < PARKOUR.r + 5;
   const plats = nearPk ? parkour.platforms : P.area === 'city' ? isles.near(prev.x, prev.z) : P.area === 'dungeon' && D?.pit ? D.pit.platforms : null; // 올라설 수 있는 발판 (파쿠르 놀이터·섬·던전 낭떠러지)
   if (plats && P.plat?.move && P.onGround) { player.position.z += P.plat.dz; player.position.x += P.plat.dx ?? 0; } // 움직이는 발판이 나를 싣고 간다
-  player.position.x += P.vx * dt; player.position.z += P.vz * dt;
   const moving = mag > 0.08 || P.dashT > 0 ? Math.hypot(P.vx, P.vz) : 0;
-  resolveCollisions(player.position, prev.x, prev.z);
+  { // v5.14: 구르기·구른 뒤 찌르기는 한 프레임에 벽 두께보다 멀리 가서, 벽 속 깊이 들어갔다가 건너편으로 밀려 나갔다(화면이 느릴수록 잘 뚫림). 짧은 걸음으로 나눠 걸음마다 벽에 막히게 한다. 공격 판정은 따로라서 그대로 벽 너머까지 닿는다
+    const sx = P.vx * dt; const sz = P.vz * dt;
+    const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(sx, sz) / SUBSTEP)));
+    let px = prev.x; let pz = prev.z;
+    for (let i = 0; i < n; i++) {
+      player.position.x += sx / n; player.position.z += sz / n;
+      resolveCollisions(player.position, px, pz);
+      px = player.position.x - ox(); pz = player.position.z;
+    }
+  }
   const y0 = player.position.y;
   if (plats) { // 발판 옆면은 막힌다 (발이 윗면 가까이 닿으면 올라선다)
     for (const p of plats) {
@@ -6307,6 +6327,7 @@ window.__game = {
   ensureStory, storyQuest, objWhere, npcQuestReady, syncLost, lostMeshes, layoutHud, verifyKey, ensureBounties, acceptOffer, deliverTo, guideTodo, get pendingOffer() { return pendingOffer; }, OBJ_BY_KEY,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
+  hurt, shovePlayer,
   sim(sec, dt = 0.05) { for (let t = 0; t < sec - 1e-9; t += dt) step(dt); },
   errors: [], renderer,
 };

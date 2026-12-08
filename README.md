@@ -119,3 +119,6 @@ Claude가 하는 일:
 - 쓰러지면 남은 사람을 관전 (◀ ▶)
 - 코드: `js/battle/net.js`(연결·공개 방 목록) · `map.js`(판마다 새 섬) · `items.js` · `game.js`
 - 테스트: `battle.html?net=local`(같은 브라우저 탭끼리), `window.__battle` (`sim(초)`, `tp(x,z)`, `skip(초)`)
+
+## 시험 기간 잠금 (lock.js)
+`index.html`과 `battle.html`은 맨 앞에서 `lock.js`를 불러요. `lock.js`의 `OPEN_AT`(지금은 2026-12-18 오후 1시, 한국 시간) 전에는 게임을 불러오지 않고 "시험 기간 운영 중단 안내" 공고만 보여 주고, 그 시각이 되면 저절로 열려요. `localhost`에서는 잠기지 않아요. 공고 화면을 보려면 주소 끝에 `?lock=1`을 붙여요.

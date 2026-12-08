@@ -61,8 +61,11 @@
     </div>
   </div>
 
-  <div id="toasts" class="toasts" aria-live="polite"></div>
-  <div id="banner" class="banner hidden"></div>
+  <!-- 알림 줄: 폰에서는 큰 알림과 작은 알림을 한 줄(위에서 아래로)로 묶어 다른 창과 겹치지 않는 자리에 둔다 -->
+  <div id="lane" class="lane">
+    <div id="banner" class="banner hidden"></div>
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+  </div>
   <div id="lvFlash" class="lv-flash"></div>
   <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="promptText"></span></div>
 

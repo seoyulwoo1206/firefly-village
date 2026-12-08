@@ -686,6 +686,7 @@ function banner(title, sub = '', kind = '') {
   b.classList.remove('hidden');
   // 큰 알림은 대화창 위쪽으로, 좁은 화면에서는 미션 창 아래로 (글자끼리 겹치지 않게)
   b.style.top = '';
+  if (document.body.classList.contains('ph')) { clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.add('hidden'), 2600); queueLayout(); return; } // 폰은 알림 줄 안에서 차례로 놓인다
   const bw = b.offsetWidth; const bh = b.offsetHeight; const bx = innerWidth / 2 - bw / 2; const by = b.offsetTop;
   const hits = (e) => { if (!shown(e)) return null; const r = e.getBoundingClientRect(); return r.left < bx + bw - 2 && r.right > bx + 2 && r.top < by + bh && r.bottom > by ? r : null; };
   const d = hits($('dialog')); const qr = d ? null : hits($('quests'));
@@ -837,6 +838,7 @@ const panelOpen = (id) => !$(id).classList.contains('hidden');
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $(b.dataset.close).classList.add('hidden')));
 // 왼쪽 알림 칩(길 안내·화면 고정·파쿠르·배달)은 언제나 상태 창 바로 아래에 둔다. 상태 창 높이가 화면마다 달라서 직접 잰다.
 function placeChips() {
+  if (document.body.classList.contains('ph')) { queueLayout(); return; } // 폰은 layoutHud가 왼쪽 줄을 한꺼번에 정한다
   const r = $('hud').getBoundingClientRect();
   if (!r.height) return;
   $('chips').style.top = `${Math.round(r.bottom + 6)}px`;
@@ -852,9 +854,108 @@ const hitBox = (a, b, pad = 2) => a.width > 0 && b.width > 0 && a.left < b.right
 const shown = (e) => e && !e.classList.contains('hidden') && e.getClientRects().length > 0;
 let layoutQueued = false;
 function queueLayout() { if (layoutQueued) return; layoutQueued = true; requestAnimationFrame(() => { layoutQueued = false; layoutHud(); }); }
+// 폰 전용(v5.8): 화면이 좁아서 CSS 고정 자리로는 서로 닿는다. 보이는 것들을 직접 재서 왼쪽 줄·오른쪽 줄·알림 줄로 나눠 놓는다.
+const PHONE_OWN = ['left', 'right', 'top', 'bottom', 'width', 'maxWidth', 'maxHeight', 'transform'];
+const clearBox = (e) => { if (e) for (const k of PHONE_OWN) e.style[k] = ''; };
+const px = (n) => `${Math.round(n)}px`;
+function layoutPhone(vw, vh) {
+  const B = document.body; const land = vw > vh;
+  B.classList.toggle('ph-land', land); B.classList.toggle('ph-port', !land);
+  const hud = $('hud'); const q = $('quests'); const qb = $('qBody'); const tb = document.querySelector('.tbtns'); const joyE = $('joy');
+  const dlg = $('dialog'); const bag = $('invPanel'); const dh = $('dunHud'); const bb = $('bossBar'); const th = $('trainHud');
+  const chips = $('chips'); const lane = $('lane'); const combo = $('comboHud'); const hint = $('buildHint'); const ts = $('toasts');
+  const mapE = document.querySelector('.map-wrap'); const menuB = $('menuBtn');
+  for (const e of [q, dh, bb, th, chips, lane, combo, hint, ts, dlg, bag]) clearBox(e);
+  qb.style.maxHeight = ''; q.classList.remove('squeezed', 'tucked'); ts.style.minWidth = ''; ts.classList.remove('few');
+  const modal = B.classList.contains('modal-open'); const talking = shown(dlg); const bagOpen = shown(bag);
+  if (modal) { lane.style.top = 'auto'; lane.style.bottom = '6px'; return; } // 큰 창 아래 한 줄
+  const hudR = hud.getBoundingClientRect(); const menuR = menuB.getBoundingClientRect();
+  const joyR = shown(joyE) ? joyE.getBoundingClientRect() : null; const tbR = shown(tb) ? tb.getBoundingClientRect() : null;
+  // --- 왼쪽 줄: 상태 창 → (세로) 던전 표시 → 훈련 목표 → 알림 칩
+  let ly = hudR.bottom + 6;
+  if (!talking) {
+    if (!land && shown(dh)) { dh.style.top = px(ly); dh.style.left = px(hudR.left); ly = dh.getBoundingClientRect().bottom + 6; }
+    if (shown(th)) { th.style.top = px(ly); th.style.left = px(hudR.left); ly = th.getBoundingClientRect().bottom + 6; }
+    chips.style.top = px(ly); chips.style.left = px(hudR.left);
+    const cr = chips.getBoundingClientRect(); if (cr.height > 2) ly = cr.bottom + 6;
+  }
+  const leftBottom = ly - 6;
+  let laneTop; let laneL = 8; let laneR = 8;
+  if (land) {
+    // --- 가로: 상태 창 오른쪽이 가운데 줄 (미션 줄 → 던전 표시 → 보스 체력 → 알림)
+    const colL = hudR.right + 8; let colR = vw - 8;
+    let y = 6;
+    if (!talking) {
+      colR = Math.min(menuR.left, bagOpen ? vw : mapE.getBoundingClientRect().left) - 8;
+      if (shown(q)) {
+        if (!q.classList.contains('closed')) {
+          q.style.left = px(colL); q.style.right = px(vw - menuR.left + 8);
+          if (q.getBoundingClientRect().bottom > mapE.getBoundingClientRect().top - 2) q.style.right = px(vw - colR); // 두 줄이 되면 지도 왼쪽까지만
+        } else q.style.left = px(colL);
+        y = q.getBoundingClientRect().bottom + 6;
+      }
+      if (bagOpen) colR = Math.min(colR, bag.getBoundingClientRect().left - 8);
+      if (shown(dh)) { dh.style.top = px(y); dh.style.left = px((colL + colR) / 2); y = dh.getBoundingClientRect().bottom + 6; }
+      if (shown(bb)) { bb.style.top = px(y); bb.style.left = px(colL); bb.style.width = px(colR - colL); bb.style.transform = 'none'; y = bb.getBoundingClientRect().bottom + 6; }
+    } else {
+      // 대화창은 상태 창 오른쪽에. 위에 알림 한 줄 자리는 남긴다
+      dlg.style.left = px(colL); dlg.style.right = '8px'; dlg.style.maxHeight = px(vh - 12 - 40);
+    }
+    laneTop = y; laneL = colL; laneR = vw - colR;
+  } else {
+    // --- 세로: 오른쪽 줄은 ☰ → 지도 → 미션. 그 아래가 보스 체력과 알림 줄
+    if (talking) {
+      // 대화 중엔 상태 창만 남는다. 알림은 상태 창 오른쪽, 대화창은 상태 창 아래까지만
+      laneTop = hudR.top; laneL = hudR.right + 8;
+      dlg.style.maxHeight = px(vh - 8 - hudR.bottom - 8);
+    } else {
+      let rb = mapE.getBoundingClientRect().bottom;
+      if (shown(q) && !bagOpen) {
+        // 미션 창이 조작 단추까지 내려오면 창 안에서 스크롤
+        const lim = (tbR ? tbR.top : vh) - 8 - 80;
+        const room = Math.round(lim - qb.getBoundingClientRect().top - 10);
+        if (!q.classList.contains('closed')) { if (room < 60) q.classList.add('squeezed'); else qb.style.maxHeight = px(room); }
+        rb = q.getBoundingClientRect().bottom;
+      }
+      let stack = Math.max(leftBottom, rb);
+      if (shown(bb)) { bb.style.top = px(stack + 6); bb.style.left = '12px'; bb.style.width = px(vw - 24); bb.style.transform = 'none'; stack = bb.getBoundingClientRect().bottom; }
+      laneTop = stack + 6;
+    }
+  }
+  lane.style.top = px(laneTop); lane.style.left = px(laneL); lane.style.right = px(laneR);
+  // --- 가방: 가로는 ☰ 아래 오른쪽 서랍, 세로는 알림 두 줄 자리 아래 오른쪽 구석(조이스틱은 안 가린다)
+  if (bagOpen) {
+    bag.style.bottom = '8px'; bag.style.right = '8px';
+    if (land) bag.style.maxHeight = px(Math.max(150, vh - 8 - (menuR.bottom + 6)));
+    else {
+      bag.style.width = px(Math.max(200, Math.min(270, vw - 16, vw - 8 - ((joyR ? joyR.right : 0) + 8))));
+      const lh = lane.getBoundingClientRect().height; // 알림 두 줄 자리는 늘 비워 두고, 큰 알림이 뜨면 그만큼 더 비킨다
+      bag.style.maxHeight = px(Math.max(170, vh - 8 - (laneTop + Math.max(64, lh + 6))));
+    }
+  }
+  // --- 연속 타격 숫자: 오른쪽 가장자리, 알림 줄 아래
+  if (shown(combo)) {
+    const lb = lane.getBoundingClientRect(); const laneBottom = lb.height > 2 ? lb.bottom : laneTop;
+    const limit = (tbR ? tbR.top : vh) - 8 - combo.offsetHeight;
+    combo.style.top = px(Math.max(40, Math.min(limit, Math.max(vh * (land ? 0.34 : 0.4), laneBottom + 6))));
+    if (land && tbR) combo.style.right = px(vw - tbR.left + 14);
+  }
+  // --- 건물 놓기 안내: 조이스틱과 단추 사이에 들어가면 거기, 아니면 그 위
+  if (shown(hint)) {
+    const gapL = joyR ? joyR.right + 8 : 8; const gapR = tbR ? tbR.left - 8 : vw - 8;
+    hint.style.left = px((gapL + gapR) / 2);
+    if (gapR - gapL < 150) { hint.style.left = '50%'; hint.style.bottom = px(vh - Math.min(joyR ? joyR.top : vh, tbR ? tbR.top : vh) + 8); }
+    else hint.style.maxWidth = px(gapR - gapL);
+    if (hint.getBoundingClientRect().height > 150) { hint.style.left = '50%'; hint.style.maxWidth = ''; hint.style.bottom = px(vh - Math.min(joyR ? joyR.top : vh, tbR ? tbR.top : vh) + 8); }
+  }
+}
+let wasPhone = false;
 function layoutHud() {
   const vw = window.innerWidth; const vh = window.innerHeight;
   const phone = isTouch && (vh <= 500 || vw <= 640);
+  document.body.classList.toggle('ph', phone);
+  if (phone) { wasPhone = true; layoutPhone(vw, vh); return; }
+  if (wasPhone) { wasPhone = false; document.body.classList.remove('ph-land', 'ph-port'); for (const e of [$('quests'), $('dunHud'), $('bossBar'), $('trainHud'), $('chips'), $('lane'), $('comboHud'), $('buildHint'), $('toasts'), $('dialog'), $('invPanel')]) clearBox(e); placeChips(); }
   const q = $('quests'); const qb = $('qBody'); const tb = document.querySelector('.tbtns');
   const dlg = $('dialog'); const bag = $('invPanel'); const dh = $('dunHud');
   const hudR = $('hud').getBoundingClientRect(); const mapR = document.querySelector('.map-wrap').getBoundingClientRect(); const menuR = $('menuBtn').getBoundingClientRect();
@@ -939,7 +1040,7 @@ function layoutHud() {
     if (hitBox(b, o)) bag.style.maxHeight = `${Math.max(150, Math.round(b.bottom - o.bottom - 8))}px`;
   }
 }
-if (window.ResizeObserver) { const ro = new ResizeObserver(queueLayout); for (const e of [$('quests'), $('qBody'), $('hud'), $('chips'), $('invPanel'), $('dunHud'), $('bossBar'), $('dialog'), document.querySelector('.tbtns'), document.querySelector('.map-wrap')]) if (e) ro.observe(e); }
+if (window.ResizeObserver) { const ro = new ResizeObserver(queueLayout); for (const e of [$('quests'), $('qBody'), $('hud'), $('chips'), $('invPanel'), $('dunHud'), $('bossBar'), $('dialog'), $('lane'), $('toasts'), $('banner'), $('comboHud'), $('buildHint'), $('trainHud'), document.querySelector('.tbtns'), document.querySelector('.map-wrap')]) if (e) ro.observe(e); }
 window.addEventListener('resize', queueLayout);
 queueLayout();
 
@@ -3217,9 +3318,21 @@ function nearestInteractable() {
 let currentTarget = null;
 const _promptV = new THREE.Vector3();
 let _avoid = []; let _avoidT = 0;
-function promptAvoid() { // 말풍선이 피해 갈 위쪽 창들 (가끔만 다시 잰다)
+let _avoidLow = [];
+const seen = (e) => shown(e) && getComputedStyle(e).visibility !== 'hidden';
+function promptAvoid() { // 말풍선이 피해 갈 위쪽 창들 (가끔만 다시 잰다). 폰에서는 알림·칩·던전 표시와 아래쪽 조작 단추도 피한다
   const now = performance.now();
-  if (now - _avoidT > 400) { _avoidT = now; _avoid = [$('hud'), $('quests'), document.querySelector('.map-wrap'), $('menuBtn')].filter(shown).map((e) => e.getBoundingClientRect()); }
+  if (now - _avoidT > 400) {
+    _avoidT = now;
+    const top = [$('hud'), $('quests'), document.querySelector('.map-wrap'), $('menuBtn')];
+    const low = [];
+    if (isTouch) {
+      top.push($('dunHud'), $('bossBar'), $('trainHud'), $('banner'), ...$('chips').children, ...$('toasts').children);
+      low.push($('joy'), document.querySelector('.tbtns'), $('invBtn'), $('buildHint'));
+    }
+    _avoid = top.filter(seen).map((e) => e.getBoundingClientRect());
+    _avoidLow = low.filter(seen).map((e) => e.getBoundingClientRect());
+  }
   return _avoid;
 }
 function placePrompt(pos) {
@@ -3235,6 +3348,7 @@ function placePrompt(pos) {
   x = Math.min(innerWidth - w / 2 - 8, Math.max(w / 2 + 8, x));
   y = Math.min(innerHeight - 8, Math.max(h + 8, y));
   for (const o of promptAvoid()) if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) y = o.bottom + h + 4; // 위쪽 창에 가리지 않게
+  for (const o of _avoidLow) if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) y = o.top - 4; // 아래쪽 조작 단추 위로
   const bag = $('invPanel'); // 열린 가방 밑으로 들어가면 가방 왼쪽으로 비킨다
   if (shown(bag)) { const o = bag.getBoundingClientRect(); if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) x = Math.max(w / 2 + 8, o.left - w / 2 - 6); }
   el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
@@ -3985,6 +4099,7 @@ const drill = createTraining({
     updateDunHud(); persist();
   },
 });
+if (window.ResizeObserver && $('trainHud')) new ResizeObserver(queueLayout).observe($('trainHud')); // 훈련 목표 창 크기가 바뀌면 폰 자리 다시 재기
 function enterTraining(id) {
   togglePanel('placePanel', false);
   fadeTo(() => { enterDungeon('arena', 1, { train: id }); });
@@ -5821,8 +5936,13 @@ function step(dt) {
     placePrompt(targetMark.position);
   }
   // 가방은 오른쪽 구석의 작은 목록이라 화면을 어둡게 하지 않는다
-  document.body.classList.toggle('panel-open', PANELS.some((id) => id !== 'invPanel' && panelOpen(id)));
+  const bigOpen = PANELS.some((id) => id !== 'invPanel' && panelOpen(id));
+  document.body.classList.toggle('panel-open', bigOpen);
   $('invBtn').classList.toggle('on', panelOpen('invPanel'));
+  { // 폰 자리 정리용 표시: 큰 창·미니게임·미리보기·도움말이 떠 있는지, 가방이 열렸는지 (바뀌면 자리를 다시 잰다)
+    const B = document.body; const m = bigOpen || pv.open || !$('mini').classList.contains('hidden') || !$('help').classList.contains('hidden'); const bo = panelOpen('invPanel');
+    if (m !== B.classList.contains('modal-open') || bo !== B.classList.contains('bag-open')) { B.classList.toggle('modal-open', m); B.classList.toggle('bag-open', bo); layoutHud(); }
+  }
   autoCamLock();
   if (dialogNpc && Math.hypot(dialogNpc.x - lx, dialogNpc.z - lz) > 6.5) closeDialog();
   if (panelOpen('placePanel') && placeId && (P.area !== 'city' || Math.hypot(PLACES[placeId].x - lx, PLACES[placeId].z - lz) > 6)) $('placePanel').classList.add('hidden');

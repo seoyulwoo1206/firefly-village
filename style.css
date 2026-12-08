@@ -1,4 +1,5 @@
 :root {
+  --vh: 100vh;
   --panel: #fff8ea;
   --panel-2: #f4e7cd;
   --ink: #3d2f22;
@@ -140,7 +141,7 @@ input, select {
 .tbtn.small { width: 58px; height: 58px; font-size: 1.3rem; grid-column: 1 / 3; justify-self: center; }
 
 /* 패널 */
-.side-panel { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 160px); overflow-y: auto; }
+.side-panel { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: min(400px, calc(100vw - 32px)); max-height: calc(var(--vh) - 160px); overflow-y: auto; }
 .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
 .inv-cell { background: var(--panel-2); border-radius: 12px; padding: 8px 4px; text-align: center; font-size: .72rem; border: 2px solid transparent; }
 .inv-cell .e { font-size: 1.6rem; display: block; }
@@ -421,7 +422,7 @@ body.is-touch #statBtn kbd, body.is-touch #mapBtn kbd { display: none; }
   .mini-show { font-size: 3rem; height: 70px; line-height: 70px; }
 }
 @media (max-height: 500px) {
-  .side-panel { max-height: calc(100vh - 20px); top: 6px; }
+  .side-panel { max-height: calc(var(--vh) - 20px); top: 6px; }
   .hud { width: 200px; padding: 6px 10px; }
   .hud-rank { display: none; }
   .mini-card { padding: 10px 16px; }
@@ -450,7 +451,7 @@ body.is-touch #statBtn kbd, body.is-touch #mapBtn kbd { display: none; }
   body.is-touch .touch .joy { bottom: 70px; }
   body.is-touch .prompt, body.is-touch .build-hint { bottom: 64px; }
   /* 대화창은 낮고 넓게 */
-  .dialog { bottom: 6px; padding: 8px 12px; width: min(760px, calc(100vw - 16px)); max-height: calc(100vh - 12px); overflow-y: auto; }
+  .dialog { bottom: 6px; padding: 8px 12px; width: min(760px, calc(100vw - 16px)); max-height: calc(var(--vh) - 12px); overflow-y: auto; }
   .dialog::before { display: none; }
   .d-portrait { width: 46px; height: 46px; font-size: 1.6rem; }
   .d-line { font-size: .95rem; margin: 2px 0 6px; }
@@ -510,13 +511,13 @@ body.is-touch .prompt, body.is-touch .build-hint { bottom: 62px; }
 .map-wrap:hover { transform: scale(1.04); }
 .map-zoom { position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%; background: #ffd23f; border: 2px solid #8a5a00; font-size: .8rem; pointer-events: none; }
 /* 큰 지도: 화면을 넓게 쓰고 옆에 찾기 목록 */
-#mapPanel { width: min(1020px, calc(100vw - 24px)); max-height: calc(100vh - 28px); }
+#mapPanel { width: min(1020px, calc(100vw - 24px)); max-height: calc(var(--vh) - 28px); }
 .map-cols { display: flex; gap: 12px; align-items: flex-start; }
-.map-main { flex: 1 1 auto; min-width: 0; max-width: calc(100vh - 150px); }
+.map-main { flex: 1 1 auto; min-width: 0; max-width: calc(var(--vh) - 150px); }
 #bigmap { cursor: crosshair; }
 .finder { flex: 0 0 290px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .finder input { width: 100%; font-weight: 700; }
-.finder-list { display: flex; flex-wrap: wrap; gap: 5px; align-content: flex-start; max-height: calc(100vh - 190px); overflow-y: auto; padding-right: 2px; }
+.finder-list { display: flex; flex-wrap: wrap; gap: 5px; align-content: flex-start; max-height: calc(var(--vh) - 190px); overflow-y: auto; padding-right: 2px; }
 .fcat { flex: 0 0 100%; font-size: .74rem; font-weight: 900; color: var(--muted); margin-top: 5px; }
 .fchip { background: #fff8e8; color: var(--ink); border: 2px solid var(--line); border-radius: 99px; padding: 3px 9px; font-size: .8rem; font-weight: 700; box-shadow: none; display: inline-flex; gap: 5px; align-items: center; }
 .fchip small { color: var(--muted); font-size: .68rem; font-weight: 700; }
@@ -532,11 +533,11 @@ body.is-touch .prompt, body.is-touch .build-hint { bottom: 62px; }
   .finder-list { max-height: 132px; }
 }
 @media (max-height: 500px) {
-  #mapPanel { max-height: calc(100vh - 12px); }
-  .map-main { max-width: calc(100vh - 78px); }
+  #mapPanel { max-height: calc(var(--vh) - 12px); }
+  .map-main { max-width: calc(var(--vh) - 78px); }
   .map-main .hint { display: none; }
   .finder { flex-basis: 250px; }
-  .finder-list { max-height: calc(100vh - 118px); }
+  .finder-list { max-height: calc(var(--vh) - 118px); }
 }
 /* 물건 설명: 칸마다 쓰임새 꼬리표, 올리면 자세한 설명 */
 .slot .tag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: .56rem; font-weight: 900; line-height: 1; padding: 2px 5px; border-radius: 99px; white-space: nowrap; border: 1.5px solid rgba(0,0,0,.35); pointer-events: none; }
@@ -709,7 +710,7 @@ body.is-touch .prompt, body.is-touch .build-hint { bottom: 18px; }
 body.is-touch .keys-touch { display: grid; }
 .help-touch, body.is-touch .help-keys { display: none; }
 body.is-touch .help-touch { display: block; }
-#settings { max-height: calc(100vh - 24px); overflow-y: auto; }
+#settings { max-height: calc(var(--vh) - 24px); overflow-y: auto; }
 
 /* ---- v3.6: 지금 위치는 화면 위에 띄우지 않고 지도에만 ---- */
 .map-here { margin-left: auto; margin-right: 10px; background: rgba(0,0,0,.25); color: #fff; font-weight: 800; font-size: .86rem; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
@@ -734,7 +735,7 @@ body.is-touch .prompt, body.is-touch .build-hint { bottom: 58px; }
   body.is-touch .bottom { justify-content: flex-start; padding-left: 126px; bottom: 16px; }
 }
 /* 가방: 오른쪽 아래 구석에 뜨는 작은 목록 */
-#invPanel.bag-panel { top: auto; left: auto; right: 12px; bottom: 12px; transform: none; width: min(292px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 286px)); min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 10px 10px; border-width: 3px; border-radius: 16px; z-index: 20; }
+#invPanel.bag-panel { top: auto; left: auto; right: 12px; bottom: 12px; transform: none; width: min(292px, calc(100vw - 24px)); max-height: min(560px, calc(var(--vh) - 286px)); min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 10px 10px; border-width: 3px; border-radius: 16px; z-index: 20; }
 #invPanel.bag-panel .panel-head { position: static; margin: 0 -10px 8px; padding: 7px 10px 7px 12px; border-radius: 12px 12px 0 0; flex: none; }
 #invPanel.bag-panel .panel-head h2 { font-size: 1rem; }
 #invPanel.bag-panel .panel-head .x { padding: 2px 9px; font-size: .85rem; }
@@ -754,12 +755,12 @@ body.is-touch .prompt, body.is-touch .build-hint { bottom: 58px; }
 .bag-panel .mbtn.on { box-shadow: 0 2px 0 #8a5a00; }
 .bag-panel .mbtn span { font-size: .62rem; }
 /* 폰: 조작 버튼 위를 덮으며 구석에 뜬다 */
-body.is-touch #invPanel.bag-panel { right: 8px; bottom: 8px; width: min(270px, calc(100vw - 16px)); max-height: calc(100vh - 56px); }
-@media (max-width: 640px) { body.is-touch #invPanel.bag-panel { max-height: min(460px, calc(100vh - 220px)); } }
+body.is-touch #invPanel.bag-panel { right: 8px; bottom: 8px; width: min(270px, calc(100vw - 16px)); max-height: calc(var(--vh) - 56px); }
+@media (max-width: 640px) { body.is-touch #invPanel.bag-panel { max-height: min(460px, calc(var(--vh) - 220px)); } }
 .bag-panel .tool-info { font-size: .64rem; gap: 3px; }
 .bag-panel .tool-info span { padding: 1px 6px; }
 /* 세로 폰: 가방 단추와 아래 줄 버튼이 보이도록 조금 띄운다 */
-@media (max-width: 640px) { body.is-touch #invPanel.bag-panel { bottom: 66px; max-height: min(460px, calc(100vh - 290px)); } }
+@media (max-width: 640px) { body.is-touch #invPanel.bag-panel { bottom: 66px; max-height: min(460px, calc(var(--vh) - 290px)); } }
 /* 가로 폰: 높이가 낮으니 도구 줄은 숨기고 메뉴는 한 줄로 */
 @media (max-height: 500px) {
   body.is-touch .bag-panel .tool-info { display: none; }
@@ -933,7 +934,7 @@ body:not(.is-touch) .hud { width: 292px; }
 
 /* ===== 건축: 미리보기 창, 목록 사진, 옮기기 (v5.1) ===== */
 .pv { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(20, 30, 50, .45); backdrop-filter: blur(2px); }
-.pv-card { width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 20px); overflow: auto; background: var(--panel); color: var(--ink); border: 3px solid var(--edge); border-radius: 22px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; box-shadow: 0 10px 0 rgba(0,0,0,.18), 0 18px 40px rgba(0,0,0,.35); animation: pvIn .22s ease-out; }
+.pv-card { width: min(380px, calc(100vw - 24px)); max-height: calc(var(--vh) - 20px); overflow: auto; background: var(--panel); color: var(--ink); border: 3px solid var(--edge); border-radius: 22px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; box-shadow: 0 10px 0 rgba(0,0,0,.18), 0 18px 40px rgba(0,0,0,.35); animation: pvIn .22s ease-out; }
 @keyframes pvIn { from { transform: scale(.9) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .pv-card h2 { margin: 0; font-size: 1.2rem; }
 .pv-view { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; border: 2px solid var(--line); background: linear-gradient(#9fd8ff 0%, #e6f7ff 70%, #fff6dc 100%); }
@@ -1000,3 +1001,60 @@ body.is-touch .build-hint button { padding: 6px 10px; font-size: .86rem; }
 @media (max-width: 640px) { .banner, body.is-touch .banner { width: 92vw; white-space: normal; font-size: 1.3rem; line-height: 1.25; } }
 body.is-touch.talking .chips { visibility: hidden; }
 .toasts.few .toast:nth-last-child(n+3) { display: none; }
+
+/* ===== v5.8: 폰 화면 겹침 정리 =====
+   폰(body.ph)에서는 js layoutHud가 자리를 전부 재서 정한다. 가로는 body.ph-land, 세로는 body.ph-port.
+   큰 창이 뜨면(body.modal-open) 뒤쪽 화면 조각을 모두 숨기고, 알림은 맨 아래 한 줄에만 띄운다. */
+@supports (height: 100dvh) { :root { --vh: 100dvh; } }
+.lane { display: contents; }
+body.ph .lane { display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; left: 8px; right: 8px; top: 0; z-index: 86; pointer-events: none; }
+body.ph .lane .banner { position: static; transform: none; animation-name: popPh; white-space: normal; width: auto; max-width: 100%; font-size: 1.3rem; line-height: 1.25; text-shadow: 0 2px 0 #8a5a00, 0 0 10px rgba(0,0,0,.85), 0 4px 14px rgba(0,0,0,.6); }
+body.ph .lane .banner.b-lv { font-size: 1.6rem; }
+body.ph .lane .banner.b-quest { font-size: 1.2rem; }
+body.ph .lane .banner small { font-size: .78rem; margin-top: 4px; padding: 3px 10px; background: rgba(18,14,30,.6); border-radius: 10px; display: block; white-space: normal; }
+@keyframes popPh { 0% { opacity: 0; transform: scale(.5); } 12% { opacity: 1; transform: scale(1.08); } 20%, 80% { transform: scale(1); opacity: 1; } 100% { opacity: 0; } }
+body.ph .lane .toasts { position: static; transform: none; width: 100%; min-width: 0; gap: 4px; }
+body.ph .toast { font-size: .8rem; padding: 4px 12px; max-width: 100%; line-height: 1.3; }
+body.ph .toasts .toast:nth-last-child(n+3) { display: none; }
+body.ph.modal-open .toasts .toast:nth-last-child(n+2) { display: none; }
+/* 큰 창·미니게임·미리보기·도움말이 떠 있을 때: 뒤에 반쯤 가려져 보이던 것들을 숨긴다 */
+body.ph.modal-open :is(.hud, .top-right, .chips, .touch, .bottom, #dunHud, #bossBar, #trainHud, #comboHud, #prompt, #buildHint) { visibility: hidden !important; }
+body.ph .side-panel:not(.bag-panel) { top: 6px; width: min(600px, calc(100vw - 16px)); max-height: calc(var(--vh) - 52px); }
+body.ph-port .side-panel:not(.bag-panel) { max-height: calc(var(--vh) - 70px); }
+body.ph #mapPanel { width: min(1020px, calc(100vw - 16px)); }
+body.ph-land .map-main { max-width: calc(var(--vh) - 118px); }
+body.ph-land .finder-list { max-height: calc(var(--vh) - 158px); }
+body.ph .help-card { z-index: 75; max-height: calc(var(--vh) - 16px); overflow-y: auto; padding: 14px 16px; }
+body.ph .pv-card { max-height: calc(var(--vh) - 56px); }
+/* 대화 중: 상태 창만 남기고 지도·미션·칩은 숨긴다. 대화창은 남은 자리 안에서만 커지고 넘치면 안에서 스크롤 */
+body.ph.talking :is(.top-right, .chips, #dunHud, #bossBar, #trainHud, #comboHud, #buildHint) { visibility: hidden !important; }
+body.ph .dialog { overflow-y: auto; overscroll-behavior: contain; z-index: 64; }
+body.ph .dialog::before { display: none; }
+body.ph-land .dialog { transform: none; width: auto; }
+/* 가방이 열려 있을 때: 가방이 덮는 조작 단추는 숨긴다 (반쯤 가려져 보이지 않게) */
+body.ph.bag-open :is(.tbtns, #comboHud) { visibility: hidden; }
+body.ph-land.bag-open .map-wrap { visibility: hidden; }
+body.ph-port.bag-open #quests { visibility: hidden; }
+/* 화면 고정 칩은 🔒 단추 색으로 알 수 있으니 터치 화면에서는 뺀다 */
+body.is-touch .cam-badge { display: none !important; }
+/* 가로 폰: 칩은 한 줄씩 */
+body.ph-land .chips > * { max-width: 200px; white-space: nowrap; }
+body.ph-land :is(.pin-hud, .pk-hud) span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 던전 표시: 세로 폰은 상태 창 아래 왼쪽 줄에 */
+body.ph-port .dun-hud { left: 12px; transform: none; font-size: .78rem; padding: 4px 12px; }
+body.ph .boss-bar { font-size: .86rem; }
+body.ph .combo-hud { right: 10px; top: 40%; font-size: 2rem; }
+body.ph .combo-hud[data-big="1"] { font-size: 2.3rem; } body.ph .combo-hud[data-big="2"] { font-size: 2.6rem; }
+body.ph .train-hud { top: 140px; left: 12px; }
+/* 건물 놓는 중: 가방 단추는 숨기고 안내 상자는 조이스틱과 단추 사이(좁으면 그 위)에 */
+body.ph:has(#buildHint:not(.hidden)) .bottom { visibility: hidden; }
+body.ph .build-hint { bottom: 8px; width: max-content; max-width: calc(100vw - 16px); }
+body.ph .build-hint #buildHintText { text-align: center; }
+/* 가게 줄: 설명이 길어도 값이 창 밖으로 밀려 잘리지 않게 */
+.shop-item > span:first-child { flex: 1 1 auto; min-width: 0; }
+.shop-item .txt { flex: 1 1 auto; min-width: 0; }
+.shop-item .meta { max-width: 100%; }
+.shop-item .price { flex: none; margin-left: 6px; }
+/* 배 타는 곳 창 제목 줄 (흰 글자가 밝은 바탕에 묻혀 안 보였다) */
+#ferryPanel { border-color: #1c5f9c; }
+#ferryPanel .panel-head { background: linear-gradient(#3aa0e0, #1c6fb0); }

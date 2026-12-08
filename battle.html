@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>별똥섬 대난투 · 반딧불 시</title>
-  <link rel="stylesheet" href="battle.css?v=3">
+  <link rel="stylesheet" href="battle.css?v=5">
 </head>
 <body>
   <canvas id="scene"></canvas>
   <div id="crosshair" class="crosshair hidden"></div>
   <div id="vignette" class="vignette"></div>
   <div id="hitMark" class="hit-mark">✕</div>
+  <div id="hurtDir" class="hurt-dir"><i></i></div>
 
   <!-- 로비: 이름, 공개 방 목록, 방 만들기, 코드로 들어가기 -->
   <section id="lobby" class="screen">
@@ -19,6 +20,7 @@
         <a class="back" href="./">← 반딧불 시로</a>
         <h1>☄️ 별똥섬 대난투</h1>
         <p class="sub">열기구에서 뛰어내려 무기를 줍고, 줄어드는 안개를 피해 마지막까지 살아남기!</p>
+        <p class="news">✨ 새로워졌어요 · 무기 7종마다 Q·R 스킬 · 별똥별 보급 · 통통 버섯 점프 · 네 가지 땅</p>
       </header>
       <label class="name-row">내 이름 <input id="nameInput" maxlength="10" autocomplete="off" spellcheck="false"></label>
       <div class="lobby-grid">
@@ -77,11 +79,14 @@
     </div>
     <div id="wName" class="w-name"></div>
     <div id="slots" class="slots"></div>
-    <div id="center" class="center-msg hidden"></div>
-    <div id="killPop" class="kill-pop hidden"></div>
-    <div id="announce" class="announce hidden"></div>
+    <div id="skills" class="skills hidden">
+      <div class="sk sk0"><button id="skBtn0" type="button"><span class="ic"></span><i class="cdv"></i><em></em><small>Q</small></button><b id="skName0"></b></div>
+      <div class="sk sk1"><button id="skBtn1" type="button"><span class="ic"></span><i class="cdv"></i><em></em><small>R</small></button><b id="skName1"></b></div>
+    </div>
+    <!-- 알림은 위쪽 묶음·아래쪽 묶음에 차곡차곡 쌓여서 서로 겹치지 않는다 -->
+    <div class="notices top"><div id="announce" class="announce hidden"></div><div id="center" class="center-msg hidden"></div></div>
+    <div class="notices low"><div id="killPop" class="kill-pop hidden"></div><div id="useBar" class="use-bar hidden"><span id="useText"></span><i id="useFill"></i></div></div>
     <div id="downed" class="downed hidden"></div>
-    <div id="useBar" class="use-bar hidden"><span id="useText"></span><i id="useFill"></i></div>
     <div id="pickBubble" class="pick-bubble hidden"></div>
     <button id="dropBtn" type="button" class="drop-btn hidden">🪂 뛰어내리기 <kbd>Space</kbd></button>
     <div id="spectate" class="spectate hidden">
@@ -91,7 +96,7 @@
       <button id="specLeave" type="button" class="ghost">방으로</button>
     </div>
     <button id="menuBtn" type="button" class="menu-btn" title="나가기">☰</button>
-    <div id="keysHelp" class="keys-help">WASD 이동 · Shift 달리기 · Space 점프 · 클릭/F 공격(누르고 있으면 연속) · Q 구르기 · E 줍기 · 1~3 무기 · 4~6 회복 · M 지도 · C 화면 고정</div>
+    <div id="keysHelp" class="keys-help"></div>
     <!-- 폰 조작 -->
     <div id="touch" class="touch hidden">
       <div id="joy" class="joy"><i id="joyKnob"></i></div>
@@ -124,6 +129,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/battle/game.js?v=5"></script>
+  <script type="module" src="js/battle/game.js?v=7"></script>
 </body>
 </html>

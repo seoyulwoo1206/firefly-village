@@ -11,11 +11,13 @@ function M(color, o = {}) {
 const mesh = (geo, material, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.castShadow = true; return m; };
 const cyl = (r1, r2, h, seg = 10) => new THREE.CylinderGeometry(r1, r2, h, seg);
 
-// 등급별 색: 쇠/나무 → 푸른 빛 → 금빛
+// 등급별 색: 쇠/나무 → 초록 → 푸른 빛 → 보랏빛 → 금빛
 const TIER = [
   { metal: '#cfd6de', glow: '#000000', gi: 0, wood: '#8b5a2b', trim: '#9aa3ad' },
+  { metal: '#d9f2d4', glow: '#3fbf4a', gi: 0.55, wood: '#6b5a2b', trim: '#6fd46a' },
   { metal: '#bfe3ff', glow: '#2f9bff', gi: 0.9, wood: '#5a4a7a', trim: '#4aa8ff' },
-  { metal: '#fff0b0', glow: '#ffb400', gi: 1.3, wood: '#6b3d1e', trim: '#ffc23d' },
+  { metal: '#e6d2ff', glow: '#9a4dff', gi: 1.15, wood: '#3d2f5a', trim: '#c07bff' },
+  { metal: '#fff0b0', glow: '#ffb400', gi: 1.4, wood: '#6b3d1e', trim: '#ffc23d' },
 ];
 
 function sword(t) {
@@ -33,7 +35,7 @@ function hammer(t) {
   const g = new THREE.Group();
   g.add(mesh(cyl(0.035, 0.045, 1.05), M(t.wood), 0, 0.3, 0));
   g.add(mesh(cyl(0.05, 0.05, 0.16), M('#3a2a1a'), 0, -0.1, 0));
-  const head = mesh(cyl(0.19, 0.19, 0.5, 14), M(t.metal === '#cfd6de' ? '#8f949c' : t.metal, { m: 0.25, r: 0.35, e: t.glow, ei: t.gi * 0.5 }), 0, 0.82, 0); head.rotation.z = Math.PI / 2; g.add(head);
+  const head = mesh(cyl(0.19, 0.19, 0.5, 14), M(t === TIER[0] ? '#8f949c' : t.metal, { m: 0.25, r: 0.35, e: t.glow, ei: t.gi * 0.5 }), 0, 0.82, 0); head.rotation.z = Math.PI / 2; g.add(head);
   for (const x of [-0.22, 0.22]) { const band = mesh(cyl(0.205, 0.205, 0.07, 14), M(t.trim, { m: 0.25, r: 0.3, e: t.glow, ei: t.gi }), x, 0.82, 0); band.rotation.z = Math.PI / 2; g.add(band); }
   return g;
 }
@@ -50,9 +52,51 @@ function staff(t) {
   const g = new THREE.Group();
   g.add(mesh(cyl(0.03, 0.045, 1.35), M(t.wood), 0, 0.35, 0));
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const claw = mesh(new THREE.ConeGeometry(0.035, 0.26, 6), M(t.trim, { m: 0.25, r: 0.3 }), Math.cos(a) * 0.1, 1.1, Math.sin(a) * 0.1); claw.rotation.set(Math.sin(a) * -0.5, 0, Math.cos(a) * 0.5); g.add(claw); }
-  const cols = ['#ff8a2a', '#ff5a1a', '#ffd23f'];
-  const orb = mesh(new THREE.SphereGeometry(0.13, 14, 10), M(cols[TIER.indexOf(t)], { e: cols[TIER.indexOf(t)], ei: 2.4 }), 0, 1.16, 0); orb.castShadow = false; g.add(orb);
+  const col = ['#ff8a2a', '#ff7a2a', '#ff5a1a', '#ff4a6a', '#ffd23f'][TIER.indexOf(t)];
+  const orb = mesh(new THREE.SphereGeometry(0.13, 14, 10), M(col, { e: col, ei: 2.4 }), 0, 1.16, 0); orb.castShadow = false; g.add(orb);
   g.userData.orb = orb;
+  return g;
+}
+function frost(t) {
+  const g = new THREE.Group();
+  g.add(mesh(cyl(0.03, 0.04, 1.3), M('#dfe9f2', { m: 0.2, r: 0.35 }), 0, 0.33, 0));
+  g.add(mesh(cyl(0.05, 0.05, 0.1), M(t.trim, { m: 0.25, r: 0.3, e: t.glow, ei: t.gi }), 0, 0.95, 0));
+  const ice = M('#bdf2ff', { e: '#39c8ff', ei: 1.8, r: 0.15, t: 0.9 });
+  const big = mesh(new THREE.OctahedronGeometry(0.17, 0), ice, 0, 1.2, 0); big.scale.y = 1.7; big.castShadow = false; g.add(big);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const sh = mesh(new THREE.OctahedronGeometry(0.07, 0), ice, Math.cos(a) * 0.17, 1.08, Math.sin(a) * 0.17); sh.scale.y = 1.8; sh.castShadow = false; g.add(sh); }
+  return g;
+}
+function dagger(t) {
+  // 쌍단검: 손에 든 하나 + 옆에 겹쳐 든 하나
+  const g = new THREE.Group();
+  const one = (x, tilt) => {
+    const d = new THREE.Group();
+    d.add(mesh(cyl(0.03, 0.035, 0.22), M(t.wood)));
+    d.add(mesh(new THREE.BoxGeometry(0.2, 0.04, 0.07), M(t.trim, { m: 0.25, r: 0.3 }), 0, 0.12, 0));
+    const blade = M(t.metal, { m: 0.25, r: 0.2, e: t.glow, ei: t.gi });
+    d.add(mesh(new THREE.BoxGeometry(0.085, 0.4, 0.024), blade, 0, 0.34, 0));
+    const tip = mesh(new THREE.ConeGeometry(0.06, 0.16, 4), blade, 0, 0.62, 0); tip.rotation.y = Math.PI / 4; tip.scale.z = 0.26; d.add(tip);
+    d.position.x = x; d.rotation.z = tilt; return d;
+  };
+  g.add(one(0, 0), one(0.16, -0.5));
+  return g;
+}
+function spear(t) {
+  const g = new THREE.Group();
+  g.add(mesh(cyl(0.028, 0.032, 2.0), M(t.wood), 0, 0.55, 0));
+  g.add(mesh(cyl(0.05, 0.05, 0.1), M(t.trim, { m: 0.25, r: 0.3, e: t.glow, ei: t.gi }), 0, 1.5, 0));
+  const blade = M(t.metal, { m: 0.25, r: 0.2, e: t.glow, ei: t.gi });
+  const head = mesh(new THREE.ConeGeometry(0.1, 0.46, 4), blade, 0, 1.78, 0); head.rotation.y = Math.PI / 4; head.scale.z = 0.4; g.add(head);
+  for (const s of [-1, 1]) { const wing = mesh(new THREE.ConeGeometry(0.05, 0.22, 4), blade, s * 0.1, 1.6, 0); wing.rotation.z = s * -0.6; wing.scale.z = 0.4; g.add(wing); }
+  g.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), M(t.trim, { m: 0.25, r: 0.3 }), 0, -0.46, 0));
+  return g;
+}
+function bomb() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.SphereGeometry(0.24, 14, 10), M('#2b2f3a', { m: 0.3, r: 0.35 }), 0, 0.26, 0));
+  g.add(mesh(cyl(0.07, 0.08, 0.1), M('#8a8f9a', { m: 0.3, r: 0.4 }), 0, 0.52, 0));
+  const spark = mesh(new THREE.SphereGeometry(0.06, 8, 6), M('#ffd23f', { e: '#ff8a2a', ei: 2.5 }), 0.04, 0.66, 0); spark.castShadow = false; g.add(spark);
+  const band = mesh(new THREE.TorusGeometry(0.24, 0.02, 6, 20), M('#ff6a4a', { e: '#ff3a1a', ei: 0.8 }), 0, 0.26, 0); band.rotation.x = Math.PI / 2; g.add(band);
   return g;
 }
 function bandage() {
@@ -71,9 +115,10 @@ function flask(color, big) {
   return g;
 }
 
-const MAKERS = { sword, hammer, bow, staff };
+const MAKERS = { sword, hammer, bow, staff, frost, dagger, spear };
 export function weaponModel(w, r = 0) { return MAKERS[w] ? MAKERS[w](TIER[r] ?? TIER[0]) : new THREE.Group(); }
+export const bombModel = bomb;
 export function itemModel(it) {
   if (it.k === 'w') { const m = weaponModel(it.w, it.r); return m; }
-  return it.u === 'bandage' ? bandage() : flask(it.u === 'potion' ? '#ff4d6d' : '#3fb8ff', it.u === 'shield');
+  return it.u === 'bomb' ? bomb() : it.u === 'bandage' ? bandage() : flask(it.u === 'potion' ? '#ff4d6d' : '#3fb8ff', it.u === 'shield');
 }

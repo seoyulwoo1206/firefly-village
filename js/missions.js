@@ -2,7 +2,7 @@
 // "목표"(OBJ) 하나를 길드 의뢰 · 이웃의 부탁 · 오늘의 이야기가 같이 쓴다.
 // 목표는 { type, target, need } 이고, 게임에서 일이 일어날 때마다 questEvent(type, target, 개수)로 센다.
 // 이 파일에는 three.js도 화면도 없다. 무엇을 시킬지 고르는 일만 한다.
-import { RESIDENTS, NPC_QUEST_ITEMS, ICON } from './data.js?v=5.7';
+import { RESIDENTS, NPC_QUEST_ITEMS, ICON } from './data.js?v=5.8';
 
 const MON = { slime: ['🫧', '슬라임', 1], bat: ['🦇', '박쥐', 1], spider: ['🕷️', '거미', 1], shroom: ['🍄', '버섯돌이', 3], beetle: ['🪲', '뿔딱정벌레', 4], wisp: ['👻', '도깨비불', 9] };
 

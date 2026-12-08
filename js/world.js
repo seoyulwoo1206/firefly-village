@@ -29,6 +29,13 @@ export const BLOCKS = [
 // 내 집터: 여기와 도시 바깥에만 건물을 지을 수 있다
 export const LOT = { x1: 27.5, x2: 44.5, z1: 4.5, z2: 22.5 };
 export const PIER = { x1: 17.6, x2: 22.4, z1: 107, z2: 133, y: 0.5 };
+// v5.8 큰 섬 항구: 남쪽(PIER) 말고도 동·서·북쪽에 배 타는 곳이 있다. dock은 나무 부두, boat는 배가 서는 곳(yaw는 바다 쪽), land는 내리면 서는 곳
+export const HARBORS = [
+  { id: 'main', main: true, name: '반딧불 항구', side: '남쪽', emoji: '⚓', dock: PIER, boat: { x: 15.9, z: 124, yaw: 0 }, land: { x: 18.8, z: 124 }, sign: { x: 20, z: 108 } },
+  { id: 'main_e', main: true, name: '동쪽 항구', side: '동쪽', emoji: '⚓', dock: { x1: 105, x2: 131, z1: 25.6, z2: 30.4 }, boat: { x: 121.5, z: 32.1, yaw: Math.PI / 2 }, land: { x: 121.5, z: 29.2 }, sign: { x: 106.5, z: 28 } },
+  { id: 'main_w', main: true, name: '서쪽 항구', side: '서쪽', emoji: '⚓', dock: { x1: -134, x2: -108, z1: -2.4, z2: 2.4 }, boat: { x: -124.5, z: 4.1, yaw: -Math.PI / 2 }, land: { x: -124.5, z: 1.2 }, sign: { x: -109.5, z: 0 } },
+  { id: 'main_n', main: true, name: '북쪽 항구', side: '북쪽', emoji: '⚓', dock: { x1: 25.6, x2: 30.4, z1: -131, z2: -105 }, boat: { x: 23.9, z: -121.5, yaw: Math.PI }, land: { x: 26.8, z: -121.5 }, sign: { x: 28, z: -106.5 } },
+];
 // 던전 입구 (rot: 입구가 열린 방향)
 export const GATES = {
   moss: { x: 0, z: -68, rot: 0 },
@@ -48,6 +55,10 @@ export const TRAILS = [
   [[24.5, 50], [36, 54]],
   [[-48, 0], [-70, 2], [-92, -4]],
   [[-48, 26], [-60, 40]],
+  // v5.8 새 항구로 가는 길: 동쪽(광산 언덕 남쪽으로 돌아서), 서쪽(숲길 끝에서 바닷가까지), 북쪽(산을 가르는 고갯길)
+  [[66, -2], [80, 16], [96, 27], [106, 28]],
+  [[-92, -4], [-103, -1], [-109, 0]],
+  [[0, -46], [16, -60], [28, -78], [28, -106]],
 ];
 const PARK_RING = POND.r + 4.5;
 export function trailDist(x, z) {
@@ -97,7 +108,9 @@ const inPlaza = (x, z) => x * x + z * z < PLAZA_R * PLAZA_R;
 // dock: 걸어 다니는 나무 부두, boat: 배가 서는 곳(yaw는 바다 쪽), land: 내리면 서는 곳
 const SEA_FLOOR = -3.2;
 export const DOCK_Y = 0.5;
-export const HARBOR = { id: 'main', name: '반딧불 항구', emoji: '⚓', boat: { x: 15.9, z: 124, yaw: 0 }, land: { x: 18.8, z: 124 } };
+export const HARBOR = HARBORS[0]; // 남쪽 항구 (처음부터 있던 곳)
+// 가장 가까운 큰 섬 항구
+export function nearestHarbor(x, z) { let best = HARBOR; let bd = 1e9; for (const H of HARBORS) { const d = Math.hypot(H.land.x - x, H.land.z - z); if (d < bd) { bd = d; best = H; } } return best; }
 export const ISLANDS = [
   {
     id: 'shroom', name: '방울버섯 섬', emoji: '🍄', lv: 6, stars: 2, x: -88, z: 212, r: 62, seed: 1.7, base: 1.1,
@@ -150,7 +163,7 @@ for (const I of ISLANDS) {
   if (I.id === 'dune') I.oasis = { x: 160, z: 192, r: 6.5 };
   if (I.id === 'shroom') I.oasis = { x: -82, z: 228, r: 4.5 };
 }
-export const ALL_DOCKS = [HARBOR, ...ISLANDS];
+export const ALL_DOCKS = [...HARBORS, ...ISLANDS];
 const rectDist = (x, z, r) => Math.hypot(Math.max(r.x1 - x, 0, x - r.x2), Math.max(r.z1 - z, 0, z - r.z2));
 // 어느 땅에 있는지: 'main' 또는 섬 id
 export function landOf(x, z) {
@@ -159,7 +172,7 @@ export function landOf(x, z) {
 }
 export const islandById = (id) => ISLANDS.find((I) => I.id === id) ?? null;
 export function onDock(x, z) {
-  if (inRect(x, z, PIER)) return true;
+  for (const H of HARBORS) if (inRect(x, z, H.dock)) return true;
   for (const I of ISLANDS) if (inRect(x, z, I.dock)) return true;
   return false;
 }

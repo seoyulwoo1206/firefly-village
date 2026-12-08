@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.7';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.8';
 
 // ================= 주민 =================
 // sched: [시각, 종류, 대상, 동작]  종류: home | work | spot | loop
@@ -374,7 +374,7 @@ export const QUESTS = [
   { id: 'friends', title: '이웃 6명과 친해지기', desc: '친밀도 ♥♥ 이상 (대화·선물·부탁)', type: 'friends', need: 6, reward: { coins: 60, xp: 100 } },
   { id: 'frost', title: '서리 굴의 여왕거미 물리치기', desc: '북서쪽 산 서리 굴 (Lv 9부터)', type: 'kill', target: 'spider:queen', need: 1, reward: { coins: 200, xp: 320 }, goal: 'gate:frost' },
   { id: 'light', title: '그림자 등대의 유령 물리치기', desc: '남쪽 바닷가 등대 (Lv 12부터)', type: 'kill', target: 'wisp:keeper', need: 1, reward: { coins: 300, xp: 500 }, goal: 'gate:light' },
-  { id: 'isles', title: '배 타고 새 섬 3곳 가 보기', desc: '남쪽 ⚓ 반딧불 항구에서 배를 타요', type: 'island', need: 3, reward: { coins: 60, xp: 120 } },
+  { id: 'isles', title: '배 타고 새 섬 3곳 가 보기', desc: '가까운 ⚓ 항구(동·서·남·북)에서 배를 타요', type: 'island', need: 3, reward: { coins: 60, xp: 120 } },
   { id: 'isletreasure', title: '섬 보물 상자 하나 열기', desc: '버섯 위·유적 꼭대기·바람개비 위에 있어요', type: 'isleChest', need: 1, reward: { coins: 40, xp: 80 } },
   { id: 'villa', title: '무인도에 내 별장 짓기', desc: '⚓ 항구에서 🏝️ 파도소리 무인도로 가서 별장 터에서 E', type: 'villa', need: 1, reward: { coins: 60, xp: 120 } },
   { id: 'villa3', title: '별장을 이층으로 키우기', desc: '별장 문 앞에서 E → 재료와 ✨로 한 단계씩', type: 'villa', need: 3, reward: { coins: 150, xp: 260 } },

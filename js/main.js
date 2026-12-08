@@ -3778,16 +3778,10 @@ function landHit(n, stop, sh, fov, sound) {
   P.hits = (P.hits ?? 0) + n; P.hitChainT = 1.6;
   if (P.hits >= 2) { const c = $('comboHud'); c.textContent = `${P.hits}`; c.dataset.big = P.hits >= 10 ? '2' : P.hits >= 5 ? '1' : ''; c.classList.remove('hidden', 'pop'); void c.offsetWidth; c.classList.add('pop'); }
 }
-// 가까운 적 쪽으로 살짝 미끄러져 들어간다 (붕붕 헛스윙 방지)
-function lungeTo(maxStep, t = 0.09) {
+// 가까운 적 쪽으로 몸만 돌린다. v5.12: 예전에는 칠 때마다 앞으로 미끄러졌는데, 캐릭터가 제멋대로 밀려서 없앴다 (제자리에서 벤다)
+function faceTarget() {
   const tg = nearestMonster(5);
-  let step = maxStep * 0.35;
-  if (tg) {
-    const to = toLocal(tg); const d = to.length();
-    P.facing = Math.atan2(to.x, to.z);
-    step = Math.max(0, Math.min(maxStep, d - tg.userData.radius * 0.6 - 1.4));
-  }
-  if (step > 0.05) P.lunge = { vx: Math.sin(P.facing) * step / t, vz: Math.cos(P.facing) * step / t, t };
+  if (tg) { const to = toLocal(tg); if (to.lengthSq() > 0.0001) P.facing = Math.atan2(to.x, to.z); }
 }
 function attack() {
   if (!canAct() || P.ride) return;
@@ -3811,7 +3805,7 @@ function attack() {
   P.comboT = C.cd + 0.55;
   P.attackCd = C.cd;
   u.swing = 1; u.swingKind = C.swing; u.swingSpd = C.spd;
-  lungeTo(P.combo === 3 ? 2.2 : 1.4);
+  faceTarget();
   sfx.swing(P.combo);
   slashFx(col, save.tools.sword >= 2 || P.combo === 3, false, C.style);
   if (P.combo === 3) { ringFx(player.position.clone().add(new THREE.Vector3(Math.sin(P.facing) * 1.6, 0, Math.cos(P.facing) * 1.6)), col, 3.4); burst(player.position.clone().add(new THREE.Vector3(Math.sin(P.facing) * 1.8, 0.3, Math.cos(P.facing) * 1.8)), '#d8c9a8', 10, 4); }

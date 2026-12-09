@@ -1019,3 +1019,44 @@ body.panel-open .boost-bar, body.modal-open .boost-bar { display: none; }
 
 /* v5.10 잠수: ⬆ 말풍선을 꾹 누르는 동안 차오르는 막대 */
 .prompt.quiet.holdfill { opacity: 1; background: linear-gradient(90deg, #2f9fe8 var(--hold, 0%), rgba(18,14,30,.82) var(--hold, 0%)); border-color: #bfe8ff; }
+
+/* ===== v5.19 우정 보상: 대화창의 하트 단계와 보상 ===== */
+.bond-chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px 1px 6px; margin-left: 4px; border-radius: 999px; border: 2px solid #e58aa0; background: #fff0f3; box-shadow: none; cursor: pointer; vertical-align: middle; }
+.bond-chip:hover { background: #ffe0e7; }
+.bond-chip .tier { font-size: .78rem; font-weight: 900; color: #a8173c; }
+.bond-chip.t0 { border-color: var(--line); background: #fff; }
+.bond-chip.t0 .tier { color: var(--muted); font-weight: 700; }
+.bond-next { display: block; width: fit-content; max-width: 100%; margin: 3px 0 0; padding: 1px 8px; border: 0; border-radius: 8px; background: #fff6d8; color: #6b4b00; font-size: .78rem; font-weight: 700; box-shadow: none; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bond-next:hover { background: #ffecb0; }
+.bond-card { margin: 6px 0 2px; padding: 6px 8px; border-radius: 12px; border: 2px solid #e58aa0; background: #fffafb; display: grid; gap: 3px; }
+.bond-card.hidden { display: none; }
+.bond-row { display: grid; grid-template-columns: 5.2em 6.4em 1fr auto; gap: 6px; align-items: center; font-size: .8rem; padding: 3px 4px; border-radius: 8px; color: #8a8094; }
+.bond-row .bh { color: #d9c2c9; letter-spacing: 1px; }
+.bond-row b { font-weight: 900; }
+.bond-row i { font-style: normal; font-weight: 800; white-space: nowrap; }
+.bond-row.on { color: #2a1a3a; background: #ffeef2; }
+.bond-row.on .bh { color: #e0244a; }
+.bond-row.on i { color: #1d7a2c; }
+.bond-row.next { color: #4a3000; background: #fff3c4; }
+.bond-row.next .bh { color: #e58aa0; }
+.bond-tip { margin: 2px 4px 0; font-size: .72rem; color: var(--muted); }
+.chip.special { background: #fff3c4; border-color: #c99400; color: #6b4b00; font-weight: 900; }
+.chip.special:hover { background: #ffe58a; }
+.d-quest.special { background: #ffe9a8; border: 2px solid #e0a800; }
+.shop-item .price .was { color: #b0a08a; font-weight: 600; font-size: .82em; margin-right: 6px; }
+.place-sub .bond-perk { background: #ffe0e7; color: #a8173c; border-radius: 999px; padding: 1px 9px; font-weight: 900; }
+.place-sub .bond-hint { color: #b0789a; font-weight: 600; font-size: .8rem; }
+.bond-fold .bond-line { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px dashed var(--line); border-radius: 0; box-shadow: none; padding: 5px 2px; font-size: .86rem; color: var(--ink); }
+.bond-fold .bond-line:hover { background: #fff3c4; }
+.bond-fold .bond-line i { font-style: normal; font-weight: 800; color: #a8173c; font-size: .8rem; }
+.bond-fold .bond-line small { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; }
+.bond-fold .tags .keep { background: #fff0f3; border-color: #e58aa0; }
+@media (max-width: 720px) {
+  .bond-row { grid-template-columns: 5.6em 1fr auto; }
+  .bond-row b { display: none; }
+}
+@media (max-width: 720px), (max-height: 500px) {
+  .dialog.bond-open .d-line, .dialog.bond-open .d-choices, .dialog.bond-open .d-quest, .dialog.bond-open .bond-next { display: none; }
+  .bond-card { margin-bottom: 8px; }
+}
+@media (max-height: 500px) { .bond-tip { display: none; } }

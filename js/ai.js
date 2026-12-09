@@ -1,8 +1,8 @@
 // Claude API 연결 부분. 키는 사용자가 넣은 것만 쓰고, 이 파일에는 어떤 키도 없다.
 // 키가 없으면 mock* 함수가 대신 답한다(체험 모드).
 import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.10';
-import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.18';
-import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.18';
+import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.19';
+import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.19';
 
 const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
 도시에는 시청, 도토리 은행, 모험가 길드, 부엉이 도서관, 우체국, 튼튼 체육관, 검바람 도장, 쿵쿵 대장간, 옷가게 "실과 바늘", 달그락 식당, 포리 빵집, 토토 상회가 있고, 남쪽엔 달맞이 공원과 연못, 서쪽엔 속삭임 숲과 새벽 농장, 동쪽엔 돌무지 언덕, 남쪽 끝엔 모래톱 해변과 등대가 있다.
@@ -33,6 +33,8 @@ ${GUIDE}
   · "부탁 거절함": 괜찮다고 가볍게 넘겨. 새 부탁은 주지 마.
   · "부탁 끝냄": 플레이어가 부탁한 일을 방금 끝냈고(물건을 건넸거나, 해 달라던 일을 하고 왔거나, 잃어버린 물건을 찾아 줬어) 보상도 받았어. 진심으로 고마워하고 어땠는지 한마디 물어봐도 좋아. 새 부탁은 주지 마.
   · "전달받음": 플레이어가 다른 이웃이 보낸 물건을 방금 너에게 건네줬어. 반가워하고 보낸 이웃 이야기를 한마디 해. 새 부탁은 주지 마.
+  · "특별 부탁": 아주 친한 플레이어에게만 하는 특별한 부탁이야. [플레이어가 한 말]에 적힌 일을, 네 사정에 맞게 왜 필요한지 곁들여 1~2문장으로 부탁해. 일의 내용과 숫자는 바꾸지 말고, 답례도 적힌 대로만 말해. quest는 active false로 둬(게임이 처리해).
+- 친밀도가 오를수록 더 허물없이 대해. 친밀도 3부터 친구, 5부터 친한 친구, 7부터 단짝, 9부터 둘도 없는 사이야. [플레이어가 한 말]에 네가 오늘의 선물을 건넸다고 적혀 있으면 그 선물 이야기를 한마디 해.
 - choices: 플레이어가 고를 대답 3개. 각각 12자 이내의 아주 짧은 말. 하나는 장난스럽게. 하나는 대화를 끝내는 인사(예: "또 올게요!").
 - friendship_delta: 이번 대화로 친밀도가 얼마나 변했는지 -1~2.
 - quest: 부탁은 "제안"이야. 플레이어가 수락해야 할 일이 돼. 줄 때는 line에서 무엇을 해 달라는지 분명히 말하고, kind·target·thing·item·qty를 그 말과 똑같이 맞춰. 부탁이 없으면 active false, kind "", item "", target "", thing "", 나머지 0.
@@ -132,7 +134,7 @@ async function callClaude({ apiKey, model, system, schema, userText, effort = 'l
   try { return JSON.parse(text); } catch { throw new GameAIError('Claude의 답을 읽지 못했어요. 다시 해 주세요.'); }
 }
 
-const INTENT_TEXT = { quest: '부탁 받기', where: '길 묻기', tip: '조언 듣기', accept: '부탁 수락함', decline: '부탁 거절함', handin: '부탁 끝냄', delivered: '전달받음' };
+const INTENT_TEXT = { quest: '부탁 받기', where: '길 묻기', tip: '조언 듣기', accept: '부탁 수락함', decline: '부탁 거절함', handin: '부탁 끝냄', delivered: '전달받음', special: '특별 부탁' };
 
 // intent: 플레이어가 누른 빠른 질문(없으면 그냥 대화). places: 안내할 수 있는 곳 이름들
 export async function npcTalk({ apiKey, model, npc, player, message, intent = '', places = [], ctx = { lv: 1, sea: false, night: false } }) {
@@ -243,6 +245,10 @@ function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, 
   if (intent === 'accept' && q) return out(`고마워! ${how()}`, { friendship_delta: 1, guide_to: fetch ? go(src(q.item)?.go) : '', choices: ['금방 다녀올게요', '조언 좀 해 줘요', '또 올게요!'] });
   if (q && q.ready && (message.startsWith('(') || /부탁|가져|여기|모았|구했|했어|찾았/.test(message))) return out(fetch ? `오! ${q.item} 다 구해 왔구나? 얼른 보여 줘!` : '오! 벌써 다 하고 온 거야? 얼른 얘기해 줘!', { choices: ['조언 좀 해 줘요', '또 올게요!'] });
   if (intent === 'decline') return out(pick(['괜찮아, 바쁠 때도 있지. 다음에 부탁할게!', '그래그래, 마음 쓰지 마!']));
+  // v5.19 친한 친구에게만 하는 특별 부탁 (무엇을 시킬지는 게임이 정해서 ctx.special로 준다)
+  if (intent === 'special' && ctx.special) return out(pick([`너니까 믿고 부탁하는 건데... ${ctx.special}, 해 줄 수 있을까? 답례는 톡톡히 할게!`, `이건 아무한테나 못 맡기는 일이야. ${ctx.special}! 너라면 할 수 있지?`, `마침 너를 기다렸어. ${ctx.special}, 부탁해도 될까? 특별한 답례를 준비해 뒀어.`]), { choices: [] });
+  // 친구가 되면 그날 처음 만났을 때 선물을 준다
+  if (ctx.gave && message.startsWith('(')) return out(pick([`왔구나! 자, 오늘은 ${ctx.gave} 챙겨 뒀어. 받아!`, `마침 잘 왔어. ${ctx.gave}, 너 주려고 남겨 뒀지!`, `우리 사이에 이 정도는 해야지. ${ctx.gave} 가져가!`]), { friendship_delta: 1 });
 
   // 부탁을 받고 싶다
   if (intent === 'quest' || /부탁|도와|도울|도움|심부름|시킬|할 일|필요한 거/.test(message)) {

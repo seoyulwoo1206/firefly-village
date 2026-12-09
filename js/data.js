@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.18';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.19';
 
 // ================= 주민 =================
 // sched: [시각, 종류, 대상, 동작]  종류: home | work | spot | loop
@@ -242,6 +242,17 @@ export const WEARS = [
   { id: 'cape_navy', slot: 'back', kind: 'cape', color: '#2a2f6a', name: '남색 망토', icon: '🦸', price: 70 },
   { id: 'bear', slot: 'back', kind: 'bear', name: '곰돌이 가방', icon: '🧸', price: 50 },
   { id: 'wings', slot: 'back', kind: 'wings', name: '반딧불 날개', icon: '🧚', price: 150 },
+  // v5.19 단짝(♥4)이 된 주민만 주는 전용 꾸미기. bond: 주는 주민
+  ...[
+    ['pori', 'hat', 'beanie', '#f6e6c8', '포리의 털실 모자', '🧶'], ['ben', 'hat', 'cap', '#8a5a2b', '목수 벤의 작업 모자', '🧢'], ['lumi', 'back', 'wings', '#d9b8ff', '루미의 보랏빛 날개', '🧚'],
+    ['toto', 'neck', 'bow', '#e8b93a', '상인의 금빛 나비넥타이', '🎀'], ['momo', 'neck', 'sash', '#ffd23f', '명예 시민 어깨띠', '🎗️'], ['daram', 'neck', 'lamp', '#ffb02e', '황금 도토리 목걸이', '🌰'],
+    ['bogeul', 'hat', 'chef', '#ffffff', '보글의 요리사 모자', '👨‍🍳'], ['kung', 'back', 'cape', '#a3402a', '대장장이의 불꽃 망토', '🔥'], ['silbi', 'hat', 'ribbon', '#ff8fc0', '실비의 분홍 리본', '🎀'],
+    ['teun', 'neck', 'sash', '#ff7a2f', '챔피언 어깨띠', '🏆'], ['bueong', 'back', 'cape', '#3a2a6a', '부엉의 별밤 망토', '🌌'], ['baram', 'hat', 'band', '#e2533f', '사범의 붉은 머리띠', '🥋'],
+    ['kkang', 'back', 'satchel', '#d6423a', '집배원 가방', '📮'], ['byeol', 'neck', 'long', '#ffd23f', '길드 금빛 목도리', '🧣'], ['nari', 'neck', 'lei', '#ff9ec4', '나리의 꽃목걸이', '🌺'],
+    ['kkwaek', 'hat', 'cap', '#f0a02f', '꽥꽥 노점 모자', '🧢'], ['cheol', 'neck', 'long', '#2f9fd6', '철썩의 물빛 목도리', '🧣'], ['bori', 'neck', 'lamp', '#e8c36a', '보리의 황금 방울', '🔔'],
+    ['kong', 'hat', 'beanie', '#ffe14a', '병아리 방울 모자', '🐥'], ['deung', 'back', 'shell', '#6fae5a', '거북 등딱지 가방', '🐢'], ['miru', 'hat', 'band', '#ff7a59', '미루의 달리기 머리띠', '🏃'],
+    ['sol', 'back', 'satchel', '#4fb3a5', '여행자의 가방', '🧳'], ['duri', 'hat', 'ribbon', '#b98ad6', '두리의 보라 리본', '🎀'], ['haru', 'hat', 'cap', '#33415a', '옛 선장의 모자', '⚓'],
+  ].map(([bond, slot, kind, color, name, icon]) => ({ id: `bond_${bond}`, slot, kind, color, name, icon, bond, earn: `${RESIDENTS.find((r) => r.id === bond).name}와(과) 단짝(♥4)이 되면 받아요` })),
 ];
 // 염색: 색 하나를 사 두면 언제든 다시 바꿀 수 있다
 export const DYES = [

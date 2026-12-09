@@ -19,7 +19,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function shapesFor(hw) { return hw >= 9 ? ['zigzag', 'wave', 'hook', 'climb', 'ferry'] : ['zigzag', 'wave', 'climb', 'ferry']; }
 
 // ---------------- 난이도 ----------------
-// v5.16: 던전 레벨(Lv 1~20)과 층(1~3)으로 난이도 d(0~1)를 정한다. Lv 1 1층이 0, Lv 20 3층이 1.
+// v5.17: 던전 레벨(Lv 1~20)과 층(1~3)으로 난이도 d(0~1)를 정한다. Lv 1 1층이 0, Lv 20 3층이 1.
 // 전에는 tier로 정해서 Lv 12 3층부터는 전부 같은 난이도였고, 층이 던전보다 크게 먹었다.
 export function pitDifficulty(lv, floor) { return Math.max(0, Math.min(1, (0.86 * (lv - 1)) / 19 + 0.07 * (floor - 1))); }
 export const pitStars = (d) => 1 + Math.round(d * 4); // 입구 표지판의 별 (1~5)

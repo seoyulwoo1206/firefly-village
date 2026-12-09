@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeRock, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
 import { DUNGEONS } from './data.js?v=5.10';
-import { buildChasm, pitDifficulty } from './chasm.js?v=5.16';
+import { buildChasm, pitDifficulty } from './chasm.js?v=5.17';
 
 const R = Math.random;
 function cyl(rt, rb, h, color, seg = 12, opts) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, opts)); m.castShadow = true; m.receiveShadow = true; return m; }
@@ -66,7 +66,7 @@ export function buildDungeon(group, id, floor, opts = {}) {
   const D = { id, T, floor, layout: T.layout, half: 34, circle: 0, colliders: [], hazards: [], chests: [], nodeSpots: [], plan: [], lights: [], slippery: T.hazard === 'ice' };
   const isBossFloor = T.boss && floor >= 3;
   // 낭떠러지 파쿠르 구간 (수련장 빼고 모든 층). 던전 레벨이 높고 층이 깊을수록 어렵다
-  const pitHW = T.layout === 'arena' ? 0 : T.layout === 'cave' ? 9 + rng() * 1.8 : T.layout === 'maze' ? 6.8 : 8 + 2.5 * Math.max(0, Math.min(1, (T.lv - 12) / 8)); // v5.16: 높은 레벨 탑은 낭떠러지가 더 넓다 (Lv 12 8칸 → Lv 20 10.5칸)
+  const pitHW = T.layout === 'arena' ? 0 : T.layout === 'cave' ? 9 + rng() * 1.8 : T.layout === 'maze' ? 6.8 : 8 + 2.5 * Math.max(0, Math.min(1, (T.lv - 12) / 8)); // v5.17: 높은 레벨 탑은 낭떠러지가 더 넓다 (Lv 12 8칸 → Lv 20 10.5칸)
   const taken = [];
   const free = (x, z, r) => {
     if (pitHW && Math.abs(z) < pitHW + r + 1.2) return false;
@@ -237,7 +237,7 @@ export function buildDungeon(group, id, floor, opts = {}) {
 
   // 낭떠러지 파쿠르 구간
   if (pitHW) {
-    const d = pitDifficulty(T.lv, floor); // v5.16: 던전 레벨이 높을수록, 층이 깊을수록 어렵다 (Lv 1 1층 0 ~ Lv 20 3층 1)
+    const d = pitDifficulty(T.lv, floor); // v5.17: 던전 레벨이 높을수록, 층이 깊을수록 어렵다 (Lv 1 1층 0 ~ Lv 20 3층 1)
     const extent = D.circle ? (z) => Math.sqrt(Math.max(0, D.circle * D.circle - z * z)) - 0.6 : () => D.half - 0.6;
     D.pit = buildChasm(root, { rng, d, hw: pitHW, extent, circle: D.circle, flavor: id, theme: T, avoid: opts.avoidShape, island: !isBossFloor || T.layout === 'cave' });
     if (D.pit) D.colliders.push(...D.pit.colliders);

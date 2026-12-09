@@ -41,7 +41,8 @@ ${GUIDE}
   fetch의 item은 반드시 다음 중 하나: ${NPC_QUEST_ITEMS.join(', ')} (네 가게에서 파는 물건은 부탁하지 마). 플레이어 레벨이 낮으면 쉬운 것(나무, 돌, 도토리빵, 꼬치, 은빛 송어, 슬라임, 가까운 곳)만.
 - complete_quest: 항상 false로 둬(물건 건네기는 게임이 처리해).
 - gift: 플레이어가 물건을 달라고 하거나 특별한 순간이고 친밀도가 5 이상이면 작은 선물을 줄 수 있어(item은 위 목록 중 하나, qty 1~2). 친밀도가 낮으면 "더 친해지면 줄게"처럼 말하고 item "" qty 0.
-- guide_to: 플레이어를 어떤 곳으로 안내할 때 [안내할 수 있는 곳] 목록에 있는 이름을 글자 그대로 넣어. 안내하지 않으면 "".`;
+- guide_to: 플레이어를 어떤 곳으로 안내할 때 [안내할 수 있는 곳] 목록에 있는 이름을 글자 그대로 넣어. 안내하지 않으면 "".
+- [보물 소문]: 도시와 섬 곳곳에 옛 보물이 숨어 있고 플레이어는 그걸 찾아 "보물 도감"을 채우는 중이야. [보물 소문]에 문장이 있으면 그건 네가 얼마 전에 주워들은 소문이야. 플레이어가 보물·소문·숨겨진 것·재미있는 일을 물으면 그 소문을 네 말투로 알려 주고, 그 밖에는 서너 번에 한 번쯤만 지나가듯 흘려. 소문에 없는 장소는 지어내지 마. "없음"이면 보물 이야기는 먼저 꺼내지 마.`;
 
 const BLUEPRINT_SYSTEM = `${WORLD}
 
@@ -171,10 +172,12 @@ const INTENT_TEXT = { quest: '부탁 받기', where: '길 묻기', tip: '조언 
 // intent: 플레이어가 누른 빠른 질문(없으면 그냥 대화). places: 안내할 수 있는 곳 이름들
 export async function npcTalk({ apiKey, model, shared = null, npc, player, message, intent = '', places = [], ctx = { lv: 1, sea: false, night: false } }) {
   if (!apiKey && !shared) return mockNpc(npc, player, message, intent, places, ctx);
+  const { treasure, ...me } = player; // 보물 소문은 따로 떼어 알려 준다
   const userText = [
     '[이웃 정보]', `${npc.name} (${npc.job ?? '주민'}): ${npc.persona}`, `친밀도 ${npc.friendship}/10`,
     '', '[현재 부탁]', npc.quest ? `${npc.quest.text} (보상 ${npc.quest.reward_coins} 별조각, ${npc.quest.ready ? '플레이어가 다 해 왔다' : '아직 하는 중'})` : '없음',
-    '', '[플레이어 상황]', JSON.stringify(player),
+    '', '[플레이어 상황]', JSON.stringify(treasure ? { ...me, treasures_found: treasure.found } : me),
+    '', '[보물 소문]', treasure?.rumor || '없음',
     '', '[최근에 플레이어가 받은 부탁 종류] (이번에 부탁을 준다면 여기 없는 종류로)', (ctx.avoid ?? []).join(', ') || '없음',
     '', '[안내할 수 있는 곳]', places.join(', '),
     '', '[최근 대화]', npc.history.length ? npc.history.slice(-8).join('\n') : '(처음 만남)',
@@ -290,6 +293,12 @@ function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, 
   if (q && q.ready && (message.startsWith('(') || /부탁|가져|여기|모았|구했|했어|찾았/.test(message))) return out(fetch ? `오! ${q.item} 다 구해 왔구나? 얼른 보여 줘!` : '오! 벌써 다 하고 온 거야? 얼른 얘기해 줘!', { choices: ['조언 좀 해 줘요', '또 올게요!'] });
   if (intent === 'decline') return out(pick(['괜찮아, 바쁠 때도 있지. 다음에 부탁할게!', '그래그래, 마음 쓰지 마!']));
 
+  // 보물 소문을 묻는다 (이웃마다, 날마다 아는 소문이 다르다)
+  const rumor = player.treasure?.rumor;
+  if (!intent && /보물|소문|도감|숨겨/.test(message)) {
+    if (rumor) return out(`${pick(['보물? 소문 하나 들었지.', '아, 그 얘기! 나도 들은 게 있어.', '쉿, 너한테만 알려 줄게.'])} ${rumor}`, { friendship_delta: 1, choices: ['고마워요, 가 볼게요!', '조언 좀 해 줘요', '또 올게요!'] });
+    if (player.treasure) return out('보물은 네가 다 찾았다며? 정말 대단해!', { choices: ['헤헤, 고마워요', '조언 좀 해 줘요', '또 올게요!'] });
+  }
   // 부탁을 받고 싶다
   if (intent === 'quest' || /부탁|도와|도울|도움|심부름|시킬|할 일|필요한 거/.test(message)) {
     if (q) return out(`아직 기다리고 있어! ${q.text ?? ''} ${how()}`, { guide_to: fetch ? go(src(q.item)?.go) : '' });
@@ -328,6 +337,7 @@ function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, 
   // 곳 이름만 말해도 알려 준다
   const place = findPlace(message, places);
   if (place && message.length <= 14) return out(`${place} 말이지? 파란 빛기둥으로 알려줄게!`, { guide_to: place });
+  if (rumor && Math.random() < 0.25) return out(`${pick(['그러고 보니 소문 하나 들었어.', '아 참, 이런 얘기 들었어?', '이건 비밀인데…'])} ${rumor}`, { friendship_delta: 1, choices: ['보물 소문 더 없어요?', '조언 좀 해 줘요', '또 올게요!'] });
   return out(pick(lines), { friendship_delta: 1 });
 }
 

@@ -5,7 +5,7 @@
   <script src="lock.js?v=1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>별똥섬 대난투 · 반딧불 시</title>
-  <link rel="stylesheet" href="battle.css?v=5">
+  <link rel="stylesheet" href="battle.css?v=6">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -21,7 +21,7 @@
         <a class="back" href="./">← 반딧불 시로</a>
         <h1>☄️ 별똥섬 대난투</h1>
         <p class="sub">열기구에서 뛰어내려 무기를 줍고, 줄어드는 안개를 피해 마지막까지 살아남기!</p>
-        <p class="news">✨ 새로워졌어요 · 무기 7종마다 Q·R 스킬 · 별똥별 보급 · 통통 버섯 점프 · 네 가지 땅</p>
+        <p class="news">✨ 조작이 좋아졌어요 · 누른 키는 놓치지 않고 바로 · 마우스만 움직여도 둘러보기 · 무기 7종마다 Q·R 스킬</p>
       </header>
       <label class="name-row">내 이름 <input id="nameInput" maxlength="10" autocomplete="off" spellcheck="false"></label>
       <div class="lobby-grid">
@@ -98,6 +98,7 @@
     </div>
     <button id="menuBtn" type="button" class="menu-btn" title="나가기">☰</button>
     <div id="keysHelp" class="keys-help"></div>
+    <div id="mouseHint" class="mouse-hint hidden">🖱️ 화면을 한 번 누르면 마우스로 둘러봐요 · 키보드는 ← →</div>
     <!-- 폰 조작 -->
     <div id="touch" class="touch hidden">
       <div id="joy" class="joy"><i id="joyKnob"></i></div>
@@ -130,6 +131,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/battle/game.js?v=7"></script>
+  <script type="module" src="js/battle/game.js?v=8"></script>
 </body>
 </html>

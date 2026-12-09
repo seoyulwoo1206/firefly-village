@@ -380,8 +380,9 @@ function startMatch(m) {
   setupMatch(Number(m.seed) || 1, roster);
   M.t0 = performance.now() + clamp(Number(m.delay) || 3, 0, 6) * 1000;
   const mine = M.ents.get(me);
-  Object.assign(P, { hp: 100, sh: 0, alive: Boolean(mine), slots: [null, null, null], cur: 0, uses: newUses(), cd: 0, dash: 0, dashCd: 0, inv: 0, using: null, onBal: true, glide: false, kills: 0, vy: 0, outT: 0, streak: 0, lastKill: -1e9, skCd: [0, 0], skMax: [1, 1], flurry: null, combo: 0, comboAt: 0, chillT: 0, canGlide: false, leap: null, dashHit: null, spin: 0, dmg: 0, kx: 0, kz: 0 });
+  Object.assign(P, { hp: 100, sh: 0, alive: Boolean(mine), slots: [null, null, null], cur: 0, uses: newUses(), cd: 0, dash: 0, dashCd: 0, inv: 0, using: null, onBal: true, glide: false, kills: 0, vy: 0, outT: 0, streak: 0, lastKill: -1e9, skCd: [0, 0], skMax: [1, 1], flurry: null, combo: 0, comboAt: 0, chillT: 0, canGlide: false, leap: null, dashHit: null, spin: 0, dmg: 0, kx: 0, kz: 0, swim: false, coyote: 0, ground: true, run: false });
   P.cur = -1; // 맨손
+  clearWants(); atkHold = false; hitStop = 0;
   M.place = 0;
   startHud();
   renderRoom();
@@ -409,7 +410,7 @@ function endMatch(quiet = false) {
   for (const st of M.stars) { if (st.beam) world.remove(st.beam); if (st.ball) world.remove(st.ball); }
   world.remove(M.bal.mesh);
   for (const h of A.houses) h.roof.visible = true;
-  M = null; stormWall.visible = false; P.alive = false; $('crosshair').classList.add('hidden'); toggleBigMap(false);
+  M = null; stormWall.visible = false; P.alive = false; clearWants(); atkHold = false; hitStop = 0; resetJoy(); mouseHint(); $('crosshair').classList.add('hidden'); toggleBigMap(false);
   $('vignette').classList.remove('on', 'low', 'chill'); $('skills').classList.add('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
   if (!quiet) { show('room'); renderRoom(); }
@@ -580,8 +581,10 @@ function aimDir(melee = false, reach = 3) {
 }
 let hitStop = 0; // 맞히는 순간 아주 잠깐 멈칫 (타격감)
 let fovKick = 0;
+// 조작 함수들이 돌려주는 값: true 했다 · false 지금은 막혔지만 곧 된다(예약해 둔다) · null 안 되는 상황
 function attack() {
-  if (!M || M.ended || !P.alive || P.onBal || P.glide || P.cd > 0 || P.dash > 0 || matchTime() < 0) return;
+  if (!M || M.ended || !P.alive || P.onBal || matchTime() < 0) return null;
+  if (P.glide || P.cd > 0 || P.dash > 0) return false;
   if (P.using) cancelUse(); // 회복 중에 공격하면 회복을 멈추고 바로 공격
   const it = curW(); const W = WEAPONS[it.w];
   P.cd = W.cd;
@@ -603,6 +606,7 @@ function attack() {
     u.swing = 1; u.swingKind = 4; u.swingSpd = 5;
     fireShot(it, d);
   }
+  return true;
 }
 function fireShot(it, d, dm = 1) {
   const s = { x: +(P.x + d.x * 0.9).toFixed(2), y: +(P.y + 1.35).toFixed(2), z: +(P.z + d.z * 0.9).toFixed(2), dx: +d.x.toFixed(3), dy: +d.y.toFixed(3), dz: +d.z.toFixed(3), w: it.w, r: it.r };
@@ -716,10 +720,12 @@ function hitAround(cx, cy, cz, rad, dmg, by, o = {}) {
 }
 const QUAKE_STEPS = [2.4, 4.8, 7.2, 9.6]; const RAIN_TICKS = [550, 750, 950, 1150, 1350]; const FLURRY_N = 6; const FLURRY_GAP = 95;
 function skill(slot = 0) {
-  if (!M || M.ended || !P.alive || P.onBal || P.glide || P.dash > 0 || P.leap || P.flurry > 0 || matchTime() < 0) return;
+  if (!M || M.ended || !P.alive || P.onBal || matchTime() < 0) return null;
   const it = curW(); const W = WEAPONS[it.w]; const S = W.skills?.[slot];
-  if (!S) { toast('무기를 주우면 스킬을 쓸 수 있어요', 1400); return; }
-  if (P.skCd[slot] > 0) return;
+  if (!S) { toast('무기를 주우면 스킬을 쓸 수 있어요', 1400); return null; }
+  // 쿨타임이 거의 다 찼으면 예약해 두고, 한참 남았으면 "아직이야" 하고 알려 준다
+  if (P.skCd[slot] > 0) { if (P.skCd[slot] <= SK_SOON) return false; denySkill(slot); return null; }
+  if (P.glide || P.dash > 0 || P.leap || P.flurry > 0) return false;
   cancelUse();
   const melee = W.kind === 'melee' && S.id !== 'wave' && S.id !== 'javelin';
   const aim = aimDir(melee, S.id === 'blink' ? 10 : S.id === 'dash' || S.id === 'quake' ? 6 : 3); const d = aim.d; const hd = V3(d.x, 0, d.z).normalize();
@@ -786,7 +792,7 @@ function skill(slot = 0) {
       break;
     }
     case 'leap': {
-      P.vy = 14.5; P.ground = false; P.leap = { dmg: dmg * 1.9, r: it.r, vx: hd.x * 9, vz: hd.z * 9 }; P.inv = 0.2;
+      P.vy = 14.5; P.ground = false; P.coyote = 0; P.leap = { dmg: dmg * 1.9, r: it.r, vx: hd.x * 9, vz: hd.z * 9 }; P.inv = 0.2;
       u.swing = 1; u.swingKind = 3; u.swingSpd = 1.15; sfx.jump(); sfx.swing(3);
       break;
     }
@@ -818,7 +824,14 @@ function skill(slot = 0) {
       break;
     }
   }
-  P.skCd[slot] = S.cd; P.skMax[slot] = S.cd; P.cd = Math.max(P.cd, S.id === 'flurry' ? P.flurry : 0.35);
+  P.skCd[slot] = S.cd; P.skMax[slot] = S.cd; P.cd = Math.max(P.cd, S.id === 'flurry' ? P.flurry : 0.3);
+  return true;
+}
+const SK_SOON = 0.55; // 쿨타임이 이만큼 이하로 남았을 때 누르면 끝나자마자 나간다
+const denyT = [null, null];
+function denySkill(slot) {
+  const b = $(`skBtn${slot}`); b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny');
+  clearTimeout(denyT[slot]); denyT[slot] = setTimeout(() => b.classList.remove('deny'), 320); sfx.chargeTick(0);
 }
 // 스킬 모습 (나, 다른 사람, 봇 모두 같은 그림). who: 쓴 사람(남일 때만 소리를 여기서 낸다)
 const rainGeo = new THREE.CylinderGeometry(0.06, 0.02, 2.4, 5); const rainMats = new Map();
@@ -898,7 +911,8 @@ function explodeFx(p, color, R, big = false) {
 }
 // 폭탄 던지기 (포물선으로 날아가 닿는 곳에서 터진다)
 function throwBomb() {
-  if (!M || M.ended || !P.alive || P.onBal || P.glide || P.uses.bomb <= 0 || P.cd > 0.2 || matchTime() < 0) return;
+  if (!M || M.ended || !P.alive || P.onBal || P.uses.bomb <= 0 || matchTime() < 0) return null;
+  if (P.glide || P.cd > 0.2 || P.dash > 0) return false;
   P.uses.bomb--; cancelUse(); P.cd = Math.max(P.cd, 0.5); renderSlots();
   const aim = aimDir(false); const hd = V3(aim.d.x, 0, aim.d.z).normalize();
   let dist = 13; let dy;
@@ -907,6 +921,7 @@ function throwBomb() {
   const s = { w: 'bomb', r: 0, x: +(P.x + hd.x * 0.6).toFixed(2), y: +(P.y + 1.6).toFixed(2), z: +(P.z + hd.z * 0.6).toFixed(2), vx: +((hd.x * dist) / T).toFixed(2), vy: +clamp(dy / T + 0.5 * g * T, 2, 24).toFixed(2), vz: +((hd.z * dist) / T).toFixed(2) };
   P.face = Math.atan2(hd.x, hd.z); const u = meMesh().userData; u.swing = 1; u.swingKind = 1; u.swingSpd = 4.2;
   ch.send({ t: 'shot', ...s }); spawnShot({ ...s, by: me }); sfx.swing(2);
+  return true;
 }
 
 // 화살, 불덩이, 얼음 조각, 폭탄
@@ -1037,7 +1052,7 @@ function killEnt(e, by, left = false) {
     P.kills++; stats.kills++; saveStats();
     const now = performance.now(); P.streak = now - (P.lastKill ?? -1e9) < 12000 ? (P.streak ?? 1) + 1 : 1; P.lastKill = now;
     killPop(e.name, P.kills, P.streak); sfx.crystal(); sfx.coin(); setTimeout(() => sfx.chargeFull(), 120);
-    M.slow = 0.35; shake = Math.max(shake, 0.3);
+    M.slow = 0.18; shake = Math.max(shake, 0.3);
   }
   const left2 = [...M.ents.values()].filter((x) => x.alive).length;
   if ([10, 5, 3, 2].includes(left2) && M.ents.size > left2) announce(left2 === 2 ? '⚡ 마지막 승부! 단둘이 남았어요' : `🔥 ${left2}명 남았어요`);
@@ -1226,6 +1241,7 @@ function moveBody(e, b, mx, mz, spd, dt) {
   const p = { x: e.x, y: e.y, z: e.z }; pushOut(A, p); e.x = clamp(p.x, -MAP_HALF + 5, MAP_HALF - 5); e.z = clamp(p.z, -MAP_HALF + 5, MAP_HALF - 5);
   const g = floorAt(A, e.x, e.z, Math.max(prevY, e.y));
   if (e.y <= g) { e.y = g; b.vy = 0; e.glide = false; if (Math.random() < dt * 0.3) b.vy = 9; }
+  else if (!e.air && !e.glide && b.vy <= 0 && e.y - g < 0.6) { e.y = g; b.vy = 0; } // 내리막에서는 발이 땅에 붙는다 (떠 있는 걸로 치면 스킬을 못 쓴다)
   e.air = e.y > g + 0.05;
   e.tx = e.x; e.ty = e.y; e.tz = e.z;
 }
@@ -1246,7 +1262,7 @@ $('dropBtn').addEventListener('click', () => jumpOff());
 function useItem(k) {
   if (!P.alive || P.onBal || P.using || P.uses[k] <= 0) return;
   const u = USES[k];
-  if (u.throw) { throwBomb(); return; }
+  if (u.throw) { press('bomb'); return; }
   if (u.heal && P.hp >= (u.cap ?? 100)) { toast(u.cap < 100 ? `🩹 붕대는 체력 ${u.cap}까지만 채워요` : '체력이 가득해요', 1500); return; }
   if (u.shield && P.sh >= 100) { toast('보호막이 가득해요', 1500); return; }
   P.using = { k, t: 0, need: u.time };
@@ -1264,11 +1280,11 @@ function finishUse() {
 // ================= 화면 (HUD) =================
 function startHud() {
   $('hud').classList.remove('ended'); $('killPop').classList.add('hidden'); $('announce').classList.add('hidden'); $('downed').classList.add('hidden');
-  document.activeElement?.blur?.(); keys.clear(); atkHold = false;
+  document.activeElement?.blur?.(); keys.clear(); atkHold = false; clearWants(); resetJoy();
   show('hud'); $('result').classList.add('hidden'); $('menu').classList.add('hidden');
   $('touch').classList.toggle('hidden', !isTouch); $('keysHelp').classList.toggle('hidden', isTouch);
   $('feed').textContent = ''; $('spectate').classList.add('hidden'); $('hurtDir').classList.remove('on');
-  $('keysHelp').textContent = `${theme.name} · WASD 이동 · Shift 달리기 · Space 점프 · 클릭/F 공격 · Q·R 스킬 · V/우클릭 구르기 · E 줍기 · G 폭탄 · M 지도`;
+  $('keysHelp').textContent = `${theme.name} · WASD 이동 · Shift 달리기 · Space 점프 · 클릭/F 공격 · Q·R 스킬 · V/우클릭 구르기 · E 줍기 · G 폭탄 · M 지도 · Esc 마우스 풀기`;
   $('dropBtn').classList.toggle('hidden', !P.alive);
   renderSlots(); renderBars();
 }
@@ -1303,7 +1319,7 @@ function renderSlots() {
   box2.classList.toggle('hidden', !P.alive || !SK);
   if (SK) { box2.style.setProperty('--rc', RARITY[cw.r].color); SK.forEach((S, i) => { const b = $(`skBtn${i}`); b.querySelector('.ic').textContent = S.icon; b.title = `${S.name} · ${S.tip}`; $(`skName${i}`).textContent = S.name; }); }
 }
-function selectSlot(i) { if (!P.alive || !P.slots[i]) return; P.cur = i; P.combo = 0; sfx.pickup(); cancelUse(); renderSlots(); }
+function selectSlot(i) { if (!P.alive || !P.slots[i] || P.cur === i) return; P.cur = i; P.combo = 0; P.cd = Math.min(P.cd, 0.2); sfx.pickup(); cancelUse(); renderSlots(); } // 무기를 바꾸면 느린 무기의 쿨타임을 끌고 가지 않는다
 function addFeed(o) {
   const f = $('feed'); const row = el('div', `feed-row${o.mine ? ' mine' : ''}${o.me ? ' me' : ''}`);
   if (o.text) row.textContent = o.text;
@@ -1439,82 +1455,163 @@ const cam = { yaw: 0, pitch: 0.35, dist: isTouch ? 9 : 8.5 };
 let camLock = false;
 addEventListener('keydown', (e) => {
   if (typing() || !M) return;
+  if (e.ctrlKey || e.metaKey) return; // Ctrl+R 같은 브라우저 단축키는 그대로 둔다
   touchOff();
   const k = keyOf(e); keys.add(k);
   if (document.activeElement && document.activeElement !== document.body && document.activeElement.tagName !== 'CANVAS') document.activeElement.blur?.();
+  // 브라우저가 가로채면 그 뒤로 키가 안 먹는 것들을 막는다 (Alt = 메뉴로 초점 이동, Tab = 단추로 초점 이동, 방향키·Space = 화면 밀기, ' / = 빠른 찾기)
+  if (k === 'alt' || k === 'tab' || k === ' ' || k === 'f10' || k === "'" || k === '/' || k.startsWith('arrow')) e.preventDefault();
   if (e.repeat) return;
   sfx.unlock();
-  if (k === ' ') { e.preventDefault(); if (P.onBal) jumpOff(); else jump(); }
-  else if (k === 'f') attack();
-  else if (k === 'q') skill(0);
-  else if (k === 'r') skill(1);
+  if (k === ' ') { if (P.onBal) jumpOff(); else press('jump'); }
+  else if (k === 'f') press('atk');
+  else if (k === 'q') press('sk0');
+  else if (k === 'r') press('sk1');
   else if (k === 'g' || k === '7') useItem('bomb');
-  else if (k === 'e') tryPick();
-  else if (k === 'v') dash();
+  else if (k === 'e') press('pick');
+  else if (k === 'v') press('dash');
   else if (/^[1-3]$/.test(k)) selectSlot(Number(k) - 1);
   else if (/^[4-6]$/.test(k)) useItem(USE_ORDER[Number(k) - 4]);
-  else if (k === 'm' || k === 'tab') { e.preventDefault(); toggleBigMap(); }
-  else if (k === 'c') { if (document.pointerLockElement) document.exitPointerLock(); else canvas.requestPointerLock?.(); }
+  else if (k === 'm' || k === 'tab') toggleBigMap();
+  else if (k === 'c') toggleFreeMouse();
   else if (k === 'escape') toggleBigMap(false);
   else if (!P.alive && (k === 'arrowright' || k === 'arrowleft')) nextSpec(k === 'arrowright' ? 1 : -1);
 });
-addEventListener('keyup', (e) => keys.delete(keyOf(e)));
-addEventListener('blur', () => keys.clear());
-document.addEventListener('pointerlockchange', () => { camLock = document.pointerLockElement === canvas; });
-document.addEventListener('mousemove', (e) => { if (!camLock) return; cam.yaw -= e.movementX * 0.0035; cam.pitch = clamp(cam.pitch + e.movementY * 0.0025, -0.35, 1.2); });
+addEventListener('keyup', (e) => { const k = keyOf(e); keys.delete(k); if (k === 'alt' && M) e.preventDefault(); });
+addEventListener('blur', () => { keys.clear(); atkHold = false; clearWants(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); atkHold = false; clearWants(); } });
+// 경기 중에는 오른쪽 클릭 메뉴가 어디서도 뜨지 않게 (뜨면 키가 메뉴로 가 버린다)
+document.addEventListener('contextmenu', (e) => { if (M) e.preventDefault(); });
+
+// ---------- 마우스: 경기 중 화면을 누르면 마우스가 잠겨서, 움직이기만 해도 둘러본다 (Esc로 풀기, C로 끌어서 보기 방식과 바꾸기) ----------
+let freeMouse = store.get('fv_battle_free') === '1';
+let lockFailAt = -1e9;
+function wantLock() {
+  if (freeMouse || isTouch || camLock || !M || M.ended || !P.alive || !canvas.requestPointerLock) return;
+  try { const r = canvas.requestPointerLock(); r?.catch?.(() => { lockFailAt = performance.now(); }); } catch { lockFailAt = performance.now(); }
+}
+function toggleFreeMouse() {
+  if (isTouch) return;
+  freeMouse = !freeMouse; store.set('fv_battle_free', freeMouse ? '1' : '0');
+  if (freeMouse) { if (document.pointerLockElement) document.exitPointerLock(); toast('🖱️ 끌어서 둘러보기로 바꿨어요 (C로 되돌리기)', 2200); }
+  else { wantLock(); toast('🔒 마우스를 움직이면 둘러봐요 (Esc로 마우스 풀기)', 2200); }
+  mouseHint();
+}
+function mouseHint() {
+  const h = $('mouseHint'); if (!h) return;
+  const on = Boolean(M) && !M.ended && P.alive && !isTouch && !camLock && !freeMouse && matchTime() >= 0;
+  h.classList.toggle('hidden', !on);
+}
+document.addEventListener('pointerlockchange', () => { camLock = document.pointerLockElement === canvas; if (!camLock) atkHold = false; mouseHint(); });
+document.addEventListener('mousemove', (e) => {
+  if (!camLock) return;
+  const mx = clamp(e.movementX, -160, 160); const my = clamp(e.movementY, -160, 160); // 가끔 튀는 값은 잘라 낸다
+  cam.yaw -= mx * 0.0035; cam.pitch = clamp(cam.pitch + my * 0.0025, -0.35, 1.2);
+});
 const pointers = new Map();
-canvas.addEventListener('pointerdown', (e) => { sfx.unlock(); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() }); try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ } if (e.pointerType === 'mouse') touchOff(); if (e.pointerType === 'mouse' && e.button === 0) { atkHold = true; attack(); } else if (e.pointerType === 'mouse' && e.button === 2) dash(); else if (e.pointerType === 'touch') touchOn(); });
+let lastTouchAt = -1e9; let holdMoved = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  sfx.unlock();
+  if (e.pointerType !== 'mouse') {
+    lastTouchAt = performance.now(); if (e.pointerType === 'touch') touchOn();
+    e.preventDefault(); // 손가락 뒤에 따라오는 가짜 마우스 클릭을 막는다
+    // 화면 왼쪽 아래 어디를 눌러도 그 자리가 조이스틱이 된다
+    if (isTouch && M && P.alive && joy.id == null && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.35) { startJoy(e, true); try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ } return; }
+  } else touchOff();
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+});
+// 마우스 단추는 mousedown으로 받는다: pointerdown은 다른 단추를 누르고 있는 동안에는 새 단추를 알려 주지 않아서,
+// 오른쪽으로 화면을 돌리며 왼쪽 클릭(공격)을 하거나 공격을 누른 채 오른쪽 클릭(구르기)을 하면 씹혔다.
+canvas.addEventListener('mousedown', (e) => {
+  if (performance.now() - lastTouchAt < 700) return;
+  touchOff(); sfx.unlock();
+  if (!M) return;
+  if (e.button === 0) { wantLock(); atkHold = true; holdMoved = 0; press('atk'); }
+  else if (e.button === 2) press('dash');
+  if (e.button !== 0) e.preventDefault(); // 가운데 단추 자동 스크롤, 뒤로·앞으로 단추
+});
+addEventListener('mouseup', (e) => { if (e.button === 0) atkHold = false; if (M && (e.button === 3 || e.button === 4)) e.preventDefault(); });
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId === joy.id) { moveJoy(e); return; }
   const p = pointers.get(e.pointerId); if (!p || camLock) return;
-  const dx = e.clientX - p.x; const dy = e.clientY - p.y; p.moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (p.moved > 40) atkHold = false; // 화면을 끌어 돌리는 중이면 연속 공격은 멈춘다
+  const dx = e.clientX - p.x; const dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  // 왼쪽 단추만으로 화면을 끌어 돌리는 중이면 연속 공격은 멈춘다
+  if (atkHold && e.pointerType === 'mouse' && !(e.buttons & 2)) { holdMoved += Math.abs(dx) + Math.abs(dy); if (holdMoved > 40) atkHold = false; }
   const sens = e.pointerType === 'touch' ? 0.009 : 0.0065;
   cam.yaw -= dx * sens; cam.pitch = clamp(cam.pitch + dy * sens * 0.6, -0.35, 1.2);
 });
-const endPointer = (e) => { pointers.delete(e.pointerId); if (e.pointerType === 'mouse') atkHold = false; };
-addEventListener('mouseup', () => { atkHold = false; }); addEventListener('blur', () => { atkHold = false; });
+const endPointer = (e) => { if (e.pointerId === joy.id) endJoy(e); pointers.delete(e.pointerId); if (e.pointerType !== 'mouse') lastTouchAt = performance.now(); };
 canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('lostpointercapture', (e) => { if (e.pointerId === joy.id) endJoy(e); pointers.delete(e.pointerId); });
 canvas.addEventListener('wheel', (e) => { cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.1 : 0.9), 4, 16); }, { passive: true });
 
 // 폰: 왼쪽 조이스틱 + 오른쪽 단추. PC로 알았는데 화면을 손가락으로 누르면 그때 폰 단추를 켠다 (터치 되는 노트북·태블릿)
 let touchDyn = false;
-function touchOn() { if (isTouch) return; isTouch = true; touchDyn = true; document.body.classList.add('is-touch'); if (M) { $('touch').classList.remove('hidden'); $('keysHelp').classList.add('hidden'); } }
+function touchOn() { if (isTouch) return; isTouch = true; touchDyn = true; document.body.classList.add('is-touch'); if (document.pointerLockElement) document.exitPointerLock(); if (M) { $('touch').classList.remove('hidden'); $('keysHelp').classList.add('hidden'); } mouseHint(); }
 // 그러다 다시 마우스·키보드를 쓰면 PC 화면으로 돌아온다
-function touchOff() { if (!touchDyn) return; isTouch = false; touchDyn = false; document.body.classList.remove('is-touch'); joy.id = null; joy.x = joy.y = 0; if (M) { $('touch').classList.add('hidden'); $('keysHelp').classList.remove('hidden'); } }
-const joy = { x: 0, y: 0, id: null };
-$('joy').addEventListener('pointerdown', (e) => { joy.id = e.pointerId; $('joy').setPointerCapture(e.pointerId); moveJoy(e); });
-$('joy').addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) moveJoy(e); });
-const endJoy = (e) => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; $('joyKnob').style.transform = ''; };
-$('joy').addEventListener('pointerup', endJoy); $('joy').addEventListener('pointercancel', endJoy);
-function moveJoy(e) {
-  const r = $('joy').getBoundingClientRect(); const R = r.width / 2;
-  let x = (e.clientX - r.left - R) / R; let y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-  joy.x = x; joy.y = y; $('joyKnob').style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
+function touchOff() { if (!touchDyn) return; isTouch = false; touchDyn = false; document.body.classList.remove('is-touch'); resetJoy(); if (M) { $('touch').classList.add('hidden'); $('keysHelp').classList.remove('hidden'); } mouseHint(); }
+const joy = { x: 0, y: 0, id: null, cx: 0, cy: 0, R: 56 };
+// float: 조이스틱 동그라미 밖(화면 왼쪽 아래)을 눌렀을 때. 누른 자리로 동그라미가 옮겨 온다.
+function startJoy(e, float = false) {
+  const el2 = $('joy'); const r = el2.getBoundingClientRect(); joy.R = r.width / 2 || 56;
+  if (float) { joy.cx = clamp(e.clientX, joy.R + 4, innerWidth - joy.R - 4); joy.cy = clamp(e.clientY, joy.R + 4, innerHeight - joy.R - 4); el2.style.left = `${joy.cx - joy.R}px`; el2.style.top = `${joy.cy - joy.R}px`; el2.style.bottom = 'auto'; }
+  else { joy.cx = r.left + joy.R; joy.cy = r.top + joy.R; }
+  joy.id = e.pointerId; el2.classList.add('on'); moveJoy(e);
 }
-const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); fn(); });
-tap('tAtk', () => { atkHold = true; attack(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('tAtk').addEventListener(ev, () => { atkHold = false; }); tap('tJump', () => (P.onBal ? jumpOff() : jump())); tap('tDash', () => dash()); tap('skBtn0', () => skill(0)); tap('skBtn1', () => skill(1));
-$('pickBubble').addEventListener('click', () => tryPick());
+function resetJoy() { joy.id = null; joy.x = joy.y = 0; const el2 = $('joy'); el2.classList.remove('on'); el2.style.left = el2.style.top = el2.style.bottom = ''; $('joyKnob').style.transform = ''; }
+function endJoy(e) { if (e.pointerId === joy.id) resetJoy(); }
+function moveJoy(e) {
+  const R = joy.R; let x = (e.clientX - joy.cx) / R; let y = (e.clientY - joy.cy) / R; const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  // 가운데 조금은 쉬는 구간, 그 밖은 바로 끝까지 가도록 살짝 키운다 (엄지를 끝까지 안 밀어도 달린다)
+  const m = Math.min(1, l); const k = m < 0.14 ? 0 : Math.min(1, (m - 0.14) / 0.7) / (m || 1);
+  joy.x = x * k; joy.y = y * k; $('joyKnob').style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
+}
+$('joy').addEventListener('pointerdown', (e) => { e.preventDefault(); lastTouchAt = performance.now(); try { $('joy').setPointerCapture(e.pointerId); } catch { /* 무시 */ } startJoy(e); });
+$('joy').addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) moveJoy(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('joy').addEventListener(ev, endJoy);
+// 단추는 누르는 순간 바로 듣는다 (떼는 순간이 아니라). 손가락이 닿은 채로 미끄러져도 놓치지 않게 붙잡아 둔다.
+const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.pointerType !== 'mouse') lastTouchAt = performance.now(); try { $(id).setPointerCapture(e.pointerId); } catch { /* 무시 */ } sfx.unlock(); fn(); });
+tap('tAtk', () => { atkHold = true; press('atk'); }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('tAtk').addEventListener(ev, () => { atkHold = false; });
+tap('tJump', () => (P.onBal ? jumpOff() : press('jump'))); tap('tDash', () => press('dash')); tap('skBtn0', () => press('sk0')); tap('skBtn1', () => press('sk1'));
+tap('pickBubble', () => press('pick'));
 
 function jump() {
-  if (!M || !P.alive || P.onBal) return;
+  if (!M || M.ended || !P.alive || P.onBal || matchTime() < 0) return null;
   // 통통 버섯으로 높이 떴을 때 한 번 더 누르면 우산을 편다
-  if (!P.ground && P.canGlide && !P.glide && P.y - floorAt(A, P.x, P.z, P.y) > 4) { P.glide = true; P.canGlide = false; P.leap = null; sfx.dodge(); return; }
-  if (!P.ground) return;
-  P.vy = 10.5; P.ground = false; sfx.jump();
+  if (!P.ground && P.canGlide && !P.glide && P.y - floorAt(A, P.x, P.z, P.y) > 4) { P.glide = true; P.canGlide = false; P.leap = null; sfx.dodge(); return true; }
+  if (P.glide || P.leap) return null;
+  // 발이 땅에서 막 떨어진 직후(coyote)에도 뛸 수 있고, 착지 직전에 미리 눌러도 닿자마자 뛴다
+  if (!P.ground && !(P.coyote > 0)) return false;
+  P.vy = 10.5; P.ground = false; P.coyote = 0; sfx.jump();
+  return true;
 }
 function dash() {
-  if (!M || !P.alive || P.onBal || P.glide || P.dashCd > 0) return;
+  if (!M || M.ended || !P.alive || P.onBal || P.glide || matchTime() < 0) return null;
+  if (P.dashCd > 0 || P.leap) return P.dashCd <= 0.4 ? false : null;
   const mv = moveInput(); let dx = mv.x; let dz = mv.z;
   if (!dx && !dz) { dx = Math.sin(P.face); dz = Math.cos(P.face); }
-  const l = Math.hypot(dx, dz); P.dx = dx / l; P.dz = dz / l; P.dash = 0.22; P.dashCd = 1.1; P.inv = 0.2;
+  const l = Math.hypot(dx, dz); P.dx = dx / l; P.dz = dz / l; P.dash = 0.22; P.dashCd = 0.9; P.inv = 0.2;
   P.face = Math.atan2(P.dx, P.dz); P.dashSpd = 24; P.dashHit = null; cancelUse();
   sfx.swing(1);
+  return true;
 }
+
+// ---------- 입력 예약 ----------
+// 누른 순간에 못 쓰는 상태(쿨타임이 조금 남음 · 구르는 중 · 아직 공중)여도 버리지 않고 잠깐 기억했다가, 되는 순간 바로 쓴다.
+// 그래서 "눌렀는데 안 나감"이 없다. 값은 남은 기억 시간(초).
+const want = { jump: 0, dash: 0, sk0: 0, sk1: 0, bomb: 0, atk: 0, pick: 0 };
+const WANT_T = { jump: 0.18, dash: 0.45, sk0: 0.75, sk1: 0.75, bomb: 0.5, atk: 0.4, pick: 0.35 };
+const ACTS = { jump: () => jump(), dash: () => dash(), sk0: () => skill(0), sk1: () => skill(1), bomb: () => throwBomb(), atk: () => attack(), pick: () => tryPick() };
+function press(a) { const r = ACTS[a](); want[a] = r === false ? WANT_T[a] : 0; return r; }
+function runWants(dt) { for (const a in want) if (want[a] > 0) { const r = ACTS[a](); want[a] = r === false ? want[a] - dt : 0; } }
+function clearWants() { for (const a in want) want[a] = 0; }
 function moveInput() {
   let f = 0; let s = 0;
   if (keys.has('w') || keys.has('arrowup')) f += 1; if (keys.has('s') || keys.has('arrowdown')) f -= 1;
-  if (keys.has('d') || keys.has('arrowright')) s += 1; if (keys.has('a') || keys.has('arrowleft')) s -= 1;
+  if (keys.has('d')) s += 1; if (keys.has('a')) s -= 1; // ←→ 방향키는 화면 돌리기 (마우스 없이도 둘러볼 수 있게)
   if (joy.id != null) { f = -joy.y; s = joy.x; }
   const fx = -Math.sin(cam.yaw); const fz = -Math.cos(cam.yaw);
   const x = fx * f - fz * s; const z = fz * f + fx * s;
@@ -1545,7 +1642,7 @@ function weaponTip(it) {
   const cmp = full ? (dmg > cd ? ` ▲ 지금 든 ${itemName(cw)}와 바꿈` : ` ▼ 지금 든 ${itemName(cw)}와 바꿈`) : '';
   return `${RARITY[it.r].name} · 공격 ${dmg} · ${W.skills[0].icon} ${W.skills[0].name} ${W.skills[1].icon} ${W.skills[1].name}${cmp}`;
 }
-function tryPick() { if (nearPick) requestTake(nearPick.id); }
+function tryPick() { if (!M || !P.alive || P.onBal) return null; if (!nearPick) return false; requestTake(nearPick.id); return true; }
 const _v = new THREE.Vector3();
 function placeBubble() {
   const b = $('pickBubble');
@@ -1569,11 +1666,12 @@ function stepMe(dt, t) {
     e.mesh.visible = false; return;
   }
   P.cd = Math.max(0, P.cd - dt); P.dashCd = Math.max(0, P.dashCd - dt); P.inv = Math.max(0, P.inv - dt); P.skCd[0] = Math.max(0, P.skCd[0] - dt); P.skCd[1] = Math.max(0, P.skCd[1] - dt); P.flurry = Math.max(0, (P.flurry || 0) - dt); P.chillT = Math.max(0, P.chillT - dt);
+  runWants(dt); // 예약해 둔 조작을 되는 순간 바로 쓴다
   const mv = moveInput();
   const run = keys.has('shift') || (joy.id != null && mv.l > 0.85);
   const spd = P.glide ? 14 : (run ? 10.5 : 7) * (P.using ? 0.45 : 1) * (P.chillT > 0 ? P.chillK : 1) * (P.flurry > 0 ? 0.3 : 1) * (P.swim ? 0.8 : 1);
   P.run = run && mv.l > 0.1 && !P.glide;
-  if ((atkHold || keys.has('f')) && P.cd <= 0) attack();
+  if ((atkHold || keys.has('f')) && P.cd <= 0 && !want.sk0 && !want.sk1) attack();
   let vx = mv.x * spd; let vz = mv.z * spd;
   if (P.dash > 0) {
     P.dash -= dt; vx = P.dx * P.dashSpd; vz = P.dz * P.dashSpd;
@@ -1583,10 +1681,10 @@ function stepMe(dt, t) {
   if (P.leap) { vx = P.leap.vx; vz = P.leap.vz; }
   vx += P.kx; vz += P.kz; P.kx *= Math.exp(-dt * 6); P.kz *= Math.exp(-dt * 6);
   if (mv.l > 0.05 && P.dash <= 0 && !P.leap && !(P.flurry > 0)) { const want = Math.atan2(mv.x, mv.z); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 14); }
-  const prevY = P.y;
+  const prevY = P.y; const wasGround = P.ground;
   P.x += vx * dt; P.z += vz * dt;
   if (P.glide && P.vy <= 0) { P.y -= (P.y - A.hAt(P.x, P.z) > 30 ? 16 : 5.5) * dt; }
-  else { P.vy -= 30 * dt; P.y += P.vy * dt; }
+  else { P.y += P.vy * dt - 15 * dt * dt; P.vy -= 30 * dt; } // 화면이 느려도 점프 높이가 같다
   const p = { x: P.x, y: P.y, z: P.z }; pushOut(A, p); P.x = clamp(p.x, -MAP_HALF + 4, MAP_HALF - 4); P.z = clamp(p.z, -MAP_HALF + 4, MAP_HALF - 4);
   const g = floorAt(A, P.x, P.z, Math.max(prevY, P.y));
   if (P.y <= g) {
@@ -1597,9 +1695,11 @@ function stepMe(dt, t) {
       skillFx('leap', L.r, P.x, P.y, P.z, P.face); ch.send({ t: 'sk', s: 'leap', r: L.r, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), f: +P.face.toFixed(2) });
       if (hitAround(P.x, P.y, P.z, 5.4, L.dmg, me, { k: 1.9, big: true })) { sfx.hit(1.6); hitMark(); hitStop = 0.1; }
     }
-  } else P.ground = P.y < g + 0.05;
+  } else if (wasGround && P.vy <= 0 && P.y - g < 0.6 && !P.glide) { P.y = g; P.vy = 0; P.ground = true; } // 내리막·낮은 턱은 발이 땅에 붙어서 내려간다 (전에는 떠 있는 걸로 쳐서 점프가 안 됐다)
+  else P.ground = P.y < g + 0.05;
+  if (P.ground) P.coyote = 0.12; else P.coyote = Math.max(0, (P.coyote || 0) - dt);
   // 통통 버섯: 밟으면 높이 튀어 오르고, 공중에서 점프를 누르면 우산을 편다
-  if (P.vy <= 0.1) for (const pad of A.pads) { if (Math.abs(P.x - pad.x) > 2 || Math.abs(P.z - pad.z) > 2 || P.y > pad.y + 1.6 || Math.hypot(P.x - pad.x, P.z - pad.z) > 1.85) continue; P.y = pad.y + 0.9; P.vy = 31; P.ground = false; P.glide = false; P.canGlide = true; P.leap = null; pad.mesh.userData.squash = 1; sfx.boing(); burst(V3(pad.x, pad.y + 1, pad.z), '#ffd9e4', 10, 5); break; }
+  if (P.vy <= 0.1) for (const pad of A.pads) { if (Math.abs(P.x - pad.x) > 2 || Math.abs(P.z - pad.z) > 2 || P.y > pad.y + 1.6 || Math.hypot(P.x - pad.x, P.z - pad.z) > 1.85) continue; P.y = pad.y + 0.9; P.vy = 31; P.ground = false; P.coyote = 0; P.glide = false; P.canGlide = true; P.leap = null; pad.mesh.userData.squash = 1; sfx.boing(); burst(V3(pad.x, pad.y + 1, pad.z), '#ffd9e4', 10, 5); break; }
   P.swim = P.y <= -2 && g < -2;
   if (P.swim) { if (P.glide) { sfx.splash(); burst(V3(P.x, -1.2, P.z), '#dff4ff', 14, 5); } P.y = -2; P.vy = 0; P.glide = false; P.canGlide = false; P.leap = null; P.ground = true; } // 바다에 빠지면 우산을 접고 헤엄친다
   P.speed = Math.hypot(vx, vz);
@@ -1693,6 +1793,8 @@ let camK = 1;
 function camBlocked(x, y, z) { for (const o of A.near(x, z)) if (o.box && x > o.x1 - 0.2 && x < o.x2 + 0.2 && z > o.z1 - 0.2 && z < o.z2 + 0.2 && y > o.y0 && y < o.y1) return true; return false; }
 const FOV0 = isTouch ? 64 : 58;
 function updateCamera(dt, t) {
+  // ←→ 방향키로 화면 돌리기 (마우스 없이도 둘러볼 수 있게)
+  if (M && !M.ended && P.alive) { const turn = (keys.has('arrowleft') ? 1 : 0) - (keys.has('arrowright') ? 1 : 0); if (turn) cam.yaw += turn * Math.min(dt, 0.05) * 2.3; }
   let fx; let fy; let fz;
   if (M?.ended && M.win && M.ents.get(M.win)) { const q = entPos(M.ents.get(M.win)); fx = q.x; fy = q.y + 1.5; fz = q.z; }
   else if (P.alive) {
@@ -1735,7 +1837,7 @@ function updateHud(t) {
   $('dropBtn').classList.toggle('hidden', !(P.alive && P.onBal && t >= 0 && overLand(t)));
   $('crosshair').classList.toggle('hidden', isTouch || !P.alive || P.onBal);
   for (let i = 0; i < 2; i++) { const b = $(`skBtn${i}`); const c = P.skCd[i]; b.style.setProperty('--cd', c > 0 ? (c / P.skMax[i]).toFixed(3) : '0'); b.classList.toggle('ready', c <= 0); const tx = c > 0 ? String(Math.ceil(c)) : ''; const em = b.querySelector('em'); if (em.textContent !== tx) em.textContent = tx; }
-  $('hud').classList.toggle('dead', !P.alive);
+  $('hud').classList.toggle('dead', !P.alive); mouseHint();
   const vg = $('vignette'); vg.classList.toggle('low', P.alive && P.hp > 0 && P.hp <= 30); vg.classList.toggle('chill', P.alive && P.chillT > 0);
   if (t < 0) { $('center').classList.remove('hidden'); $('center').textContent = `${Math.ceil(-t)}`; $('center').dataset.h = ''; $('stormT').textContent = '-'; return; }
   const st = stormAt(t);
@@ -1762,26 +1864,49 @@ function musicTick() {
 function loop() {
   requestAnimationFrame(loop);
   musicTick();
-  timer.update(); let dt = Math.min(0.05, timer.getDelta());
+  timer.update(); const raw = timer.getDelta(); perfWatch(raw);
+  // 화면이 느린 컴퓨터(초당 20장 아래)에서도 게임 속 시간이 느려지지 않게, 한 장에 두세 번 나눠서 계산한다
+  let dt = Math.min(0.15, raw); const steps = Math.max(1, Math.ceil(dt / 0.05));
   if (M?.slow > 0) { M.slow -= dt; dt *= 0.35; } // 처치·우승 순간은 잠깐 느리게
-  if (hitStop > 0) { hitStop -= dt; dt *= 0.08; } // 맞히는 순간 멈칫
+  if (hitStop > 0) { hitStop -= dt * 2; dt *= 0.3; } // 맞히는 순간 멈칫 (내 조작까지 멈추니까 아주 짧게만)
   if (!M) {
     // 대기 화면: 섬 위를 천천히 돈다
     const a = performance.now() / 20000;
     camera.position.set(Math.sin(a) * 210, 95, Math.cos(a) * 210); camera.lookAt(0, 0, 0);
     renderer.render(scene, camera); return;
   }
-  tick(dt);
+  tick(dt, steps);
   renderer.render(scene, camera);
 }
-function tick(dt) {
-  const t = matchTime();
-  if (t >= 0 && !M.ended) {
-    if (P.alive) stepMe(dt, t);
-    if (amHost()) updateBots(dt, t);
-    sendState(dt);
+// 느린 컴퓨터: 화면이 버벅이면 키도 늦게 먹으니까, 그림 품질을 스스로 낮춰서 속도를 지킨다 (해상도 → 그림자 순서로)
+const QUALITY = [1, 0.8, 0.64, 0.5];
+const perf = { acc: 0, n: 0, level: 0, before: 0, done: false };
+function perfWatch(raw) {
+  if (perf.done || !M || M.ended || document.hidden || raw > 0.3 || matchTime() < 1) { perf.acc = 0; perf.n = 0; return; } // 창이 가려졌거나 잠깐 멈춘 건 세지 않는다
+  perf.acc += raw; perf.n++;
+  if (perf.acc < 2.5) return;
+  const fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
+  // 품질을 낮췄는데도 빨라지지 않았으면 그림 탓이 아니다(절전 모드·30Hz 화면 등): 되돌리고 그만둔다
+  if (perf.before && fps < perf.before * 1.12) { setQuality(perf.level - 1); perf.done = true; return; }
+  perf.before = 0;
+  if (fps < 38 && perf.level < QUALITY.length - 1) { perf.before = fps; setQuality(perf.level + 1); }
+}
+function setQuality(l) {
+  perf.level = l;
+  renderer.setPixelRatio(Math.max(0.6, Math.min(window.devicePixelRatio, isTouch ? 1.5 : 2) * QUALITY[l])); resize();
+  sun.castShadow = l < 2 && renderer.shadowMap.enabled;
+}
+function tick(dt, steps = 1) {
+  const t = matchTime(); const h = dt / steps;
+  for (let i = 0; i < steps && M; i++) {
+    if (t >= 0 && !M.ended) {
+      if (P.alive) stepMe(h, t);
+      if (amHost()) updateBots(h, t);
+      sendState(h);
+    }
+    stepOthers(h); updateShots(h); updateFx(h);
   }
-  stepOthers(dt); updateShots(dt); updateFx(dt);
+  if (!M) return;
   if (t >= 0 && !M.ended) updateStars(t);
   for (const pad of A.pads) { const u = pad.mesh.userData; if (u.squash > 0) { u.squash = Math.max(0, u.squash - dt * 3); u.cap.scale.y = 1 - Math.sin(u.squash * Math.PI) * 0.45; u.cap.position.y = 0.7 - Math.sin(u.squash * Math.PI) * 0.2; } }
   if (M.ended) tickEnd(dt);
@@ -1798,10 +1923,11 @@ loop();
 // 테스트용
 window.__battle = {
   get M() { return M; }, P, get me() { return me; }, get host() { return hostId; }, get people() { return people; }, get A() { return A; }, cam, keys,
-  attack, skill, throwBomb, jump, jumpOff, overLand, touchOn, useItem, selectSlot, tryPick, dash, requestTake, stormAt: (t) => stormAt(t), matchTime, setTheme, renderSlots,
+  attack, skill, throwBomb, jump, jumpOff, overLand, touchOn, touchOff, useItem, selectSlot, tryPick, dash, requestTake, stormAt: (t) => stormAt(t), matchTime, setTheme, renderSlots,
   give(w, r = 0) { const i = P.slots.findIndex((x) => !x); const k = i < 0 ? 0 : i; P.slots[k] = { k: 'w', w, r }; P.cur = k; renderSlots(); },
   skip(sec) { if (M) M.t0 -= sec * 1000; },
-  sim(sec) { for (let i = 0; i < sec * 20 && M; i++) { M.t0 -= 50; tick(0.05); } },
+  sim(sec, dt = 0.05) { for (let i = 0; i < Math.round(sec / dt) && M; i++) { M.t0 -= dt * 1000; tick(dt); } },
+  press, want, perf, setQuality, get camLock() { return camLock; }, get isTouch() { return isTouch; }, joy,
   draw() { renderer.render(scene, camera); },
   tp(x, z) { P.x = x; P.z = z; P.y = A.hAt(x, z) + 1; P.glide = false; P.onBal = false; },
 };

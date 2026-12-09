@@ -1284,7 +1284,7 @@ function startHud() {
   show('hud'); $('result').classList.add('hidden'); $('menu').classList.add('hidden');
   $('touch').classList.toggle('hidden', !isTouch); $('keysHelp').classList.toggle('hidden', isTouch);
   $('feed').textContent = ''; $('spectate').classList.add('hidden'); $('hurtDir').classList.remove('on');
-  $('keysHelp').textContent = `${theme.name} · WASD 이동 · Shift 달리기 · Space 점프 · 클릭/F 공격 · Q·R 스킬 · V/우클릭 구르기 · E 줍기 · G 폭탄 · M 지도 · Esc 마우스 풀기`;
+  $('keysHelp').textContent = `${theme.name} · WASD 이동 · Shift 달리기 · Space 점프 · 클릭/F 공격 · Q·R 스킬 · V/우클릭 구르기 · E 줍기 · G 폭탄 · M 지도`;
   $('dropBtn').classList.toggle('hidden', !P.alive);
   renderSlots(); renderBars();
 }
@@ -1502,7 +1502,11 @@ function mouseHint() {
   const on = Boolean(M) && !M.ended && P.alive && !isTouch && !camLock && !freeMouse && matchTime() >= 0;
   h.classList.toggle('hidden', !on);
 }
-document.addEventListener('pointerlockchange', () => { camLock = document.pointerLockElement === canvas; if (!camLock) atkHold = false; mouseHint(); });
+let lockTold = false;
+document.addEventListener('pointerlockchange', () => {
+  camLock = document.pointerLockElement === canvas; if (!camLock) atkHold = false; mouseHint();
+  if (camLock && !lockTold) { lockTold = true; toast('🔒 마우스를 움직이면 둘러봐요 · Esc로 마우스 풀기', 3200); } // 처음 한 번만 알려 준다
+});
 document.addEventListener('mousemove', (e) => {
   if (!camLock) return;
   const mx = clamp(e.movementX, -160, 160); const my = clamp(e.movementY, -160, 160); // 가끔 튀는 값은 잘라 낸다

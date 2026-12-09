@@ -1,0 +1,28 @@
+// 반딧불 시 "모두의 Claude" 중계 서버 설정.
+// 진짜 API 키는 여기에 적지 않아요. Cloudflare 대시보드의 비밀 값(ANTHROPIC_API_KEY)으로만 넣어요.
+{
+  "name": "firefly-claude",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "METER", "class_name": "Meter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Meter"] }],
+  "observability": { "enabled": true },
+  "vars": {
+    // 공용으로 쓸 모델. 바꾸면 20달러가 버티는 양이 달라져요 (haiku가 가장 저렴).
+    "MODEL": "claude-haiku-5-5",
+    // 이 주소의 게임에서 온 요청만 받아요. 여러 개면 쉼표로.
+    "ALLOWED_ORIGINS": "https://seoyulwoo1206.github.io",
+    // 하루 횟수: 로그인 안 한 기기 · 로그인한 계정 · 같은 인터넷 주소(학교·집 와이파이) · 건물 설계
+    "PER_DEVICE_DAY": "30",
+    "PER_USER_DAY": "50",
+    "PER_IP_DAY": "200",
+    "DESIGN_PER_DAY": "5",
+    // 하루에 쓸 수 있는 돈과 전체 예산(달러). 크레딧을 더 넣으면 TOTAL_USD를 그만큼 올려요.
+    "DAILY_USD": "0.6",
+    "TOTAL_USD": "19",
+    // 로그인 확인용 Back4App 값 (js/cloud-config.js와 같은 공개 값, 비밀 아님)
+    "PARSE_APP_ID": "lV2pZn6lVKr8jTAcYa6ZgnbCjCRoOovsDuuuIS9g",
+    "PARSE_JS_KEY": "RO2bLGi9nAzoYhTkYGHBLqEwS0OmlNWObxIRu4V8"
+  }
+}

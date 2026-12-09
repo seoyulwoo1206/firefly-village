@@ -1020,7 +1020,7 @@ body.panel-open .boost-bar, body.modal-open .boost-bar { display: none; }
 /* v5.10 잠수: ⬆ 말풍선을 꾹 누르는 동안 차오르는 막대 */
 .prompt.quiet.holdfill { opacity: 1; background: linear-gradient(90deg, #2f9fe8 var(--hold, 0%), rgba(18,14,30,.82) var(--hold, 0%)); border-color: #bfe8ff; }
 
-/* ===== v5.19 우정 보상: 대화창의 하트 단계와 보상 ===== */
+/* ===== v5.21 우정 보상: 대화창의 하트 단계와 보상 ===== */
 .bond-chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px 1px 6px; margin-left: 4px; border-radius: 999px; border: 2px solid #e58aa0; background: #fff0f3; box-shadow: none; cursor: pointer; vertical-align: middle; }
 .bond-chip:hover { background: #ffe0e7; }
 .bond-chip .tier { font-size: .78rem; font-weight: 900; color: #a8173c; }

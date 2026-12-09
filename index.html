@@ -5,7 +5,7 @@
   <script src="lock.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=5.19">
+  <link rel="stylesheet" href="style.css?v=5.21">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -277,9 +277,9 @@
       </label>
       <label class="check"><input id="rememberKey" type="checkbox"> 이 브라우저에 키 기억하기</label>
       <p id="keyStatus" class="hint key-status"></p>
-      <p class="hint">키를 넣으면 🤖 주민 대화 · 📋 이웃의 부탁 · 📖 오늘의 이야기 · 🔨 건물 설계를 모두 이 키로 Claude가 만들어요. 키는 이 브라우저 안에만 있고, Anthropic API 말고 다른 곳으로는 보내지 않아요. 키가 없으면 체험 모드(미리 짜둔 대사·이야기책)로 돌아가요.</p>
+      <p class="hint">키를 넣으면 🤖 주민 대화 · 📋 이웃의 부탁 · 📖 오늘의 이야기 · 🔨 건물 설계를 모두 이 키로 Claude가 만들어요(횟수 제한 없음, 모델도 고를 수 있어요). 키는 이 브라우저 안에만 있고, Anthropic API 말고 다른 곳으로는 보내지 않아요. 키가 없으면 ✨ 모두의 Claude(하루 횟수 제한)로, 그것도 다 쓰면 체험 모드(미리 짜둔 대사·이야기책)로 돌아가요.</p>
       <label class="field">
-        <span>모델</span>
+        <span>모델 (내 키를 쓸 때)</span>
         <select id="modelSelect">
           <option value="claude-fable-5-2">Claude Fable 5.2 (최고 성능, 가장 비쌈)</option>
           <option value="claude-opus-5-5">Claude Opus 5.5 (기본, 성능과 가격 균형)</option>
@@ -307,7 +307,7 @@
           <div><kbd>B</kbd> 짓기</div><div><kbd>J</kbd> 미션 창 접기·펴기</div>
           <div><kbd>Z</kbd> 잠자기 (저녁부터)</div><div><kbd>C</kbd> 화면 고정</div>
           <div><kbd>X</kbd> 파쿠르 그만하기</div><div><kbd>H</kbd> 이 설정 열기</div>
-          <div>마우스 끌기: 카메라</div><div>휠: 가까이·멀리</div>
+          <div><kbd>G</kbd> 💎 보물 도감</div><div>마우스 끌기: 카메라 · 휠: 가까이·멀리</div>
         </div>
         <div class="keys-grid keys-touch">
           <div>왼쪽 조이스틱: 걷기</div><div>화면 끌기: 카메라</div>
@@ -328,6 +328,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=5.19"></script>
+  <script type="module" src="js/main.js?v=5.21"></script>
 </body>
 </html>

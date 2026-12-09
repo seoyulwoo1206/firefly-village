@@ -178,7 +178,7 @@ const HATS = {
     const btn = sphere(0.035, '#ffffff', {}, 10); btn.position.y = 0.325; g.add(btn);
     return g;
   },
-  // v5.19 단짝이 된 주민이 주는 것들
+  // v5.21 단짝이 된 주민이 주는 것들
   chef() { // 요리사 모자
     const g = new THREE.Group(); g.rotation.x = -0.1;
     const band = m(new THREE.CylinderGeometry(0.2, 0.215, 0.22, 20), mat('#ffffff', { roughness: 0.9 })); band.position.y = 0.3; g.add(band);

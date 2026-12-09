@@ -27,6 +27,7 @@ import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
 import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.10';
+import { createEggs } from './eggs.js?v=5.16';
 import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.10';
 
 // ================= 저장 =================
@@ -1032,6 +1033,7 @@ function renderStats() {
   }
   body.appendChild(dg);
   body.appendChild(el('p', 'hint', `🏦 은행 저금 ✨${save.bank} · 친해진 이웃 ${Object.values(save.npcs).filter((n) => n.friendship >= 4).length}명`));
+  eggs.renderBook(body); // 비밀 수첩 (이스터에그를 하나라도 찾은 뒤에만 보인다)
 }
 
 // ================= 퀘스트 =================
@@ -3328,6 +3330,7 @@ function nearestInteractable() {
     if (crate) { const d = Math.hypot(crate.x - x, crate.z - z); if (d < 3.4) consider(d - 2, { kind: 'crate', label: '⭐ 별똥 상자 열기' }); }
     if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
     { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 진짜 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
+    eggs.targets(x, z, consider); // 숨은 이스터에그 (분수·고양이)
   } else if (D) {
     const de = Math.hypot(x - D.exit.x, z - D.exit.z);
     if (de < 4.6) consider(de, { kind: 'exit', label: '↩ 밖으로 나가기' });
@@ -4671,7 +4674,8 @@ async function say(message, silent = false, intent = '') {
   pendingOffer = null;
   renderDQuest(npc);
   try {
-    const res = await npcTalk({
+    const secret = eggs.whisper(message, npc); // 이스터에그: 비밀 낱말에는 정해진 전설로 답한다
+    const res = secret ? { line: secret } : await npcTalk({
       apiKey, model,
       npc: { id: npc.id, name: npc.name, kind: npc.kind, job: npc.job, lines: npc.lines, persona: npc.persona, friendship: mem.friendship, history: mem.history, quest: mem.quest ? { ...mem.quest, text: npcQuestText(mem.quest), ready: npcQuestReady(mem.quest) } : null },
       ctx: { ...storyCtx(), avoid: save.offerLog ?? [] },
@@ -6159,6 +6163,8 @@ function step(dt) {
   mapTimer += dt;
   if (mapTimer > 0.1) { mapTimer = 0; drawMinimap(); if (panelOpen('mapPanel') && Math.floor(elapsed * 2) % 2 === 0) drawBigMap(); }
 
+  eggs.update(dt, elapsed); // 숨은 이스터에그 (주민이 자리를 잡은 뒤에 돌아야 한다)
+
   saveTimer += dt;
   if (saveTimer > 8) { saveTimer = 0; persist(); }
 }
@@ -6209,6 +6215,14 @@ function loop() {
 
 // ================= 시작 =================
 buildWorld();
+// 숨은 이스터에그 (js/eggs.js). 필요한 것만 넘겨준다
+const eggs = createEggs({
+  scene, village, save, player, P, heightAt, SEA_Y, PLACES, GATES, sfx, makeLabel, glowTex, isTouch,
+  toast, banner, burst, floatText, ringFx, addCoins, addItem, gainXp, persist, canAct, hourNow, sitPose,
+  isNight: () => isNightNow(), diving: () => dive.on, residents: () => residents, city: () => city, colliders: () => colliders.city,
+  quiet: () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && $('help').classList.contains('hidden') && !$('settings').open && !$('loginDlg').open,
+  refreshBook: () => { if (panelOpen('statPanel')) renderStats(); },
+});
 cityTall = colliders.city.filter((c) => c.h > 2.5);
 buildMapImage();
 save.buildings.forEach(addBuildingMesh);
@@ -6325,4 +6339,5 @@ window.__game = {
   sim(sec, dt = 0.05) { for (let t = 0; t < sec - 1e-9; t += dt) step(dt); },
   errors: [], renderer,
 };
+window.__game.eggs = eggs;
 loop();

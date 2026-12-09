@@ -8,7 +8,7 @@ import {
 } from './world.js?v=5.10';
 import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
 import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=5.10';
+import { buildDungeon } from './dungeons.js?v=5.17';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -3883,8 +3883,8 @@ function updatePit(dt) {
       if (cp.cp) { floatText(above(), '🚩', '#bfffd0'); sfx.coin(); }
       if (cp === C.exit && !C.crossed && run.pitCp !== C.exit) { // 처음 건넜다
         C.crossed = true; sfx.quest();
-        const prize = 4 + run.floor * 3 + Math.round(C.d * 10);
-        addCoins(prize, above()); gainStat('agi', 6 + Math.round(C.d * 8));
+        const prize = 4 + run.floor * 3 + Math.round(C.d * 24); // v5.17: 어려운 낭떠러지일수록 상금이 크다
+        addCoins(prize, above()); gainStat('agi', 6 + Math.round(C.d * 12));
         floatText(above().add(new THREE.Vector3(0, 0.8, 0)), '🏃 돌파!', '#bfffd0');
       }
       run.pitCp = cp;
@@ -3894,7 +3894,7 @@ function updatePit(dt) {
     const c = run.pitCp ?? C.entry;
     player.position.set(c.x + DUNGEON_X, (c.top ?? 0) + 0.05, c.z);
     P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.lunge = null; P.plunge = false; P.onGround = true; P.plat = null;
-    P.hurtCd = 0; hurt(Math.max(3, Math.round(maxHp() * 0.1)));
+    P.hurtCd = 0; hurt(Math.max(3, Math.round(maxHp() * (0.06 + 0.08 * C.d)))); // v5.17: 쉬운 던전은 덜 아프고(6%) 어려운 던전은 더 아프다(14%)
     burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), '#bfe3ff', 14, 4);
     sfx.fail();
   }

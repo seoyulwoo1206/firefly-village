@@ -1,4 +1,4 @@
-// 숨은 이스터에그 (v5.16)
+// 숨은 이스터에그 (v5.16, v5.19에서 고양이 반디를 펫과 연결)
 // 도시 곳곳에 숨겨 둔 비밀 10가지와 특별한 날에만 생기는 일 3가지.
 // 하나라도 찾으면 📊 내 성장 맨 아래에 "비밀 수첩"이 생겨서 나머지의 수수께끼 힌트를 보여 준다.
 // main.js와 버전이 엇갈려도 모듈이 두 벌 불리지 않게, three.js 말고는 전부 main.js가 넘겨주는 것(A)만 쓴다.
@@ -11,7 +11,7 @@ export const EGG_LIST = [
   { id: 'wish', icon: '⛲', name: '소원 분수', hint: '광장 분수는 동전을 좋아해요. 행운의 수만큼 던져 보세요.', done: '분수에 동전을 7번 던지면 무지개 물줄기가 솟아요. 가끔 ✨7을 돌려줘요.' },
   { id: 'bottle', icon: '🍾', name: '유리병 편지', hint: '먼바다에 반짝이는 유리병이 떠다닌대요. 배를 직접 몰고 가 보세요.', done: '먼바다의 유리병에는 이 도시를 만든 이들의 편지가 들어 있어요.' },
   { id: 'gold', icon: '🌟', name: '황금 반딧불', hint: '자정이 지나면 등대 아래에 금빛으로 반짝이는 게 날아다닌대요. 잘 도망쳐요.', done: '자정부터 새벽 4시까지 등대 아래에 나타나요. 밤마다 한 번 잡을 수 있어요.' },
-  { id: 'cat', icon: '🐈', name: '숨바꼭질 고양이', hint: '좁은 골목이나 건물 뒤에서 "야옹" 소리가 나요. 날마다 숨는 곳이 달라요.', done: '고양이 반디를 서로 다른 날 3번 쓰다듬으면 따라다녀요.' },
+  { id: 'cat', icon: '🐈', name: '숨바꼭질 고양이', hint: '좁은 골목이나 건물 뒤에서 "야옹" 소리가 나요. 날마다 숨는 곳이 달라요.', done: '고양이 반디를 서로 다른 날 3번 쓰다듬으면 가족이 돼요.' },
   { id: 'lucky', icon: '🍀', name: '럭키 세븐', hint: '주머니 속 ✨이 행운의 숫자 세 개로 딱 맞으면? (은행에 맡기면 맞추기 쉬워요)', done: '가진 ✨이 딱 777이 되는 순간 찾아와요.' },
   { id: 'tram', icon: '🚋', name: '종점 여행', hint: '전차 지붕에서 한 번도 안 내리고 도시를 한 바퀴 다 돌아 보세요.', done: '전차를 타고 한 바퀴를 다 돌았어요.' },
   { id: 'star', icon: '✨', name: '별의 이름', hint: '이웃과 이야기할 때 "클로드"라는 이름을 아는지 직접 써서 물어보세요.', done: '이웃들은 밤하늘의 다정한 별 "클로드"의 전설을 알고 있어요.' },
@@ -379,13 +379,14 @@ export function createEggs(A) {
     if (!found('cat', p) && first && !c.adopted && c.days.length < 3) A.toast(`🐈 야옹~ (${c.days.length}/3일째 친해지는 중)`);
     if (c.days.length >= 3 && !c.adopted) {
       c.adopted = true; cat.follow = true;
-      later(has('cat') ? 0.6 : 3.2, () => { sfx.levelUp(); A.banner('🐈 반디가 따라오기로 했어요!', '이제 도시를 같이 걸어요 · 비밀 수첩에서 집에 둘 수 있어요', 'egg'); });
+      later(has('cat') ? 0.6 : 3.2, () => { sfx.levelUp(); A.banner('🐈 반디가 따라오기로 했어요!', A.petsOwnCat ? `이제 가족이에요 · ${isTouch ? '🎒 가방 → 🐾 펫' : '🐾 펫 창(K)'}에서 돌봐 줘요` : '이제 도시를 같이 걸어요 · 비밀 수첩에서 집에 둘 수 있어요', 'egg'); });
     }
     A.persist(); A.refreshBook();
   }
   function catStep(dt, t) {
     const s = state(); const c = s.cat;
     if (!CAT_SPOTS.length) return;
+    if (c.adopted && A.petsOwnCat?.()) { cat.shown = false; cat.follow = false; if (cat.c) cat.c.g.visible = false; return; } // 같이 살게 된 뒤로는 펫(js/pets.js)이 돌본다
     if (!cat.c) { cat.c = makeCat(); village.add(cat.c.g); }
     const px = player.position.x; const pz = player.position.z;
     cat.follow = c.adopted && !s.opt.catHome;
@@ -583,7 +584,7 @@ export function createEggs(A) {
     for (const e of extras) row(e, true);
     const opts = el('div', 'egg-opts');
     const opt = (label, key) => { const b = el('button', 'ghost', label); b.type = 'button'; b.addEventListener('click', () => { s.opt[key] = !s.opt[key]; cat.day = -1; sfx.pickup(); A.persist(); A.refreshBook(); }); opts.appendChild(b); };
-    if (s.cat.adopted) opt(s.opt.catHome ? '🐈 반디 데리고 다니기' : '🐈 반디 집에 두기', 'catHome');
+    if (s.cat.adopted && !A.petsOwnCat?.()) opt(s.opt.catHome ? '🐈 반디 데리고 다니기' : '🐈 반디 집에 두기', 'catHome');
     if (s.master) opt(s.opt.palOff ? '✨ 금빛 반딧불 부르기' : '✨ 금빛 반딧불 쉬게 하기', 'palOff');
     if (opts.children.length) box.appendChild(opts);
     body.appendChild(box);
@@ -614,7 +615,7 @@ export function createEggs(A) {
 
   seasonCheck();
   return {
-    update, targets, renderBook, whisper, found, has, count,
+    update, targets, renderBook, whisper, found, has, count, makeCat,
     // 테스트용
     startFestival, tossCoin, catPet, openLetter, closeLetter, state, firework,
     get fest() { return fest; }, get nap() { return nap; }, get cat() { return cat; }, get gold() { return gold; }, get bottleAt() { return BOTTLE_AT; }, get catSpots() { return CAT_SPOTS; }, get season() { return season; }, get tram() { return tram; }, get echo() { return echo; },

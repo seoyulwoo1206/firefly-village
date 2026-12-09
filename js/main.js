@@ -18,7 +18,7 @@ import {
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
 } from './data.js?v=5.18';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.18';
+import { npcTalk, designBuilding, writeStory, checkKey, petNames, petDiary, GameAIError } from './ai.js?v=5.19';
 import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.18';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
@@ -27,7 +27,8 @@ import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
 import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.18';
-import { createEggs } from './eggs.js?v=5.18';
+import { createEggs } from './eggs.js?v=5.19';
+import { createPets } from './pets.js?v=5.19';
 import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.18';
 
 // ================= 저장 =================
@@ -823,6 +824,7 @@ const gearTexts = () => [
   `👕 ${outfitOf().name}`,
 ];
 
+let pets = null; // 펫 (js/pets.js). 세상을 다 지은 뒤에 만든다
 const PANELS = ['invPanel', 'buildPanel', 'placePanel', 'statPanel', 'mapPanel', 'ferryPanel', 'villaPanel'];
 let placeId = null;
 function togglePanel(id, show) {
@@ -2078,6 +2080,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'x' && P.area === 'dungeon') askLeaveDungeon();
   else if (k === 'h') openSettings(true);
   else if (k === 'j') toggleQuests();
+  else if (k === 'k') pets.toggle();
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? 1 : -1);
   else if (k === 'q') useSkill('dash');
   else if (k === 'r') useSkill('spin');
@@ -3215,6 +3218,7 @@ function finderList() {
   for (const [id, g] of Object.entries(GATE_SPOT)) list.push({ cat: '던전', name: DUNGEONS[id].name, emoji: DUNGEONS[id].emoji, x: g.x, z: g.z, sub: `Lv ${DUNGEONS[id].lv}` });
   for (const n of residents.list) list.push({ cat: '주민', name: n.name, emoji: n.emoji, track: () => n, sub: n.job });
   list.push({ cat: '놀 거리', name: '달맞이 공원 망원경', emoji: '🔭', x: SCOPE.x, z: SCOPE.z, sub: '밤에 별자리 잇기' });
+  if (pets) list.push(pets.finder());
   for (const it of list) if (it.track) { const t = it.track(); it.x = t.x; it.z = t.z; }
   // 물건: 검색했을 때만 나온다. 누르면 구하는 곳으로 안내
   for (const [name, src] of Object.entries(itemSources())) {
@@ -3331,7 +3335,9 @@ function nearestInteractable() {
     if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
     { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 진짜 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
     eggs.targets(x, z, consider); // 숨은 이스터에그 (분수·고양이)
+    pets.targets(x, z, consider); // 펫 (쉼터·곁에 앉은 펫·집에서 기다리는 펫)
   } else if (D) {
+    pets.dunTarget(x, z, consider);
     const de = Math.hypot(x - D.exit.x, z - D.exit.z);
     if (de < 4.6) consider(de, { kind: 'exit', label: '↩ 밖으로 나가기' });
     if (D.stairs) { const d = Math.hypot(x - D.stairs.x, z - D.stairs.z); if (d < 3.6) consider(d - 1, { kind: 'stairs', label: D.stairs.open ? `⬇ ${run.floor + 1}층으로 내려가기` : `🔒 몬스터를 ${Math.max(0, D.needKills - run.kills)}마리 더 잡아요` }); }
@@ -4499,6 +4505,7 @@ function playerSummary() {
     main_quest: mainQuestInfo(),
     neighbor_requests: residents.list.filter((n) => save.npcs[n.id].quest).map((n) => `${n.name}: ${npcQuestText(save.npcs[n.id].quest)}`),
     today_story: save.story && !save.story.done ? save.story.title : null,
+    pet: pets?.summary() ?? null,
   };
 }
 function mainQuestInfo() {
@@ -5422,6 +5429,7 @@ function drawMapShapes(g) {
   }
   // 던전 입구
   for (const gt of Object.values(GATES)) { g.fillStyle = '#e7c8ff'; circle(gt.x, gt.z, 3.1); g.fill(); g.fillStyle = '#7a2ad6'; circle(gt.x, gt.z, 2.6); g.fill(); g.fillStyle = '#12081e'; circle(gt.x, gt.z, 1.4); g.fill(); }
+  pets?.drawMap(g); // 꼬리별 쉼터
   g.lineCap = 'butt'; g.lineJoin = 'miter';
 }
 
@@ -6169,6 +6177,7 @@ function step(dt) {
   if (mapTimer > 0.1) { mapTimer = 0; drawMinimap(); if (panelOpen('mapPanel') && Math.floor(elapsed * 2) % 2 === 0) drawBigMap(); }
 
   eggs.update(dt, elapsed); // 숨은 이스터에그 (주민이 자리를 잡은 뒤에 돌아야 한다)
+  pets.update(dt, elapsed); // 펫
 
   saveTimer += dt;
   if (saveTimer > 8) { saveTimer = 0; persist(); }
@@ -6224,12 +6233,26 @@ function loop() {
 // ================= 시작 =================
 buildWorld();
 // 숨은 이스터에그 (js/eggs.js). 필요한 것만 넘겨준다
+const quietNow = () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && $('help').classList.contains('hidden') && !$('settings').open && !$('loginDlg').open;
 const eggs = createEggs({
   scene, village, save, player, P, heightAt, SEA_Y, PLACES, GATES, sfx, makeLabel, glowTex, isTouch,
   toast, banner, burst, floatText, ringFx, addCoins, addItem, gainXp, persist, canAct, hourNow, sitPose,
   isNight: () => isNightNow(), diving: () => dive.on, residents: () => residents, city: () => city, colliders: () => colliders.city,
-  quiet: () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && $('help').classList.contains('hidden') && !$('settings').open && !$('loginDlg').open,
+  quiet: quietNow,
   refreshBook: () => { if (panelOpen('statPanel')) renderStats(); },
+  petsOwnCat: () => Boolean(pets?.ownsCat()), // 같이 살게 된 고양이 반디는 펫 쪽에서 돌본다
+});
+// 펫 키우기 (js/pets.js). 달맞이 공원의 꼬리별 쉼터, 따라다니는 펫, 🐾 펫 창
+pets = createPets({
+  scene, village, save, player, P, heightAt, SEA_Y, PLACES, sfx, makeLabel, isTouch, ICON, EDIBLE, DUNGEON_X, PANELS, eggs,
+  toast, banner, burst, floatText, ringFx, addCoins, addItem, persist, canAct, togglePanel, setPin,
+  isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city, quiet: quietNow,
+  monsters: () => monsters, training: () => Boolean(run.train), maxHp,
+  heal: (n) => { save.hp = Math.min(maxHp(), save.hp + n); },
+  petHit: (m, k) => damageMonster(m, Math.max(1, Math.round(atkPower() * k)), null, false, 0, { power: 0.5 }),
+  timeText: () => timeName(hourNow()),
+  hasKey: () => Boolean(apiKey) && keyState !== 'bad',
+  ai: { names: (q) => petNames({ apiKey, model, ...q }), diary: (q) => petDiary({ apiKey, model, ...q }) },
 });
 cityTall = colliders.city.filter((c) => c.h > 2.5);
 buildMapImage();
@@ -6348,4 +6371,5 @@ window.__game = {
   errors: [], renderer,
 };
 window.__game.eggs = eggs;
+window.__game.pets = pets;
 loop();

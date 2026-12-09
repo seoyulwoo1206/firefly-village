@@ -335,6 +335,21 @@ const PALETTES = {
   'shroom:shadow': { cap: '#4a2f7a', capGlow: '#6a3aa0', dot: '#c9a0ff', stem: '#cfc4e0', eye: '#c9a0ff' },
   'wisp:ice': { color: '#7fd8ff' },
   'wisp:keeper': { color: '#ffd27a', crown: true, scale: 2.4 },
+  // v5.16 새 던전 몬스터
+  'beetle:leaf': { shell: '#4f9a3a' },
+  'beetle:stag': { shell: '#5a2f1a', horn: '#ffe9a8', hornGlow: '#ff9a2a', scale: 2.3 },
+  'spider:moss': { key: 'G', base: '#5a7a4a', dark: '#1a2a14', leg: '#3a4a2a', mark: '#b8ff7a', eye: '#d8ff9a' },
+  'slime:sea': { color: '#4ac8e0', atten: '#0a5a8a', core: '#fff0a0', coreGlow: '#ffd23f' },
+  'slime:captain': { color: '#3aa8d8', atten: '#0a3a7a', core: '#ffe27a', coreGlow: '#ffb000', crown: true, scale: 2.6 },
+  'beetle:crab': { shell: '#e0603a', horn: '#fff0e0' },
+  'wisp:ghost': { color: '#9ff0d0' },
+  'slime:crystal': { color: '#b8a8ff', atten: '#3a2a9a', core: '#ffffff', coreGlow: '#8fd8ff', emissive: '#5a4aff' },
+  'spider:crystal': { key: 'C', base: '#7a6ac8', dark: '#1e1a4a', leg: '#4a3f8a', mark: '#8fd8ff', eye: '#bfeaff' },
+  'wisp:star': { color: '#fff3a8' },
+  'golem:crystal': { key: 'C', rock: '#6a62a8', rockDark: '#221e4a', moss: '#8fd8ff', mossDark: '#3a6ac8', mossGlow: '#5fc8ff', glowC: '#e8f6ff', glow: '#8fd8ff' },
+  'wisp:aurora': { color: '#8fffd8', crown: true, scale: 2.5 },
+  'beetle:lava': { shell: '#3a2420', horn: '#ffb060', hornGlow: '#ff4a00' },
+  'spider:lava': { key: 'L', base: '#5a2a20', dark: '#1a0806', leg: '#3a1810', mark: '#ff6a1a', eye: '#ffd000', scale: 2.2 },
 };
 
 // spec: 'slime' 또는 'slime:fire' 처럼 종류:변종

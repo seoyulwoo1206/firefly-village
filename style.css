@@ -1020,7 +1020,7 @@ body.panel-open .boost-bar, body.modal-open .boost-bar { display: none; }
 /* v5.10 잠수: ⬆ 말풍선을 꾹 누르는 동안 차오르는 막대 */
 .prompt.quiet.holdfill { opacity: 1; background: linear-gradient(90deg, #2f9fe8 var(--hold, 0%), rgba(18,14,30,.82) var(--hold, 0%)); border-color: #bfe8ff; }
 
-/* ===== v5.20 첫 입장 로그인 ===== */
+/* ===== v5.21 첫 입장 로그인 ===== */
 .login-dlg { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .login-dlg.gate::backdrop { background: rgba(10,13,30,.74); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .login-dlg .lg-step.hidden { display: none; }

@@ -253,3 +253,13 @@ body.is-touch .use-bar { width: 180px; }
   body.is-touch .center-msg { font-size: 1.02rem; }
   body.is-touch .spectate { gap: 5px; padding: 6px 8px; font-size: .86rem; }
 }
+
+/* 조작감: 아직 쿨타임인 스킬을 누르면 단추가 도리도리, 마우스 안내, 누른 자리로 따라오는 조이스틱 */
+.sk button.deny { animation: skdeny .3s ease-out; border-color: #ff6a6a; }
+@keyframes skdeny { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.mouse-hint { position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(26, 22, 38, .78); font-size: .86rem; font-weight: 700; white-space: nowrap; }
+body.is-touch .mouse-hint { display: none; }
+.touch .joy.on { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .6); }
+.pick-bubble { touch-action: none; }
+#hud button { touch-action: manipulation; }
+#hud .t-btn, #hud .sk button { touch-action: none; }

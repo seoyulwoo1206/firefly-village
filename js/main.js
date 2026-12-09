@@ -18,18 +18,19 @@ import {
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
 } from './data.js?v=5.18';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, GameAIError } from './ai.js?v=5.20';
+import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, GameAIError } from './ai.js?v=5.21';
 import { sharedAI } from './ai-config.js?v=5.19';
 import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.18';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js?v=5.20';
-import { cleanName, callName } from './names.js?v=5.20';
+import { cloud } from './cloud.js?v=5.21';
+import { cleanName, callName } from './names.js?v=5.21';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
 import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.18';
 import { createEggs } from './eggs.js?v=5.18';
+import { createTreasure } from './treasure.js?v=5.20';
 import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.18';
 
 // ================= 저장 =================
@@ -2131,6 +2132,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'x' && P.area === 'dungeon') askLeaveDungeon();
   else if (k === 'h') openSettings(true);
   else if (k === 'j') toggleQuests();
+  else if (k === 'g') treasure.toggle(); // 💎 보물 도감
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? 1 : -1);
   else if (k === 'q') useSkill('dash');
   else if (k === 'r') useSkill('spin');
@@ -3380,6 +3382,7 @@ function nearestInteractable() {
       const d = Math.hypot(b.rec.x - x, b.rec.z - z) - b.col.r;
       if (d < 2.6) consider(d + 0.3, { kind: 'bed', label: `🌙 ${b.bp.name}에서 자기` });
     }
+    treasure.targets(x, z, consider); // 숨은 보물 (반쯤 묻힌 반짝임)
     if (crate) { const d = Math.hypot(crate.x - x, crate.z - z); if (d < 3.4) consider(d - 2, { kind: 'crate', label: '⭐ 별똥 상자 열기' }); }
     if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
     { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 진짜 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
@@ -4552,6 +4555,7 @@ function playerSummary() {
     main_quest: mainQuestInfo(),
     neighbor_requests: residents.list.filter((n) => save.npcs[n.id].quest).map((n) => `${n.name}: ${npcQuestText(save.npcs[n.id].quest)}`),
     today_story: save.story && !save.story.done ? save.story.title : null,
+    treasure: treasure.summary(dialogNpc), // 보물 도감 진행도와 이 이웃이 아는 소문
   };
 }
 function mainQuestInfo() {
@@ -6198,6 +6202,7 @@ function step(dt) {
   }
   updateShots(dt);
   updateFx(dt);
+  treasure.update(dt, elapsed); // 숨은 보물 반짝임·도감 보상 꾸밈
   torch.position.set(player.position.x, player.position.y + 3, player.position.z);
   sun.target.position.copy(player.position);
 
@@ -6301,6 +6306,13 @@ const eggs = createEggs({
 });
 cityTall = colliders.city.filter((c) => c.h > 2.5);
 buildMapImage();
+// 숨은 보물찾기 (js/treasure.js). 필요한 것만 넘겨준다
+const treasure = createTreasure({
+  scene, village, save, player, P, heightAt, SEA_Y, SKY, sfx, makeLabel, isTouch,
+  toast, banner, burst, ringFx, addCoins, addItem, gainXp, persist, canAct, setPin, togglePanel,
+  isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city,
+});
+PANELS.push('treasurePanel');
 save.buildings.forEach(addBuildingMesh);
 applyQuality();
 dressPlayer();
@@ -6560,7 +6572,7 @@ window.__game = {
   ensureStory, storyQuest, objWhere, npcQuestReady, syncLost, lostMeshes, layoutHud, verifyKey, ensureBounties, acceptOffer, deliverTo, guideTodo, get pendingOffer() { return pendingOffer; }, OBJ_BY_KEY,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
-  hurt, shovePlayer,
+  hurt, shovePlayer, treasure,
   sim(sec, dt = 0.05) { for (let t = 0; t < sec - 1e-9; t += dt) step(dt); },
   errors: [], renderer,
 };

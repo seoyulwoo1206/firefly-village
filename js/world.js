@@ -1,6 +1,6 @@
 // 섬 지형, 하늘, 구름, 풀, 물, 바다
 import * as THREE from '../vendor/three.mjs';
-import { noise3 } from './monsters.js';
+import { noise3 } from './monsters.js?v=5.16';
 
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function fbm2(x, z) { let s = 0; let a = 0.5; let f = 1; for (let i = 0; i < 4; i++) { s += a * noise3(x * f, 0.5, z * f); a *= 0.5; f *= 2; } return s; }
@@ -43,6 +43,9 @@ export const GATES = {
   ember: { x: 86, z: -4, rot: -Math.PI / 2 },
   frost: { x: -56, z: -72, rot: 0.1 },
   light: { x: -34, z: 98, rot: 2.25 },
+  // v5.16 새 던전: 속삭임 숲 깊은 곳의 뿌리 굴, 동쪽 바닷가 언덕의 별빛 수정굴
+  root: { x: -85, z: -31, rot: 0.36 },
+  crystal: { x: 85, z: 55, rot: Math.PI },
 };
 // 흙길 (도시 밖으로 나가는 길)
 export const TRAILS = [
@@ -59,6 +62,9 @@ export const TRAILS = [
   [[66, -2], [80, 16], [96, 27], [106, 28]],
   [[-92, -4], [-103, -1], [-109, 0]],
   [[0, -46], [16, -60], [28, -78], [28, -106]],
+  // v5.16 새 던전으로 가는 길
+  [[-70, 2], [-78, -13], [-83.2, -26]],
+  [[80, 16], [87, 33], [85, 50]],
 ];
 const PARK_RING = POND.r + 4.5;
 export function trailDist(x, z) {
@@ -143,7 +149,30 @@ export const ISLANDS = [
     dock: { x1: 84, x2: 106, z1: -205.4, z2: -200.6 }, boat: { x: 88, z: -198.9, yaw: -Math.PI / 2 }, land: { x: 88, z: -201.8 },
     pois: [{ name: '내 별장 터', x: 146, z: -201, r: 19 }, { name: '조개 해변', x: 172, z: -221, r: 9 }, { name: '바람 언덕', x: 128, z: -231, r: 8 }],
   },
+  // v5.16 새 섬 3곳 (hill: 언덕·봉우리 자리)
+  {
+    id: 'pirate', name: '해골 해적섬', emoji: '🏴‍☠️', lv: 8, stars: 2, x: -262, z: 190, r: 38, seed: 3.3, base: 1.0,
+    desc: '난파선 돛대 · 해골 바위 · 보물 모래톱',
+    dock: { x1: -236, x2: -210, z1: 187.6, z2: 192.4 }, boat: { x: -214, z: 185.9, yaw: Math.PI / 2 }, land: { x: -214, z: 190 },
+    hill: { x: -287, z: 187 },
+    pois: [{ name: '난파선 돛대', x: -257, z: 207, r: 11 }, { name: '해골 바위', x: -281, z: 188, r: 10 }, { name: '보물 모래톱', x: -252, z: 172, r: 10 }, { name: '대포 언덕', x: -274, z: 168, r: 8 }],
+  },
+  {
+    id: 'ice', name: '얼음꽃 빙하섬', emoji: '🧊', lv: 13, stars: 3, x: 268, z: -178, r: 32, seed: 6.1, base: 1.1,
+    desc: '오로라 얼음 봉우리 · 이글루 마을',
+    dock: { x1: 220, x2: 246, z1: -180.4, z2: -175.6 }, boat: { x: 224, z: -173.9, yaw: -Math.PI / 2 }, land: { x: 224, z: -176.8 },
+    hill: { x: 272, z: -190 },
+    pois: [{ name: '오로라 얼음 봉우리', x: 272, z: -190, r: 11 }, { name: '이글루 마을', x: 258, z: -164, r: 9 }, { name: '눈사람 언덕', x: 284, z: -166, r: 8 }, { name: '얼음 궁전 입구', x: 284, z: -180, r: 8 }],
+  },
+  {
+    id: 'volcano', name: '불꽃 화산섬', emoji: '🌋', lv: 18, stars: 5, x: 58, z: 258, r: 40, seed: 8.8, base: 1.0,
+    desc: '끓는 분화구 · 김 나는 온천',
+    dock: { x1: 86, x2: 112, z1: 255.6, z2: 260.4 }, boat: { x: 108, z: 253.9, yaw: Math.PI / 2 }, land: { x: 108, z: 258 },
+    hill: { x: 47, z: 260 }, oasis: { x: 76, z: 277, r: 4.2 },
+    pois: [{ name: '끓는 분화구', x: 47, z: 260, r: 9 }, { name: '김 나는 온천', x: 76, z: 277, r: 9 }, { name: '흑요석 숲', x: 62, z: 232, r: 10 }, { name: '화산 심장 입구', x: 78, z: 247, r: 8 }],
+  },
 ];
+export const CRATER = { r: 4.1, y: 11.7 }; // 화산섬 분화구의 용암 (hill 자리, 반지름·높이)
 // 무인도 별장 터 (가운데가 평평하다)
 export const VILLA_PLOT = { x: 146, z: -201, y: 1.7, r: 19 };
 // 부두 바다 쪽 방향 (+1: 동쪽이 바다, -1: 서쪽이 바다)
@@ -154,12 +183,15 @@ Object.assign(GATES, {
   spore: { x: -126, z: 194, rot: 1.19 },
   tomb: { x: 210, z: 180, rot: -Math.PI / 2 },
   gale: { x: 264, z: -58, rot: -1.19 },
+  cove: { x: -276, z: 189, rot: Math.PI / 2 },
+  glacier: { x: 286.5, z: -180, rot: -Math.PI / 2 },
+  magma: { x: 79, z: 245, rot: 0.9 },
 });
 // 하늘에 떠 있는 섬 (비행기로만 간다). 땅 높이(heightAt)와는 상관없이 발판으로만 서 있다
 export const SKY = { id: 'sky', name: '구름 하늘섬', emoji: '☁️', x: -190, z: -170, y: 64, r: 18, lv: 20, stars: 5, gate: { x: -182, z: -180, rot: -0.6 } };
-export const ISLAND_GATES = ['boo', 'spore', 'tomb', 'gale'];
+export const ISLAND_GATES = ['boo', 'spore', 'tomb', 'gale', 'cove', 'glacier', 'magma'];
 for (const I of ISLANDS) {
-  I.hill = I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -232, z: 40 } : I.id === 'lone' ? { x: 128, z: -231 } : { x: 182, z: 152 };
+  I.hill ??= I.id === 'wind' ? { x: 214, z: -52 } : I.id === 'shroom' ? { x: -76, z: 206 } : I.id === 'fun' ? { x: -232, z: 40 } : I.id === 'lone' ? { x: 128, z: -231 } : { x: 182, z: 152 };
   if (I.id === 'dune') I.oasis = { x: 160, z: 192, r: 6.5 };
   if (I.id === 'shroom') I.oasis = { x: -82, z: 228, r: 4.5 };
 }
@@ -178,6 +210,7 @@ export function onDock(x, z) {
 }
 // 섬 근처 바다는 걸어서 막히지 않게 (섬 둘레까지 갈 수 있다)
 export const nearIsland = (x, z) => ISLANDS.some((I) => Math.hypot(x - I.x, z - I.z) < I.r + 20);
+const FLAT_ISLES = new Set(['fun', 'lone', 'pirate', 'ice', 'volcano']); // 낮은 언덕을 따로 얹지 않는 섬
 function islandH(I, x, z) {
   const dx = x - I.x; const dz = z - I.z; const d = Math.hypot(dx, dz);
   const n = fbm2(x * 0.035 + I.seed * 13, z * 0.035 - I.seed * 5);
@@ -193,6 +226,17 @@ function islandH(I, x, z) {
     h += ridge * ridge * 3.2 * smooth(0.25, 0.65, n) + 1.2 * smooth(16, 6, hd);
   } else if (I.id === 'fun') {
     h += Math.max(0, fbm2(x * 0.04, z * 0.04 + 3) - 0.5) * 2; // 놀이공원은 거의 평평하게
+  } else if (I.id === 'pirate') {
+    // 낮은 모래섬 + 서쪽 해골 바위 언덕
+    h += Math.max(0, fbm2(x * 0.06 + 8, z * 0.06 + 1) - 0.45) * 3 + 4.6 * smooth(14, 4, hd);
+  } else if (I.id === 'ice') {
+    // 층층이 얼어붙은 빙하 언덕 (계단처럼 층이 진다)
+    // 봉우리 둘레(반지름 10)는 평평한 마루: 얼음 기둥 코스가 서는 자리
+    const t = 6.5 * smooth(19, 10, hd) + Math.max(0, fbm2(x * 0.05 + 6, z * 0.05 + 2) - 0.42) * 5 * smooth(9, 15, hd);
+    h += Math.floor(t / 1.1) * 1.1 * 0.55 + t * 0.45;
+  } else if (I.id === 'volcano') {
+    // 화산: 가파른 산 + 꼭대기 분화구
+    h += 15 * smooth(25, 6.5, hd) - 5.5 * smooth(6, 3, hd) + Math.max(0, fbm2(x * 0.08 + 1, z * 0.08 + 4) - 0.45) * 2.2 * smooth(7, 12, hd);
   } else if (I.id === 'lone') {
     // 낮은 모래 둔덕 + 바람 언덕, 가운데 별장 터는 평평하게
     h += Math.max(0, fbm2(x * 0.07 + 2, z * 0.07 + 5) - 0.42) * 2.4 + 4.2 * smooth(11, 2, hd);
@@ -200,7 +244,7 @@ function islandH(I, x, z) {
   } else {
     h += 10 * smooth(28, 2, hd) + Math.max(0, fbm2(x * 0.05, z * 0.05 + 9) - 0.45) * 5;
   }
-  if (I.id !== 'fun' && I.id !== 'lone') h += Math.max(0, fbm2(x * 0.028 + I.seed * 3, z * 0.028) - 0.48) * 7; // 넓어진 섬에 낮은 언덕
+  if (!FLAT_ISLES.has(I.id)) h += Math.max(0, fbm2(x * 0.028 + I.seed * 3, z * 0.028) - 0.48) * 7; // 넓어진 섬에 낮은 언덕
   if (I.oasis) { const o = Math.hypot(x - I.oasis.x, z - I.oasis.z); h = h * smooth(I.oasis.r - 1, I.oasis.r + 5, o) + (0.35 - 1.1 * smooth(I.oasis.r, I.oasis.r - 2.5, o)) * (1 - smooth(I.oasis.r - 1, I.oasis.r + 5, o)); }
   // 부두 근처와 던전 입구 앞은 평평하게
   h = 0.55 + (h - 0.55) * smooth(1.5, 10, rectDist(x, z, I.dock));
@@ -241,7 +285,11 @@ export function createIslandTerrain(parent, I) {
     wind: { a: '#72cf5c', b: '#55b34c', hi: '#a8d86a', beach: '#efe0aa', dirt: '#b99a62' },
     fun: { a: '#7fd36a', b: '#66c25a', hi: '#f4c9e0', beach: '#f4e4b4', dirt: '#e8d6b8' },
     lone: { a: '#7ccf62', b: '#5fb95a', hi: '#a9dc74', beach: '#fbeec2', dirt: '#e6d3a0' },
+    pirate: { a: '#ecd79c', b: '#dcc282', hi: '#74b95a', beach: '#f8ebbc', dirt: '#c9a36a' },
+    ice: { a: '#f2f8ff', b: '#d6e9f8', hi: '#9fd4f2', beach: '#cfe2ee', dirt: '#b8d4e6' },
+    volcano: { a: '#4c434a', b: '#39323a', hi: '#8a3a26', beach: '#5c545c', dirt: '#2a2428' },
   }[I.id];
+  const lava = new THREE.Color('#ff7a1a');
   const ca = new THREE.Color(T.a); const cb = new THREE.Color(T.b); const chi = new THREE.Color(T.hi); const cbeach = new THREE.Color(T.beach);
   const seabed = new THREE.Color('#c9c08a'); const green = new THREE.Color('#5fbf55'); const petal = [new THREE.Color('#ff7eb6'), new THREE.Color('#ffd84a'), new THREE.Color('#ffffff'), new THREE.Color('#b78bff')];
   for (let i = 0; i < pos.count; i++) {
@@ -255,6 +303,14 @@ export function createIslandTerrain(parent, I) {
     if (I.id === 'fun') { const pv = Math.hypot(x - I.x, z - I.z); const ring = Math.abs(pv - 20) < 3 || Math.abs(x - I.x - (z - I.z) * 0.1) < 2.5 && pv < 30; if (ring && h > 0.7) c.copy(chi).lerp(new THREE.Color('#ffe7a8'), Math.floor(x * 0.5 + z * 0.5) % 2 ? 0.5 : 0); }
     if (I.id === 'wind' && h > 4) c.lerp(chi, Math.min(1, (h - 4) / 6) * 0.5);
     if (I.id === 'wind' && noise3(x * 0.3, 7, z * 0.3) > 0.68 && h > 0.8) c.lerp(petal[Math.floor(noise3(x * 0.9, 2, z * 0.9) * 4) % 4], 0.65);
+    if (I.id === 'pirate' && h > 2.3) c.lerp(chi, Math.min(1, (h - 2.3) / 1.6) * 0.75); // 높은 곳은 풀밭
+    if (I.id === 'ice') { c.lerp(chi, smooth(0.55, 0.8, noise3(x * 0.07, 9, z * 0.07)) * 0.6); if (h > 5) c.lerp(chi, 0.35); }
+    if (I.id === 'volcano') { // 위로 갈수록 붉은 바위, 분화구 안쪽은 달아오른 빛
+      const hd = Math.hypot(x - I.hill.x, z - I.hill.z);
+      if (h > 5) c.lerp(chi, Math.min(1, (h - 5) / 9) * 0.7);
+      if (hd < 6.5) c.lerp(lava, smooth(6.5, 4, hd) * 0.8);
+      if (noise3(x * 0.25, 3, z * 0.25) > 0.7 && h > 1.2) c.lerp(lava, 0.25);
+    }
     if (I.oasis) { const o = Math.hypot(x - I.oasis.x, z - I.oasis.z); if (I.id === 'dune' && o < I.oasis.r + 7) c.lerp(green, smooth(I.oasis.r + 7, I.oasis.r + 1, o)); }
     if (I.id === 'lone') { // 넓은 모래사장, 별장 터에서 부두로 가는 모랫길
       if (h > 3.4) c.lerp(chi, Math.min(1, (h - 3.4) / 2) * 0.6);
@@ -283,6 +339,9 @@ export function islandMapTint(x, z, h) {
   if (I.id === 'shroom') return noise3(x * 0.05, 4, z * 0.05) > 0.62 ? '#9a86d8' : '#5bb98e';
   if (I.id === 'fun') return Math.abs(Math.hypot(x - I.x, z - I.z) - 20) < 3 ? '#f4c9e0' : '#86d872';
   if (I.id === 'lone') return h < 1.5 ? '#f6e6b0' : h > 3.6 ? '#a4d670' : '#7fd066';
+  if (I.id === 'pirate') return h > 2.6 ? '#7fc266' : '#ecd79c';
+  if (I.id === 'ice') return h > 4 ? '#bfe2f6' : '#eef6ff';
+  if (I.id === 'volcano') return Math.hypot(x - I.hill.x, z - I.hill.z) < 4.5 ? '#ff8a2a' : h > 7 ? '#8a4a36' : '#5a5058';
   return h > 5 ? '#9ccf6a' : '#78cc5e';
 }
 

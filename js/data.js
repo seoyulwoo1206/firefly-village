@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.10';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.16';
 
 // ================= 주민 =================
 // sched: [시각, 종류, 대상, 동작]  종류: home | work | spot | loop
@@ -118,7 +118,7 @@ export const ICON = {
   '끈적 젤리': '🫧', '낡은 톱니': '⚙️', '불씨 광석': '🔥', '서리 결정': '❄️', '그림자 천': '🌑', '달빛 조각': '🌙',
   '은빛 송어': '🐟', '무지개 붕어': '🐠', '달빛 메기': '🐡', '낡은 장화': '👢', '통통 새우': '🦐', '꼬마 문어': '🐙', '모래 게': '🦀',
   '회복 물약': '🧪', 도토리빵: '🥐', '꿀 도넛': '🍩', 꼬치: '🍢', 꽃다발: '💐', '귀환 깃털': '🪶', 당근: '🥕',
-  방울버섯: '🍄', '모래 장미': '🏵️', 바람꽃: '🌸', '소라 껍데기': '🐚', 진주: '🦪',
+  방울버섯: '🍄', '모래 장미': '🏵️', 바람꽃: '🌸', '소라 껍데기': '🐚', 진주: '🦪', '해적 금화': '🪙', 얼음꽃: '💠', '용암 구슬': '🔴',
 };
 export const EDIBLE = {
   '은빛 송어': { en: 25, hp: 10 }, '무지개 붕어': { en: 35, hp: 15 }, '달빛 메기': { en: 50, hp: 25 },
@@ -127,7 +127,7 @@ export const EDIBLE = {
 };
 export const SELL = {
   '은빛 송어': 6, '무지개 붕어': 9, '달빛 메기': 14, '낡은 장화': 1, '통통 새우': 10, '꼬마 문어': 18, '모래 게': 12,
-  '빛나는 수정': 10, '고대 목재': 6, 이끼: 2, '끈적 젤리': 5, '낡은 톱니': 12, '불씨 광석': 16, '서리 결정': 22, '그림자 천': 26, '달빛 조각': 34, 진주: 45, 당근: 3, 방울버섯: 7, '모래 장미': 15, 바람꽃: 6, '소라 껍데기': 5,
+  '빛나는 수정': 10, '고대 목재': 6, 이끼: 2, '끈적 젤리': 5, '낡은 톱니': 12, '불씨 광석': 16, '서리 결정': 22, '그림자 천': 26, '달빛 조각': 34, 진주: 45, 당근: 3, 방울버섯: 7, '모래 장미': 15, 바람꽃: 6, '소라 껍데기': 5, '해적 금화': 20, 얼음꽃: 30, '용암 구슬': 40,
 };
 export const FISH = ['은빛 송어', '무지개 붕어', '달빛 메기', '통통 새우', '꼬마 문어', '모래 게'];
 export const GIFTABLE = ['바람꽃', '모래 장미', '꽃다발', '달빛 메기', '꼬마 문어', '무지개 붕어', '빛나는 수정', '꿀 도넛', '도토리빵', '은빛 송어', '통통 새우', '고대 목재', '이끼', '돌', '나무'];
@@ -163,6 +163,9 @@ export const ITEM_SOURCE = {
   진주: { how: '배를 직접 몰아 산호 바다에서 잠수해 조개를 열어요', go: '반딧불 항구' },
   바람꽃: { how: '배 타고 바람꽃 언덕섬에서 따요', go: '바람꽃 언덕섬' },
   '소라 껍데기': { how: '배 타고 파도소리 무인도 바닷가에서 주워요', go: '조개 해변' },
+  '해적 금화': { how: '배 타고 해골 해적섬에서 주워요', go: '해골 해적섬' },
+  얼음꽃: { how: '배 타고 얼음꽃 빙하섬에서 따요', go: '얼음꽃 빙하섬' },
+  '용암 구슬': { how: '배 타고 불꽃 화산섬에서 주워요', go: '불꽃 화산섬' },
 };
 
 // ================= 자기계발 =================
@@ -293,6 +296,17 @@ export const DUNGEONS = {
     node: { item: '바람꽃', color: '#ff9ad0', em: '#ff5fc8' }, mobs: [['bat:wind', 5], ['wisp:wind', 4], ['spider:ice', 4]], boss: 'golem:wind', drop: '바람꽃', intro: '🌀 바람 탑 꼭대기의 골렘' },
   sky: { name: '구름 신전', emoji: '☁️', lv: 20, tier: 7.6, layout: 'tower', floorC: '#8a9ac8', wallC: '#e8eefc', fog: '#101830', light: '#ffe9a0', patch: '#5a6aa8', glow: '#ffe27a',
     node: { item: '달빛 조각', color: '#fff3b0', em: '#ffd84a' }, mobs: [['bat:wind', 6], ['wisp:wind', 5], ['spider:ice', 4], ['beetle:sand', 3]], boss: 'golem:sky', drop: '달빛 조각', intro: '☁️ 하늘 끝의 폭풍 수호자' },
+  // v5.16 새 던전: 큰 섬 2곳(뿌리 굴·별빛 수정굴) + 새 섬 3곳(해적 소굴·얼음 궁전·화산 심장)
+  root: { name: '뿌리 굴', emoji: '🌳', lv: 4, tier: 2.0, layout: 'cave', floorC: '#3d3528', wallC: '#5e4a34', fog: '#0b0a06', light: '#d8ff9a', patch: '#3a5f2c', glow: '#9dff6a',
+    node: { item: '고대 목재', color: '#c9a070', em: '#6a4a1a' }, mobs: [['beetle:leaf', 4], ['spider:moss', 3], ['shroom', 2], ['bat', 2]], boss: 'beetle:stag', drop: '고대 목재', intro: '🌳 큰 나무 뿌리 밑의 왕사슴벌레' },
+  cove: { name: '해적 소굴', emoji: '🏴‍☠️', lv: 8, tier: 3.3, layout: 'maze', floorC: '#3a4652', wallC: '#6b6f7a', fog: '#060c12', light: '#ffd98a', patch: '#24384a', glow: '#5fd8ff',
+    node: { item: '해적 금화', color: '#ffe27a', em: '#ffb000' }, mobs: [['slime:sea', 4], ['beetle:crab', 3], ['wisp:ghost', 3], ['bat', 2]], boss: 'slime:captain', drop: '해적 금화', intro: '🏴‍☠️ 선장 슬라임의 보물 창고' },
+  crystal: { name: '별빛 수정굴', emoji: '💎', lv: 10, tier: 4.0, layout: 'cave', floorC: '#2e2a4a', wallC: '#4f4a78', fog: '#07061a', light: '#b8c8ff', patch: '#3a2f6a', glow: '#8fd8ff',
+    node: { item: '빛나는 수정', color: '#8fd8ff', em: '#3fa9ff' }, mobs: [['slime:crystal', 3], ['spider:crystal', 3], ['wisp:star', 3], ['bat:shadow', 2]], boss: 'golem:crystal', drop: '빛나는 수정', intro: '💎 수정 골렘이 잠든 굴' },
+  glacier: { name: '얼음 궁전', emoji: '🧊', lv: 13, tier: 5.0, layout: 'tower', floorC: '#6f9cc0', wallC: '#bfe0f4', fog: '#061220', light: '#a8f0ff', patch: '#d8f0ff', glow: '#7ff0ff',
+    node: { item: '얼음꽃', color: '#e8fbff', em: '#5fd0ff' }, mobs: [['slime:ice', 4], ['bat:ice', 4], ['spider:ice', 3], ['wisp:ice', 3]], boss: 'wisp:aurora', drop: '얼음꽃', hazard: 'ice', intro: '🧊 미끄러운 궁전의 오로라 정령' },
+  magma: { name: '화산 심장', emoji: '🌋', lv: 18, tier: 6.8, layout: 'cave', floorC: '#3a2622', wallC: '#5a3a30', fog: '#160604', light: '#ff9a4a', patch: '#1e1210', glow: '#ff6a1a',
+    node: { item: '용암 구슬', color: '#ff9a5a', em: '#ff3a00' }, mobs: [['slime:fire', 4], ['spider:ember', 4], ['bat:fire', 4], ['beetle:lava', 3]], boss: 'spider:lava', drop: '용암 구슬', hazard: 'lava', intro: '🔥 용암 한가운데의 불꽃 여왕거미' },
   arena: { name: '도장 수련장', emoji: '🥋', lv: 1, tier: 1, layout: 'arena', floorC: '#c9b48a', wallC: '#8a2a22', fog: '#1a1410', light: '#ffe2a0', patch: '#b9a070', glow: '#ffd23f',
     node: null, mobs: [['slime', 3], ['bat', 2], ['beetle', 2], ['spider', 2]], boss: null, drop: null, intro: '3판 버티기!' },
 };
@@ -322,6 +336,16 @@ export const MON_VAR = {
   'wisp:boo': { name: '놀이섬 유령', hp: 7, dmg: 1.3, xp: 6, coin: 6, boss: true, ai: 'ranged', burst: true },
   'golem:wind': { name: '바람 골렘', hp: 1.2, dmg: 0.8, xp: 1.8, coin: 1.6 },
   'golem:sky': { name: '폭풍 수호자', hp: 1.5, dmg: 0.9, xp: 2.4, coin: 2.2, speed: 1.15 },
+  // v5.16 새 던전 몬스터
+  'beetle:leaf': { name: '나뭇잎 딱정벌레' }, 'spider:moss': { name: '이끼거미' },
+  'beetle:stag': { name: '왕사슴벌레', hp: 6.2, dmg: 1.4, xp: 9, coin: 9, boss: true, ai: 'charge', speed: 1.15 },
+  'slime:sea': { name: '바다 슬라임' }, 'beetle:crab': { name: '집게 딱정벌레' }, 'wisp:ghost': { name: '해적 유령불' },
+  'slime:captain': { name: '선장 슬라임', hp: 11, dmg: 2.2, xp: 13, coin: 22, boss: true, ai: 'slam', speed: 0.85 },
+  'slime:crystal': { name: '수정 슬라임' }, 'spider:crystal': { name: '수정거미' }, 'wisp:star': { name: '별빛 도깨비불' },
+  'golem:crystal': { name: '수정 골렘', hp: 1.1, dmg: 0.8, xp: 1.5, coin: 1.4 },
+  'wisp:aurora': { name: '오로라 정령', hp: 12, dmg: 1.7, xp: 13, coin: 13, boss: true, ai: 'ranged', burst: true },
+  'beetle:lava': { name: '용암 딱정벌레' },
+  'spider:lava': { name: '불꽃 여왕거미', hp: 6.5, dmg: 1.5, xp: 7, coin: 8, boss: true, speed: 1.1, summon: 'spider:ember', lava: true },
 };
 
 // ================= 지역 이름 =================

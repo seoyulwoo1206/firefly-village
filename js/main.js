@@ -1,14 +1,14 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
 import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.10';
-import { makeMonster, animateMonster } from './monsters.js';
+import { makeMonster, animateMonster } from './monsters.js?v=5.16';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.10';
-import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js';
-import { createResidents } from './residents.js';
-import { buildDungeon } from './dungeons.js?v=5.10';
+} from './world.js?v=5.16';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.16';
+import { createResidents } from './residents.js?v=5.16';
+import { buildDungeon } from './dungeons.js?v=5.16';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -16,18 +16,18 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.10';
+} from './data.js?v=5.16';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.10';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.10';
+import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.16';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.16';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.10';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.10';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.16';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.16';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -216,6 +216,8 @@ const sky = createSky(scene);
 scene.remove(sky.stars); // 아무렇게나 뿌린 별 대신 진짜 별
 const starDome = createStarDome(scene);
 
+// 던전 목록 (수련장 빼고 쉬운 것부터): 내 성장·던전 기록·던전 안내에 이 순서로 보인다
+const DUN_LIST = Object.entries(DUNGEONS).filter(([, T]) => T.layout !== 'arena').sort((a, b) => a[1].lv - b[1].lv);
 // 던전 입구 앞 (들어가고 나오는 자리)
 const GATE_SPOT = {};
 for (const [id, g] of Object.entries(GATES)) GATE_SPOT[id] = { x: g.x + Math.sin(g.rot) * 5.4, z: g.z + Math.cos(g.rot) * 5.4, rot: g.rot };
@@ -997,7 +999,7 @@ function renderStats() {
   pb.append(el('b', null, `⚔️ 전투력 ${pw}`), el('span', null, `공격 ${Math.round(atkPower())} · 최대 체력 ${maxHp()} · 받는 피해 -${Math.round(ARMORS[save.tools.armor].def * 100)}%`),
     el('span', null, `${at ? `✨ ${at[2]} 오라` : '오라 없음'}${nextA ? ` · Lv ${nextA[0]}에 ${nextA[2]} 오라` : ''}`));
   const recs = el('div', 'dun-recs');
-  for (const T of Object.values(DUNGEONS)) { if (T.layout === 'arena') continue; const r = recPower(T.lv); recs.appendChild(el('i', pw >= r ? 'ok' : pw >= r * 0.8 ? '' : 'hard', `${T.emoji} ${r}`)); }
+  for (const [, T] of DUN_LIST) { const r = recPower(T.lv); recs.appendChild(el('i', pw >= r ? 'ok' : pw >= r * 0.8 ? '' : 'hard', `${T.emoji} ${r}`)); }
   pb.appendChild(recs);
   body.appendChild(pb);
   const rb = el('div', 'rank-box');
@@ -1025,8 +1027,7 @@ function renderStats() {
   body.appendChild(sk);
   body.appendChild(el('h3', null, '🗝️ 던전 기록'));
   const dg = el('div', 'tags');
-  for (const [id, T] of Object.entries(DUNGEONS)) {
-    if (T.layout === 'arena') continue;
+  for (const [id, T] of DUN_LIST) {
     const rec = save.dun[id];
     dg.appendChild(el('span', null, `${T.emoji} ${T.name} ${rec?.cleared ? '🏆 정복' : rec?.best ? `${rec.best}층` : save.level >= T.lv ? '도전 가능' : `Lv ${T.lv}부터`}`));
   }
@@ -1035,7 +1036,7 @@ function renderStats() {
 }
 
 // ================= 퀘스트 =================
-const BOSS_OF = { golem: 'moss', 'slime:king': 'sewer', 'golem:magma': 'ember', 'spider:queen': 'frost', 'wisp:keeper': 'light' };
+const BOSS_OF = { golem: 'moss', 'slime:king': 'sewer', 'golem:magma': 'ember', 'spider:queen': 'frost', 'wisp:keeper': 'light', 'beetle:stag': 'root', 'golem:crystal': 'crystal' };
 // 미션은 앞에서부터 아직 안 끝낸 3개 중에 골라서 한다 (고른 미션이 길 안내를 받는다)
 const OPEN_N = 3;
 function openQuests() { const list = QUESTS.filter((q) => !save.quest.done.includes(q.id)).slice(0, OPEN_N); const sq = storyQuest(); if (sq) list.push(sq); return list; }
@@ -1107,7 +1108,7 @@ function nearestNode(want) {
   for (const n of nodes) { if (!n.alive || n.area !== 'city' || n.type !== want) continue; const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; } }
   return best ? { x: best.x, z: best.z, name: want === 'tree' ? '가까운 나무' : '가까운 바위', emoji: want === 'tree' ? '🌳' : '🪨' } : null;
 }
-const MAIN_DUNS = ['moss', 'sewer', 'ember', 'frost', 'light'];
+const MAIN_DUNS = ['moss', 'sewer', 'root', 'ember', 'frost', 'crystal', 'light']; // 큰 섬 던전 (쉬운 것부터)
 // v5.3 목표(js/missions.js OBJ)를 어디서 하는지
 function objWhere(o) {
   const w = o?.where; if (!w || !residents) return null;
@@ -1932,8 +1933,7 @@ function renderPlace() {
       }));
     }
     h3('🗝️ 던전 안내');
-    for (const [did, T] of Object.entries(DUNGEONS)) {
-      if (T.layout === 'arena') continue;
+    for (const [did, T] of DUN_LIST) {
       const rec = save.dun[did];
       body.appendChild(itemRow({ icon: T.emoji, name: `${T.name} (Lv ${T.lv}부터)`, desc: `권장 ⚔️${recPower(T.lv)} · 내 ⚔️${basePower()}${T.intro ? ` · ${T.intro}` : ''}`, right: rec?.cleared ? '🏆' : rec?.best ? `${rec.best}층` : save.level >= T.lv ? '도전!' : '🔒', own: true, disabled: true }));
     }
@@ -3085,7 +3085,7 @@ function abortVoyage() {
   player.userData.tool.visible = true; parcel.visible = Boolean(job);
 }
 // 섬 보물 상자: 하루에 한 번 다시 채워진다
-const ISLE_LOOT = { reef: { coins: 180, item: '진주', xp: 120 }, reef2: { coins: 260, item: '달빛 조각', xp: 160 }, sky: { coins: 400, item: '달빛 조각', xp: 260 }, shroom: { coins: 60, item: '방울버섯', xp: 40 }, dune: { coins: 130, item: '모래 장미', xp: 90 }, wind: { coins: 220, item: '바람꽃', xp: 150 } }; // 어려운 섬일수록 보물이 크다
+const ISLE_LOOT = { reef: { coins: 180, item: '진주', xp: 120 }, reef2: { coins: 260, item: '달빛 조각', xp: 160 }, sky: { coins: 400, item: '달빛 조각', xp: 260 }, shroom: { coins: 60, item: '방울버섯', xp: 40 }, dune: { coins: 130, item: '모래 장미', xp: 90 }, wind: { coins: 220, item: '바람꽃', xp: 150 }, pirate: { coins: 95, item: '해적 금화', xp: 65 }, ice: { coins: 170, item: '얼음꽃', xp: 115 }, volcano: { coins: 300, item: '용암 구슬', xp: 200 } }; // 어려운 섬일수록 보물이 크다
 const chestOpen = (c) => save.isles.chest[c.id] === save.day;
 function openIsleChest(c) {
   if (chestOpen(c)) { if (elapsed - (c.openedAt ?? -9) < 2.5) return; sfx.fail(); toast('🎁 오늘은 이미 열었어요. 내일 다시 채워져요.'); return; } // 방금 연 상자를 연타해도 조용히
@@ -3423,7 +3423,7 @@ function hitNode(n) {
   const hitPos = new THREE.Vector3(n.x + ox(), n.y + 1.2, n.z);
   if (n.type === 'tree') { sfx.chop(); burst(hitPos, '#8b5a2b', 6, 3); burst(hitPos.clone().add(new THREE.Vector3(0, 2, 0)), '#5aad55', 6, 2); }
   else if (n.type === 'rock') { sfx.mine(); burst(hitPos, '#bbbbbb', 8, 4); }
-  else if (n.type === 'forage') { sfx.pickup(); burst(hitPos, n.item === '모래 장미' ? '#ffb39a' : n.item === '바람꽃' ? '#ff9ad0' : '#c79aff', 8, 3); }
+  else if (n.type === 'forage') { sfx.pickup(); burst(hitPos, { '모래 장미': '#ffb39a', 바람꽃: '#ff9ad0', '해적 금화': '#ffd23f', 얼음꽃: '#bff0ff', '용암 구슬': '#ff7a2a' }[n.item] ?? '#c79aff', 8, 3); }
   else { sfx.crystal(); burst(hitPos, D?.T.node?.color ?? '#8fd8ff', 10, 4); }
   sparkFx(hitPos, n.type === 'tree' ? '#ffcf7a' : n.type === 'rock' ? '#ffffff' : '#8fd8ff');
   shake = 0.1;
@@ -4328,6 +4328,12 @@ const BOSS_PAT = {
   'wisp:boo': [['fan', 'burst'], ['fan', 'blink', 'burst'], ['spiral', 'blink', 'fan', 'rain']],
   'golem:wind': [['slam', 'sweep', 'leap'], ['slam', 'spiral', 'wave', 'leap'], ['quake', 'spiral', 'wave', 'rain', 'sweep']],
   'golem:sky': [['slam', 'spiral', 'leap', 'wave'], ['quake', 'spiral', 'wave', 'rain', 'leap'], ['quake', 'spiral', 'wave', 'rain', 'sweep', 'leap', 'slam']],
+  // v5.16 새 던전 보스
+  'beetle:stag': [['charge', 'sweep', 'slam'], ['charge', 'sweep', 'leap', 'slam'], ['charge', 'quake', 'leap', 'sweep', 'rain']],
+  'slime:captain': [['leap', 'slam', 'rain'], ['leap', 'wave', 'rain', 'slam'], ['leap', 'wave', 'spiral', 'rain', 'quake']],
+  'golem:crystal': [['slam', 'sweep', 'fan'], ['slam', 'spiral', 'leap', 'rain'], ['quake', 'spiral', 'wave', 'rain', 'leap', 'sweep']],
+  'wisp:aurora': [['fan', 'burst', 'blink'], ['fan', 'spiral', 'rain', 'burst', 'blink'], ['spiral', 'blink', 'rain', 'wave', 'fan', 'burst']],
+  'spider:lava': [['combo', 'fan', 'sweep', 'charge'], ['combo', 'charge', 'rain', 'fan', 'slam'], ['charge', 'rain', 'wave', 'combo', 'quake', 'spiral']],
 };
 const CLOSE = new Set(['slam', 'sweep', 'combo', 'melee', 'spore']);
 function bossPick(u, d) {
@@ -5256,7 +5262,7 @@ function renderVilla() {
 }
 
 // ================= 지도 =================
-const MAP_M = 310; const MAP_PX = 2048; const MAP_N = 1100; // 바다 건너 섬까지 보이게
+const MAP_M = 320; const MAP_PX = 2048; const MAP_N = 1100; // 바다 건너 섬까지 보이게
 const mapImg = document.createElement('canvas'); // 미니맵용 (땅 + 길·건물)
 const terrainImg = document.createElement('canvas'); // 땅 색만 (큰 지도는 길·건물을 그때그때 또렷하게 그린다)
 function buildMapImage() {
@@ -5561,12 +5567,11 @@ function drawBigMap() {
   }
   text(`${SKY.emoji} ${save.isles.seen.includes('sky') ? SKY.name : '❔'}`, SKY.x, SKY.z, 15, '#dff0ff');
   text(`🤿 ${REEF.name}`, REEF.x, REEF.z, 13, '#dff0ff'); // 하늘섬은 아이콘 하나로만
+  for (const I of ISLANDS) text(`${I.emoji} ${I.name}${save.isles.seen.includes(I.id) ? '' : ' ❔'}`, I.x, I.z - I.r * 0.55, 15, '#fff8d8'); // 섬 이름이 던전 이름보다 먼저 (작은 섬에서 가려지지 않게)
   for (const [id, gt] of Object.entries(GATES)) { const T = DUNGEONS[id]; text(`${T.emoji}${T.name}`, gt.x, gt.z, 12, save.level >= T.lv ? '#e7c8ff' : '#b8a8c8', -20); text(save.dun[id]?.cleared ? '🏆' : `Lv${T.lv}`, gt.x, gt.z, 11, '#ffd27a', 20); }
   for (const b of placed) { bm.fillStyle = '#c0703a'; bm.strokeStyle = '#3a1c0a'; bm.lineWidth = 1.5 * k; bm.beginPath(); bm.arc(X(b.rec.x), Z(b.rec.z), 4 * k * grow, 0, Math.PI * 2); bm.fill(); bm.stroke(); }
   if (crate) text('⭐', crate.x, crate.z, 20);
   for (const I of ISLANDS) {
-    const seenI = save.isles.seen.includes(I.id);
-    text(`${I.emoji} ${I.name}${seenI ? '' : ' ❔'}`, I.x, I.z - I.r * 0.55, 15, '#fff8d8');
     if (zm >= 1.6) for (const p of I.pois) text(p.name, p.x, p.z, 10.5, '#fff');
   }
   if (save.villa.lv) text(VILLA_LEVELS[save.villa.lv].emoji, villa.center.x, villa.center.z, 17);
@@ -6167,6 +6172,8 @@ function step(dt) {
 // 지금 있는 곳과 하는 일에 맞는 곡을 고른다. 곡은 music.js가 부드럽게 바꿔 준다.
 const SHOP_KEYS = [0, 2, -3, 4, -1];
 let musicNext = 0;
+// 곡이 아직 없는 새 장소: [빌려 쓰는 곡, 조옮김(반음)]
+const MUSIC_LEND = { dun_root: ['dun_moss', -3], dun_cove: ['dun_sewer', 2], dun_crystal: ['dun_frost', 5], dun_glacier: ['dun_frost', -2], dun_magma: ['dun_ember', -4], isle_pirate: ['isle_dune', -2], isle_ice: ['isle_wind', 3], isle_volcano: ['isle_dune', -5] };
 function musicTick() {
   const now = performance.now();
   if (now < musicNext) return;
@@ -6177,7 +6184,8 @@ function musicTick() {
     const fight = monsters.some((m) => m.userData.hp > 0 && m.userData.aggro && m.position.distanceTo(player.position) < 18); // 가까이서 덤비는 적이 있을 때만
     // 곡이 아직 없는 새 던전은 생김새가 비슷한 던전의 곡을 빌린다
     const own = `dun_${run.id}`; const like = { maze: 'dun_sewer', tower: 'dun_light', arena: 'dun_arena' }[DUNGEONS[run.id]?.layout] ?? 'dun_moss';
-    music.scene(run.train ? 'dun_arena' : music.has(own) ? own : like, { intensity: fight && !run.train ? 1 : 0 });
+    const lend = MUSIC_LEND[own]; // v5.16 새 던전은 분위기가 닮은 곡을 조를 바꿔서 빌린다
+    music.scene(run.train ? 'dun_arena' : music.has(own) ? own : lend ? lend[0] : like, { intensity: fight && !run.train ? 1 : 0, shift: !run.train && !music.has(own) && lend ? lend[1] : 0 });
     return;
   }
   const h = hourNow(); const night = h >= 20 || h < 5;
@@ -6190,7 +6198,7 @@ function musicTick() {
     return;
   }
   const p = lp(); const land = landOf(p.x, p.z);
-  if (land !== 'main') { music.scene(music.has(`isle_${land}`) ? `isle_${land}` : 'meadow', { night, hold: 1500 }); return; }
+  if (land !== 'main') { const own = `isle_${land}`; const lend = MUSIC_LEND[own]; music.scene(music.has(own) ? own : lend ? lend[0] : 'meadow', { night, hold: 1500, shift: !music.has(own) && lend ? lend[1] : 0 }); return; }
   if (inCity(p.x, p.z, 5)) music.scene(night ? 'city_night' : h >= 17 ? 'city_dusk' : 'city_day', { hold: 2500 });
   else music.scene(night ? 'wild_night' : 'meadow', { hold: 2500 });
 }

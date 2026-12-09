@@ -1,11 +1,12 @@
-// 던전 만들기: 테마(이끼·수로·광산·서리·등대·수련장)와 층에 따라 매번 새로 짓는다.
+// 던전 만들기: 테마(이끼·수로·광산·서리·등대·수련장 + v5.16 뿌리 굴·해적 소굴·수정굴·얼음 궁전·화산 심장)와 층에 따라 매번 새로 짓는다.
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeRock, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { DUNGEONS } from './data.js?v=5.10';
+import { DUNGEONS } from './data.js?v=5.16';
 import { buildChasm } from './chasm.js?v=4.4';
 
 const R = Math.random;
+const CRYSTAL_C = ['#8fd8ff', '#c9a0ff', '#ff9ad0', '#9dffd8', '#fff3a8']; // 별빛 수정굴의 수정 빛깔
 function cyl(rt, rb, h, color, seg = 12, opts) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, opts)); m.castShadow = true; m.receiveShadow = true; return m; }
 function put(parent, obj, x, y, z, ry = 0) { obj.position.set(x, y, z); if (ry) obj.rotation.y = ry; parent.add(obj); return obj; }
 
@@ -107,7 +108,25 @@ export function buildDungeon(group, id, floor, opts = {}) {
       if (!p) continue;
       const r = makeRock(rng, T.wallC); r.scale.set(s, s * (1.5 + rng() * 2), s); r.position.set(p[0], 0, p[1]); root.add(r);
       D.colliders.push({ x: p[0], z: p[1], r: s * 0.9, h: s * 2.2 });
+      if (id === 'crystal' && rng() < 0.8) { const cc = CRYSTAL_C[i % CRYSTAL_C.length]; for (let k = 0; k < 3; k++) { const ic = new THREE.Mesh(new THREE.OctahedronGeometry(0.4 + rng() * 0.25, 0), mat(cc, { emissive: cc, emissiveIntensity: 1.1, roughness: 0.1 })); ic.scale.set(1, 2.4 + rng() * 1.6, 1); ic.position.set(p[0] + Math.cos(k * 2.1) * s * 0.75, 0.9 + rng() * 0.8, p[1] + Math.sin(k * 2.1) * s * 0.75); ic.rotation.set(Math.sin(k * 2.1) * 0.4, 0, -Math.cos(k * 2.1) * 0.4); root.add(ic); } }
+      if (id === 'magma' && rng() < 0.6) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3 + rng() * 2.5, 5), mat('#1e1820', { metalness: 0.7, roughness: 0.18 })); sp.position.set(p[0] + s * 0.8, 1.4, p[1] - s * 0.4); sp.rotation.z = -0.25; sp.castShadow = true; root.add(sp); }
       if (id === 'frost' && rng() < 0.7) { const ic = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), mat('#dff6ff', { emissive: '#4fc0ff', emissiveIntensity: 0.9, roughness: 0.1 })); ic.scale.set(1, 3, 1); ic.position.set(p[0] + s * 0.7, 1.2, p[1] + s * 0.3); ic.rotation.z = 0.3; root.add(ic); }
+    }
+    if (id === 'root') { // 천장에서 내려와 바닥을 가로지르는 굵은 뿌리, 빛나는 열매
+      for (let i = 0; i < 12; i++) {
+        const p = randSpot(2.4); if (!p) continue;
+        const a = rng() * Math.PI; const span = 2.6 + rng() * 2.2; const hgt = 3 + rng() * 2.5; const ex = Math.cos(a) * span; const ez = Math.sin(a) * span;
+        if (!free(p[0] + ex, p[1] + ez, 0.8) || !free(p[0] - ex, p[1] - ez, 0.8)) continue;
+        const pts = [new THREE.Vector3(-ex, -0.3, -ez), new THREE.Vector3(-ex * 0.55, hgt * 0.8, -ez * 0.55), new THREE.Vector3(0, hgt, 0), new THREE.Vector3(ex * 0.55, hgt * 0.8, ez * 0.55), new THREE.Vector3(ex, -0.3, ez)];
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.3 + rng() * 0.16, 7), mat('#7a5632', { roughness: 0.95 })); tube.castShadow = true; tube.position.set(p[0], 0, p[1]); root.add(tube);
+        const fr = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat('#eaffb0', { emissive: T.glow, emissiveIntensity: 2 })); fr.position.set(p[0], hgt - 0.6, p[1]); root.add(fr);
+        for (const s of [-1, 1]) D.colliders.push({ x: p[0] + s * ex, z: p[1] + s * ez, r: 0.5, h: 2 });
+        taken.push([p[0] + ex, p[1] + ez, 0.9], [p[0] - ex, p[1] - ez, 0.9]);
+      }
+    }
+    if (id === 'magma') { // 바닥의 달아오른 금
+      const crack = mat('#ff8a2a', { emissive: '#ff4a00', emissiveIntensity: 1.6, roughness: 0.4 });
+      for (let i = 0; i < 26; i++) { const x = (rng() - 0.5) * D.half * 1.9; const z = (rng() - 0.5) * D.half * 1.9; if (Math.abs(z) < pitHW + 2.5) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16 + rng() * 0.12, 2 + rng() * 3.5), crack); m.rotation.set(-Math.PI / 2, 0, rng() * Math.PI); m.position.set(x, 0.03, z); root.add(m); }
     }
     if (id === 'ember') { // 선로와 버팀목
       const rl = 28 - pitHW;
@@ -148,13 +167,25 @@ export function buildDungeon(group, id, floor, opts = {}) {
     for (let i = 0; i < 5; i++) { const wz = cc(Math.floor(rng() * N)); if (Math.abs(wz) < pitHW + CS * 0.4) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, CS * 0.8), mat('#2fa39a', { emissive: '#1a6a60', emissiveIntensity: 0.6, roughness: 0.15 })); m.rotation.x = -Math.PI / 2; m.position.set(cc(i) + 3, 0.03, wz); root.add(m); }
     for (let i = 0; i < 8; i++) { const p = cyl(0.3, 0.3, CS * 0.7, '#7a6a4a', 8, { metalness: 0.6, roughness: 0.4 }); p.rotation.z = Math.PI / 2; put(root, p, cc(Math.floor(rng() * N)), 4.2, cc(Math.floor(rng() * N)) + CS / 2 - 1.2); }
     taken.push([D.start.x, D.start.z, 6], [D.far.x, D.far.z, isBossFloor ? 12 : 5]);
+    if (id === 'cove') { // 해적 소굴: 통·나무 상자·금화 더미·등불
+      const gold = mat('#ffd23f', { metalness: 0.75, roughness: 0.25, emissive: '#ffb000', emissiveIntensity: 0.5 });
+      for (let i = 0; i < 16; i++) {
+        const p = randSpot(1.3); if (!p) continue;
+        if (i % 3 === 0) { for (let k = 0; k < 12; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.14 + rng() * 0.1, 8, 6), gold); c.scale.y = 0.55; c.position.set(p[0] + (rng() - 0.5) * 1.3, 0.08 + (k < 4 ? 0.2 : 0), p[1] + (rng() - 0.5) * 1.3); root.add(c); } continue; }
+        if (i % 3 === 1) { put(root, cyl(0.45, 0.45, 1.1, '#8a5a32', 12), p[0], 0.55, p[1]); for (const y of [0.3, 0.8]) put(root, cyl(0.47, 0.47, 0.08, '#3a2a1c', 12), p[0], y, p[1]); D.colliders.push({ x: p[0], z: p[1], r: 0.5, h: 1.1 }); }
+        else { put(root, box(1.2, 1.2, 1.2, '#a8743e'), p[0], 0.6, p[1], rng()); put(root, box(1.26, 0.14, 1.26, '#573a24'), p[0], 1.0, p[1], 0); D.colliders.push({ x: p[0], z: p[1], r: 0.75, h: 1.2 }); }
+        taken.push([p[0], p[1], 1.1]);
+      }
+      for (let i = 0; i < 10; i++) { const x = cc(Math.floor(rng() * N)); const z = cc(Math.floor(rng() * N)); if (Math.abs(z) < pitHW + 1) continue; put(root, cyl(0.03, 0.03, 1.2, '#3a2a1c', 5), x, WH - 0.7, z); const lan = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat('#fff3c4', { emissive: T.light, emissiveIntensity: 2.2 })); lan.position.set(x, WH - 1.4, z); root.add(lan); }
+    }
   } else {
     // 둥근 방: 등대 지하(tower), 수련장(arena)
     const arena = T.layout === 'arena';
     D.circle = arena ? 17 : 27; D.half = D.circle;
     D.start = { x: 0, z: D.circle - 6 }; D.far = { x: 0, z: -(D.circle - 7) };
     floorWithPit(root, 0, T.floorC, rng, pitHW, D.circle + 1);
-    for (const [r, c] of arena ? [[16.6, T.wallC], [11, '#b9a070']] : [[26.4, '#6a52a0'], [18, '#241c33'], [9, '#6a52a0']]) {
+    const icy = id === 'glacier'; // 얼음 궁전은 보랏빛 대신 얼음빛
+    for (const [r, c] of arena ? [[16.6, T.wallC], [11, '#b9a070']] : icy ? [[26.4, '#dff6ff'], [18, '#4f7fa8'], [9, '#dff6ff']] : [[26.4, '#6a52a0'], [18, '#241c33'], [9, '#6a52a0']]) {
       if (r <= pitHW + 0.4) continue;
       const a0 = pitHW ? Math.asin(pitHW / (r - 0.35)) : 0; // 낭떠러지에 걸치는 부분은 빼고 두 조각으로
       for (const st of pitHW ? [a0, Math.PI + a0] : [0]) {
@@ -167,20 +198,25 @@ export function buildDungeon(group, id, floor, opts = {}) {
     const n = arena ? 10 : 16;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2; const x = Math.cos(a) * (D.circle + 0.2); const z = Math.sin(a) * (D.circle + 0.2);
-      put(root, cyl(0.7, 0.8, wallH, arena ? '#8a2a22' : '#3a2f52', 10), x, wallH / 2, z);
+      put(root, cyl(0.7, 0.8, wallH, arena ? '#8a2a22' : icy ? '#7fb0d0' : '#3a2f52', 10), x, wallH / 2, z);
       const lan = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), mat('#fff3c4', { emissive: T.light, emissiveIntensity: 2 })); lan.position.set(x * 0.95, arena ? 2.6 : 4.5, z * 0.95); root.add(lan);
     }
     if (!arena) {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.39; const x = Math.cos(a) * 14; const z = Math.sin(a) * 14;
         if (Math.abs(z) < pitHW + 2) continue;
-        put(root, cyl(1.1, 1.3, 9, '#4a3f66', 10), x, 4.5, z);
-        put(root, cyl(1.5, 1.5, 0.5, '#6a52a0', 10), x, 0.25, z);
+        put(root, cyl(1.1, 1.3, 9, icy ? '#bfe8ff' : '#4a3f66', icy ? 6 : 10, icy ? { emissive: '#3fa8ff', emissiveIntensity: 0.3, roughness: 0.1 } : undefined), x, 4.5, z);
+        put(root, cyl(1.5, 1.5, 0.5, icy ? '#f6fcff' : '#6a52a0', icy ? 6 : 10), x, 0.25, z);
         D.colliders.push({ x, z, r: 1.4, h: 9 });
       }
       for (let i = 0; i < 14; i++) { const p = randSpot(1); if (!p) continue; const cndl = new THREE.Group(); put(cndl, cyl(0.1, 0.12, 0.6, '#f1e6cf', 6), 0, 0.3, 0); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), mat('#fff3c4', { emissive: T.light, emissiveIntensity: 2.5 })); fl.position.y = 0.72; cndl.add(fl); put(root, cndl, p[0], 0, p[1]); }
     }
     taken.push([D.start.x, D.start.z, 6], [D.far.x, D.far.z, isBossFloor ? 10 : 5]);
+    if (icy) for (let i = 0; i < 12; i++) { // 얼음 결정 무리
+      const p = randSpot(1.4); if (!p) continue;
+      for (let k = 0; k < 3; k++) { const ic = new THREE.Mesh(new THREE.OctahedronGeometry(0.35 + rng() * 0.3, 0), mat('#dff8ff', { emissive: '#5fd0ff', emissiveIntensity: 1, roughness: 0.1 })); ic.scale.y = 2.2 + rng() * 1.8; ic.position.set(p[0] + (k - 1) * 0.5, 0.7 + rng() * 0.4, p[1] + (rng() - 0.5) * 0.6); ic.rotation.z = (k - 1) * 0.3; ic.castShadow = true; root.add(ic); }
+      D.colliders.push({ x: p[0], z: p[1], r: 0.8, h: 2 }); taken.push([p[0], p[1], 1.2]);
+    }
   }
 
   // 빛나는 버섯·촛불 장식

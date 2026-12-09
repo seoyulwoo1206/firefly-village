@@ -2,9 +2,9 @@
 import * as THREE from '../vendor/three.mjs';
 import { makeCritter, animateCritter, makeLabel, SPECIES } from './models.js';
 import { compact } from './merge.js';
-import { heightAt } from './world.js?v=5.10';
-import { PLACES, SPOTS, findPath, ringPoint } from './city.js';
-import { RESIDENTS, LOOPS } from './data.js?v=5.10';
+import { heightAt } from './world.js?v=5.16';
+import { PLACES, SPOTS, findPath, ringPoint } from './city.js?v=5.16';
+import { RESIDENTS, LOOPS } from './data.js?v=5.16';
 
 const IDLE_BUBBLES = { sit: ['☕', '😊', '💬', '🎵', '😌'], work: ['💦', '🔨', '💪'], wave: ['👋', '😊', '어서 와요!'], exercise: ['💪', '하나! 둘!', '🔥'], sweep: ['🧹', '🎵'], idle: ['💬', '😊', '🎵', '🤔', '✨'] };
 

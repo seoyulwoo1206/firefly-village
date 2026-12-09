@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
 import { tmat, tone } from './textures.js';
-import { heightAt, BLOCKS, PLAZA_R, CURB, POND, LOT, PIER, GATES, TRAILS, distSeg } from './world.js?v=5.10';
+import { heightAt, BLOCKS, PLAZA_R, CURB, POND, LOT, PIER, GATES, TRAILS, distSeg } from './world.js?v=5.16';
 
 const YAW = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
 const rot = (yaw, lx, lz) => [lx * Math.cos(yaw) + lz * Math.sin(yaw), -lx * Math.sin(yaw) + lz * Math.cos(yaw)];
@@ -641,8 +641,8 @@ function gateArch(root, id, st, rng) {
   const g = new THREE.Group();
   const hole = new THREE.Mesh(new THREE.CircleGeometry(3.3, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#030305' }));
   hole.position.set(0, 0.02, -0.3); g.add(hole);
-  if (id === 'moss' || id === 'frost' || id === 'ember') {
-    const col = id === 'moss' ? '#6a6660' : id === 'frost' ? '#bfe6ff' : '#5a4038';
+  if (id !== 'sewer' && id !== 'light') {
+    const col = { moss: '#6a6660', frost: '#bfe6ff', ember: '#5a4038', root: '#6a5238', crystal: '#4f4a78' }[id];
     for (let i = 0; i <= 10; i++) {
       const a = (i / 10) * Math.PI;
       const r = makeRock(rng, col); r.scale.setScalar(1.8);
@@ -657,7 +657,20 @@ function gateArch(root, id, st, rng) {
       const cart = new THREE.Group(); put(cart, box(1.5, 0.9, 1.9, '#5a5a66'), 0, 0.75, 0); put(cart, ball(0.5, '#ff7a2a', { emissive: '#ff4a00', emissiveIntensity: 1.5 }, 8), 0, 1.3, 0);
       put(g, cart, 0, 0.15, 6.2);
     }
-    const lc = id === 'moss' ? '#ffb030' : id === 'frost' ? '#7fd8ff' : '#ff6a20';
+    if (id === 'root') { // 굴을 감싼 굵은 뿌리와 잎
+      for (let i = 0; i < 6; i++) {
+        const s = i % 2 ? 1 : -1; const k = Math.floor(i / 2);
+        const pts = [new THREE.Vector3(s * (1.2 + k * 0.5), 5.6 + k * 0.3, -0.6), new THREE.Vector3(s * (3.4 + k * 0.5), 4.4, 0.5 + k * 0.4), new THREE.Vector3(s * (4.6 + k * 0.7), 2.2, 1.2 + k * 0.6), new THREE.Vector3(s * (5.2 + k * 0.9), -0.2, 2 + k * 0.8)];
+        const r = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.42 - k * 0.08, 7), mat('#7a5632', { roughness: 0.95 })); r.castShadow = true; g.add(r);
+      }
+      for (let i = 0; i < 9; i++) { const lf = ball(0.9 + (i % 3) * 0.3, i % 2 ? '#4f9a3a' : '#6ab84a', {}, 8); lf.scale.y = 0.6; put(g, lf, -4 + i, 5.2 + Math.sin(i * 1.3) * 0.7, -0.4 + (i % 3) * 0.5); }
+      for (let i = 0; i < 5; i++) put(g, ball(0.16, '#eaffb0', { emissive: '#9dff6a', emissiveIntensity: 2 }, 8), -3 + i * 1.5, 3.2 + (i % 2) * 1.2, 1 + (i % 3) * 0.3);
+    }
+    if (id === 'crystal') { // 여러 빛깔 수정 기둥
+      const cc = ['#8fd8ff', '#c9a0ff', '#ff9ad0', '#9dffd8', '#fff3a8'];
+      for (let i = 0; i < 11; i++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), mat(cc[i % 5], { emissive: cc[i % 5], emissiveIntensity: 1.1, roughness: 0.1 })); c.scale.y = 2.2 + (i % 3) * 0.8; c.position.set(-5 + i, 0.8 + (i % 2 ? 3.4 - Math.abs(i - 5) * 0.3 : 0.2), 0.9 + (i % 3) * 0.35); c.rotation.z = (i - 5) * 0.13; g.add(c); }
+    }
+    const lc = { moss: '#ffb030', frost: '#7fd8ff', ember: '#ff6a20', root: '#9dff6a', crystal: '#b8c8ff' }[id];
     for (const s of [-1, 1]) {
       put(g, box(0.25, 2.2, 0.25, '#6b4426'), s * 4.8, 1.1, 2);
       put(g, ball(0.3, '#ffe9a8', { emissive: lc, emissiveIntensity: 2 }, 10), s * 4.8, 2.4, 2);
@@ -866,6 +879,7 @@ export function buildCity(parent, rng) {
 
   // ---- 던전 입구 ----
   for (const id of ['moss', 'sewer', 'ember', 'frost']) gateArch(root, id, st, rng);
+  { let sd = 5161; const rng2 = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646; for (const id of ['root', 'crystal']) gateArch(root, id, st, rng2); } // 새 입구는 따로 난수를 써서 예전 도시 배치가 그대로
 
   // ---- 합치기 ----
   const merged = mergeStatic(root);

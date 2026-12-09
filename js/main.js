@@ -18,12 +18,13 @@ import {
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
 } from './data.js?v=5.18';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.19';
+import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, GameAIError } from './ai.js?v=5.20';
+import { sharedAI } from './ai-config.js?v=5.19';
 import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.18';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js?v=5.19';
-import { cleanName, callName } from './names.js?v=5.19';
+import { cloud } from './cloud.js?v=5.20';
+import { cleanName, callName } from './names.js?v=5.20';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
@@ -110,6 +111,52 @@ const persist = () => { if (reloading) return; save.savedAt = Date.now(); store.
 
 let apiKey = store.get(KEY_KEY) ?? '';
 let model = store.get(MODEL_KEY) ?? 'claude-opus-5-5';
+// "모두의 Claude": 내 키가 없으면 중계 서버(js/ai-config.js)를 거쳐 Claude를 쓴다. 하루 횟수는 서버가 센다.
+// state: ''(없음·확인 전) · on · 꺼진 까닭(limit 내 횟수 끝 · busy 오늘 모두의 분량 끝 · budget 크레딧 끝 · off · net)
+const DEVICE_KEY = 'fv_device';
+const sharedUrl = (() => {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('shared') : null; // 내 컴퓨터에서 시험할 때만
+  return String(local ?? sharedAI?.url ?? '').trim().replace(/\/+$/, '');
+})();
+const sharedInfo = { state: '', left: null, limit: null, designLeft: null, pool: null, user: false, told: '' };
+const deviceId = () => {
+  let d = store.get(DEVICE_KEY);
+  if (!d) { d = crypto.randomUUID?.() ?? `d-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`; store.set(DEVICE_KEY, d); }
+  return d;
+};
+const sharedLink = {
+  url: sharedUrl,
+  headers: (kind) => ({ 'x-fv-device': deviceId(), 'x-fv-kind': kind, ...(cloud.user?.token ? { 'x-fv-session': cloud.user.token } : {}) }),
+  onLeft(left, designLeft) { sharedInfo.left = left; if (designLeft != null) sharedInfo.designLeft = designLeft; renderBadge(); },
+  fail(why, kind) {
+    if (why === 'design') { sharedInfo.designLeft = 0; toast('🔨 오늘 모두의 Claude 건물 설계 횟수를 다 썼어요. 체험 모드 설계로 대신 그렸어요. 내일 다시 채워져요.'); return; }
+    if (why === 'net' || why === 'bad') { if (kind === 'design') toast('🔨 Claude에 닿지 못해서 체험 모드 설계로 대신 그렸어요.'); return; } // 잠깐의 문제: 이번만 체험 모드 답
+    sharedInfo.state = why; if (why === 'limit') sharedInfo.left = 0;
+    if (sharedInfo.told !== why) { sharedInfo.told = why; toast(SHARED_WHY[why] ? `✨ ${SHARED_WHY[why]} 지금부터는 체험 모드예요.` : '✨ 모두의 Claude를 지금 쓸 수 없어서 체험 모드로 바꿨어요.'); }
+    renderBadge();
+  },
+};
+const SHARED_WHY = {
+  limit: '오늘 모두의 Claude 횟수를 다 썼어요. 내일 다시 채워져요.',
+  busy: '오늘 모두의 Claude 분량이 다 나갔어요. 내일 다시 채워져요.',
+  budget: '모두의 Claude 크레딧이 다 떨어졌어요.',
+};
+// 지금 공용 서버로 부를 수 있으면 그 연결을, 아니면 null (내 키가 있으면 언제나 내 키가 먼저)
+const aiShared = () => (!apiKey && sharedUrl && sharedInfo.state === 'on' ? sharedLink : null);
+let sharedCheckedAt = 0; let sharedStoryTried = false;
+async function refreshShared() {
+  if (!sharedUrl || apiKey) { renderBadge(); return; }
+  sharedCheckedAt = Date.now();
+  const s = await sharedStatus(sharedLink);
+  sharedInfo.state = s.on ? 'on' : (s.why || 'off');
+  sharedInfo.left = s.left ?? null; sharedInfo.limit = s.limit ?? null; sharedInfo.designLeft = s.design_left ?? null; sharedInfo.pool = s.pool ?? null; sharedInfo.user = Boolean(s.user);
+  renderBadge();
+  // 모두의 Claude가 켜졌으면, 아직 시작 안 한 이야기책 이야기는 Claude가 새로 써 준다 (켤 때마다 한 번만)
+  const st = save.story;
+  if (sharedInfo.state === 'on' && !sharedStoryTried && st && st.by !== 'claude' && !st.done && st.step === 0 && !(save.quest.progs.story > 0)) { sharedStoryTried = true; save.story = null; ensureStory(false); }
+}
+// 화면으로 돌아왔을 때 10분이 지났으면 다시 확인 (자정에 횟수가 채워지면 체험 모드에서 돌아오게)
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sharedUrl && !apiKey && Date.now() - sharedCheckedAt > 600000) refreshShared(); });
 let hq = store.get(HQ_KEY) !== '0';
 const isTouch = window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && window.matchMedia('(hover: none)').matches);
 if (isTouch && store.get(HQ_KEY) === null) hq = false; // 폰은 처음엔 가볍게
@@ -1196,11 +1243,12 @@ function ensureStory(announce = true) {
     if (announce) setTimeout(() => { if (!save.story.done) banner(`📖 ${sir('의 ')}오늘의 이야기: ${save.story.title}`, save.story.intro, 'quest'); }, 4200);
   };
   const recent = save.storyLog ?? [];
-  if (!apiKey) { start(bookStory(storyCtx(), recent)); return; }
+  const shared = aiShared();
+  if (!apiKey && !shared) { start(bookStory(storyCtx(), recent)); return; }
   storyBusy = true; renderQuests();
-  writeStory({ apiKey, model, player: { ...(save.name ? { name: save.name } : {}), level: save.level, title: RANKS[save.rank].name, day: save.day, been_to_sea: save.isles.seen.length > 0 }, objectives: storyObjectives(storyCtx()), recentTitles: save.storyTitles ?? [] })
+  writeStory({ apiKey, model, shared, player: { ...(save.name ? { name: save.name } : {}), level: save.level, title: RANKS[save.rank].name, day: save.day, been_to_sea: save.isles.seen.length > 0 }, objectives: storyObjectives(storyCtx()), recentTitles: save.storyTitles ?? [] })
     .then((res) => { const made = storyFromAI(res, storyCtx()); if (!made) throw new GameAIError('이야기를 읽지 못했어요.'); save.storyTitles = [...(save.storyTitles ?? []), made.title].slice(-8); start(made); })
-    .catch((err) => { console.error(err); start(bookStory(storyCtx(), recent)); toast(`📖 Claude가 이야기를 못 써서 이야기책에서 꺼냈어요. (${err instanceof GameAIError ? err.message : '연결 문제'})`); })
+    .catch((err) => { console.error(err); start(bookStory(storyCtx(), recent)); if (!shared) toast(`📖 Claude가 이야기를 못 써서 이야기책에서 꺼냈어요. (${err instanceof GameAIError ? err.message : '연결 문제'})`); })
     .finally(() => { storyBusy = false; renderQuests(); });
 }
 
@@ -4687,7 +4735,7 @@ async function say(message, silent = false, intent = '') {
   try {
     const secret = eggs.whisper(message, npc); // 이스터에그: 비밀 낱말에는 정해진 전설로 답한다
     const res = secret ? { line: secret } : await npcTalk({
-      apiKey, model,
+      apiKey, model, shared: aiShared(),
       npc: { id: npc.id, name: npc.name, kind: npc.kind, job: npc.job, lines: npc.lines, persona: npc.persona, friendship: mem.friendship, history: mem.history, quest: mem.quest ? { ...mem.quest, text: npcQuestText(mem.quest), ready: npcQuestReady(mem.quest) } : null },
       ctx: { ...storyCtx(), avoid: save.offerLog ?? [] },
       player: playerSummary(), message, intent, places: P.area === 'city' ? finderList().map((i) => i.name) : [],
@@ -5140,9 +5188,10 @@ $('designForm').addEventListener('submit', async (e) => {
   if (!req) return;
   const btn = $('designBtn'); const status = $('designStatus');
   btn.disabled = true;
-  status.textContent = apiKey ? '✏️ Claude가 설계도를 그리는 중... (조금 걸려요)' : '✏️ 체험 모드 설계 중...';
+  const shared = aiShared();
+  status.textContent = apiKey || shared ? '✏️ Claude가 설계도를 그리는 중... (조금 걸려요)' : '✏️ 체험 모드 설계 중...';
   try {
-    const bp = sanitizeBlueprint(await designBuilding({ apiKey, model, request: req }));
+    const bp = sanitizeBlueprint(await designBuilding({ apiKey, model, shared, request: req }));
     save.custom.push(bp);
     persist();
     $('designInput').value = '';
@@ -5715,17 +5764,22 @@ $('pkHud').addEventListener('click', () => { if (pk.on) endParkour('🏃 파쿠�
 let keyState = ''; let keyNote = '';
 function renderBadge() {
   const b = $('modeBadge');
-  b.textContent = !apiKey ? '🧪' : keyState === 'bad' ? '⚠️' : '🤖';
-  b.title = !apiKey ? '체험 모드 (설정에서 API 키를 넣으면 Claude가 대화·부탁·오늘의 이야기·건물 설계를 해요)' : keyState === 'bad' ? `Claude 연결 문제: ${keyNote}` : `Claude · ${model.replace('claude-', '')} · 대화·부탁·오늘의 이야기·건물 설계를 내 키로`;
-  b.dataset.label = !apiKey ? '체험 모드' : keyState === 'bad' ? 'Claude 연결 문제' : keyState === 'checking' ? 'Claude 확인 중…' : 'Claude 연결됨';
-  b.classList.toggle('live', Boolean(apiKey) && keyState !== 'bad');
+  const shared = Boolean(aiShared());
+  const leftText = sharedInfo.left != null ? `오늘 ${sharedInfo.left}번 남음` : '';
+  b.textContent = shared ? '✨' : !apiKey ? '🧪' : keyState === 'bad' ? '⚠️' : '🤖';
+  b.title = shared ? `모두의 Claude · 키 없이도 Claude가 대화·부탁·오늘의 이야기·건물 설계를 해요${leftText ? ` (${leftText})` : ''}`
+    : !apiKey ? '체험 모드 (설정에서 API 키를 넣으면 Claude가 대화·부탁·오늘의 이야기·건물 설계를 해요)' : keyState === 'bad' ? `Claude 연결 문제: ${keyNote}` : `Claude · ${model.replace('claude-', '')} · 대화·부탁·오늘의 이야기·건물 설계를 내 키로`;
+  b.dataset.label = shared ? '모두의 Claude' : !apiKey ? '체험 모드' : keyState === 'bad' ? 'Claude 연결 문제' : keyState === 'checking' ? 'Claude 확인 중…' : 'Claude 연결됨';
+  b.classList.toggle('live', shared || (Boolean(apiKey) && keyState !== 'bad'));
   const ks = $('keyStatus');
-  ks.textContent = !apiKey ? '🧪 지금은 체험 모드예요.' : keyState === 'checking' ? '⏳ 키를 확인하는 중…' : keyState === 'ok' ? `✅ 연결됨 · ${keyNote}` : keyState === 'bad' ? `⚠️ ${keyNote}` : '';
-  ks.className = `hint key-status ${keyState}`;
+  const sharedNote = shared ? `✨ 키가 없어도 모두의 Claude로 이야기해요.${leftText ? ` ${leftText}${sharedInfo.limit ? ` (하루 ${sharedInfo.limit}번${sharedInfo.user || !cloud.enabled ? '' : ', 로그인하면 더 많이'})` : ''}.` : ''}${sharedInfo.pool != null && sharedInfo.pool <= 20 ? ` 모두의 크레딧이 ${sharedInfo.pool}%쯤 남았어요.` : ''}`
+    : SHARED_WHY[sharedInfo.state] ? `🧪 ${SHARED_WHY[sharedInfo.state]} 지금은 체험 모드예요.` : '🧪 지금은 체험 모드예요.';
+  ks.textContent = !apiKey ? sharedNote : keyState === 'checking' ? '⏳ 키를 확인하는 중…' : keyState === 'ok' ? `✅ 연결됨 · ${keyNote}` : keyState === 'bad' ? `⚠️ ${keyNote}` : '';
+  ks.className = `hint key-status ${apiKey ? keyState : shared ? 'ok' : ''}`;
 }
 // 키와 모델이 맞는지 확인 (토큰을 쓰지 않는 요청). loud: 결과를 알림으로도 보여 준다
 async function verifyKey(loud = true) {
-  if (!apiKey) { keyState = ''; keyNote = ''; renderBadge(); return false; }
+  if (!apiKey) { keyState = ''; keyNote = ''; renderBadge(); refreshShared(); return false; }
   const key0 = apiKey; const model0 = model;
   keyState = 'checking'; renderBadge();
   try {
@@ -5772,7 +5826,7 @@ $('saveSettingsBtn').addEventListener('click', () => {
     if (ok && st && st.by !== 'claude' && !st.done && st.step === 0 && !(save.quest.progs.story > 0)) { save.story = null; ensureStory(true); }
   });
 });
-$('clearKeyBtn').addEventListener('click', () => { apiKey = ''; keyState = ''; keyNote = ''; $('keyInput').value = ''; store.del(KEY_KEY); renderBadge(); });
+$('clearKeyBtn').addEventListener('click', () => { apiKey = ''; keyState = ''; keyNote = ''; $('keyInput').value = ''; store.del(KEY_KEY); renderBadge(); refreshShared(); });
 $('newGameBtn').addEventListener('click', () => {
   // 이름은 남기고 처음부터. 로그인 중이면 계정 기록보다 이 새 저장을 쓰게 표시해 둔다
   const f = freshSave(); f.name = save.name; f.savedAt = Date.now();
@@ -6255,7 +6309,7 @@ residents.init(hourNow());
 teleport('city', 0, 8, Math.PI);
 ensureBounties();
 ensureStory(false);
-if (apiKey) verifyKey(false);
+if (apiKey) verifyKey(false); else refreshShared();
 spawnOrbs();
 spawnCrate();
 refreshAura();
@@ -6360,6 +6414,7 @@ $('logoutBtn').addEventListener('click', async () => {
   await cloud.signOut();
   $('logoutBtn').disabled = false;
   renderAccount();
+  refreshShared(); // 모두의 Claude 횟수는 로그인 계정·기기마다 따로 센다
   if (gateOn) { gateFree = false; openLogin(true, '로그아웃했어요. 기록은 계정에 저장돼 있어요.'); $('loginMsg').classList.add('ok'); } else { lgClose(); toast('로그아웃했어요. 이제 이 기기에만 저장돼요.'); }
 });
 // 이름까지 다 정해졌는지 보고, 아니면 묻는다
@@ -6458,6 +6513,7 @@ async function doLogin(isNew) {
     persist();
     if (isNew) await cloud.signUp(nick, pw); else await cloud.signIn(nick, pw);
     store.set(PENDING_KEY, cloud.user.id);
+    refreshShared();
     $('loginPw').value = '';
     await syncAccount(true);
     toast(`☁️ ${cloud.user.displayName} 님, 기록이 계정에 저장돼요!`);
@@ -6483,6 +6539,7 @@ if (gateOn && !cloud.hasToken) openLogin(true);
 cloud.init().then(async (state) => {
   renderAccount();
   if (state === 'in' || state === 'offline') {
+    refreshShared();
     try { await syncAccount(false); } catch (e) { console.error(e); toast('⚠️ 클라우드 저장을 불러오지 못했어요.'); }
     if (state === 'offline') toast('🔌 서버에 닿지 않아요. 지금은 이 기기에 저장하고, 연결되면 계정에 올릴게요.');
     else if (save.name) toast(`🌙 어서 와요, ${callName(save.name)}!`);

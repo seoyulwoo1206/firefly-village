@@ -1,9 +1,10 @@
-// Claude API 연결 부분. 키는 사용자가 넣은 것만 쓰고, 이 파일에는 어떤 키도 없다.
-// 키가 없으면 mock* 함수가 대신 답한다(체험 모드).
+// Claude API 연결 부분. 이 파일에는 어떤 키도 없다.
+// 사용자가 자기 키를 넣으면 그 키로, 없으면 "모두의 Claude" 중계 서버(ai-config.js)로 부른다.
+// 둘 다 없거나 막히면 mock* 함수가 대신 답한다(체험 모드).
 import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.10';
 import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.18';
 import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.18';
-import { hail } from './names.js?v=5.19';
+import { hail } from './names.js?v=5.20';
 
 const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
 도시에는 시청, 도토리 은행, 모험가 길드, 부엉이 도서관, 우체국, 튼튼 체육관, 검바람 도장, 쿵쿵 대장간, 옷가게 "실과 바늘", 달그락 식당, 포리 빵집, 토토 상회가 있고, 남쪽엔 달맞이 공원과 연못, 서쪽엔 속삭임 숲과 새벽 농장, 동쪽엔 돌무지 언덕, 남쪽 끝엔 모래톱 해변과 등대가 있다.
@@ -107,6 +108,39 @@ const loadSdk = () => (sdkPromise ??= import('../vendor/anthropic-sdk.mjs').then
 
 export class GameAIError extends Error {}
 
+// "모두의 Claude": 키가 없는 사람은 중계 서버(worker/)를 거쳐 부른다. 모델·길이·횟수는 서버가 정한다.
+// shared = { url, headers(kind), onLeft(남은 횟수, 남은 설계 횟수), fail(why) }. 막히면 조용히 체험 모드로 답한다.
+async function callShared({ shared, kind, system, schema, userText }) {
+  const Anthropic = await loadSdk();
+  const client = new Anthropic({ apiKey: 'shared', baseURL: shared.url, maxRetries: 0, timeout: 90_000, dangerouslyAllowBrowser: true, defaultHeaders: shared.headers(kind) });
+  let data; let response;
+  try {
+    ({ data, response } = await client.messages.create({
+      model: 'claude-haiku-5-5', // 서버가 정한 모델로 바뀐다
+      max_tokens: 3000,
+      system: [{ type: 'text', text: system }],
+      output_config: { format: { type: 'json_schema', schema } },
+      messages: [{ role: 'user', content: userText }],
+    }).withResponse());
+  } catch (err) {
+    const type = err instanceof Anthropic.APIError ? String(err.error?.error?.type ?? '') : '';
+    throw Object.assign(new GameAIError('모두의 Claude를 지금 쓸 수 없어요.'), { why: type.startsWith('fv_') ? type.slice(3) : 'net' });
+  }
+  const left = Number(response.headers.get('x-fv-left')); const dLeft = Number(response.headers.get('x-fv-design-left'));
+  if (Number.isFinite(left)) shared.onLeft?.(left, Number.isFinite(dLeft) ? dLeft : null);
+  const text = data.stop_reason === 'end_turn' ? data.content.find((b) => b.type === 'text')?.text : null;
+  try { return JSON.parse(text); } catch { throw Object.assign(new GameAIError('Claude의 답을 읽지 못했어요.'), { why: 'bad' }); }
+}
+// 공용 서버가 안 되면(횟수 끝·크레딧 끝·연결 문제) 체험 모드 답(mock)으로 대신한다
+async function sharedOr(shared, args, mock) {
+  try { return await callShared({ shared, ...args }); } catch (err) {
+    if (!(err instanceof GameAIError)) throw err;
+    shared.fail?.(err.why ?? 'bad', args.kind);
+    if (!mock) throw err;
+    return mock();
+  }
+}
+
 async function callClaude({ apiKey, model, system, schema, userText, effort = 'low' }) {
   const Anthropic = await loadSdk();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
@@ -137,8 +171,8 @@ async function callClaude({ apiKey, model, system, schema, userText, effort = 'l
 const INTENT_TEXT = { quest: '부탁 받기', where: '길 묻기', tip: '조언 듣기', accept: '부탁 수락함', decline: '부탁 거절함', handin: '부탁 끝냄', delivered: '전달받음' };
 
 // intent: 플레이어가 누른 빠른 질문(없으면 그냥 대화). places: 안내할 수 있는 곳 이름들
-export async function npcTalk({ apiKey, model, npc, player, message, intent = '', places = [], ctx = { lv: 1, sea: false, night: false } }) {
-  if (!apiKey) return mockNpc(npc, player, message, intent, places, ctx);
+export async function npcTalk({ apiKey, model, shared = null, npc, player, message, intent = '', places = [], ctx = { lv: 1, sea: false, night: false } }) {
+  if (!apiKey && !shared) return mockNpc(npc, player, message, intent, places, ctx);
   const userText = [
     '[이웃 정보]', `${npc.name} (${npc.job ?? '주민'}): ${npc.persona}`, `친밀도 ${npc.friendship}/10`,
     '', '[현재 부탁]', npc.quest ? `${npc.quest.text} (보상 ${npc.quest.reward_coins} 별조각, ${npc.quest.ready ? '플레이어가 다 해 왔다' : '아직 하는 중'})` : '없음',
@@ -149,11 +183,13 @@ export async function npcTalk({ apiKey, model, npc, player, message, intent = ''
     '', '[플레이어가 원하는 것]', INTENT_TEXT[intent] ?? '없음 (그냥 대화)',
     '', '[플레이어가 한 말]', message,
   ].join('\n');
+  if (!apiKey) return sharedOr(shared, { kind: 'npc', system: NPC_SYSTEM, schema: NPC_SCHEMA, userText }, () => mockNpc(npc, player, message, intent, places, ctx));
   return callClaude({ apiKey, model, system: NPC_SYSTEM, schema: NPC_SCHEMA, userText });
 }
 
-export async function designBuilding({ apiKey, model, request }) {
-  if (!apiKey) return mockBlueprint(request);
+export async function designBuilding({ apiKey, model, shared = null, request }) {
+  if (!apiKey && !shared) return mockBlueprint(request);
+  if (!apiKey) return sharedOr(shared, { kind: 'design', system: BLUEPRINT_SYSTEM, schema: BLUEPRINT_SCHEMA, userText: `플레이어가 원하는 건물: ${request}` }, () => mockBlueprint(request));
   return callClaude({
     apiKey, model, system: BLUEPRINT_SYSTEM, schema: BLUEPRINT_SCHEMA, effort: 'medium',
     userText: `플레이어가 원하는 건물: ${request}`,
@@ -178,15 +214,25 @@ const STORY_SCHEMA = S({
   outro: { type: 'string' },
 });
 
-// 키가 있을 때만 부른다. objectives: [{ key, text, min, max }] (지금 플레이어가 할 수 있는 일)
-export async function writeStory({ apiKey, model, player, objectives, recentTitles = [] }) {
+// 키나 공용 서버가 있을 때만 부른다. objectives: [{ key, text, min, max }] (지금 플레이어가 할 수 있는 일)
+export async function writeStory({ apiKey, model, shared = null, player, objectives, recentTitles = [] }) {
   const userText = [
     '[플레이어]', JSON.stringify(player),
     '', '[주민 목록]', RESIDENTS.map((r) => `${r.name}(${r.job})`).join(', '),
     '', '[할 수 있는 일] key: 설명 (최소~최대)', objectives.map((o) => `${o.key}: ${o.text} (${o.min}~${o.max})`).join('\n'),
     '', '[최근 이야기]', recentTitles.length ? recentTitles.join(', ') : '(없음)',
   ].join('\n');
+  if (!apiKey) return sharedOr(shared, { kind: 'story', system: STORY_SYSTEM, schema: STORY_SCHEMA, userText }, null);
   return callClaude({ apiKey, model, system: STORY_SYSTEM, schema: STORY_SCHEMA, userText });
+}
+
+// 공용 서버가 켜져 있는지, 오늘 몇 번 남았는지 (토큰을 쓰지 않는다)
+export async function sharedStatus(shared) {
+  try {
+    const res = await fetch(`${shared.url}/status`, { headers: shared.headers('status'), cache: 'no-store' });
+    if (!res.ok) return { on: false, why: 'net' };
+    return await res.json();
+  } catch { return { on: false, why: 'net' }; }
 }
 
 // 설정에서 키를 저장할 때: 토큰을 쓰지 않고 키와 모델이 맞는지만 확인한다 (모델 정보 한 번 읽기)

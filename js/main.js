@@ -1,14 +1,14 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
 import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.10';
-import { makeMonster, animateMonster } from './monsters.js?v=5.16';
+import { makeMonster, animateMonster } from './monsters.js?v=5.18';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.16';
-import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.16';
-import { createResidents } from './residents.js?v=5.16';
-import { buildDungeon } from './dungeons.js?v=5.16';
+} from './world.js?v=5.18';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.18';
+import { createResidents } from './residents.js?v=5.18';
+import { buildDungeon } from './dungeons.js?v=5.18';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -16,18 +16,19 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.16';
+} from './data.js?v=5.18';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.16';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.16';
+import { npcTalk, designBuilding, writeStory, checkKey, GameAIError } from './ai.js?v=5.18';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.18';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
 import { cloud } from './cloud.js';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.16';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.16';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.18';
+import { createEggs } from './eggs.js?v=5.18';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.18';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -1033,6 +1034,7 @@ function renderStats() {
   }
   body.appendChild(dg);
   body.appendChild(el('p', 'hint', `🏦 은행 저금 ✨${save.bank} · 친해진 이웃 ${Object.values(save.npcs).filter((n) => n.friendship >= 4).length}명`));
+  eggs.renderBook(body); // 비밀 수첩 (이스터에그를 하나라도 찾은 뒤에만 보인다)
 }
 
 // ================= 퀘스트 =================
@@ -3328,6 +3330,7 @@ function nearestInteractable() {
     if (crate) { const d = Math.hypot(crate.x - x, crate.z - z); if (d < 3.4) consider(d - 2, { kind: 'crate', label: '⭐ 별똥 상자 열기' }); }
     if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
     { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 진짜 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
+    eggs.targets(x, z, consider); // 숨은 이스터에그 (분수·고양이)
   } else if (D) {
     const de = Math.hypot(x - D.exit.x, z - D.exit.z);
     if (de < 4.6) consider(de, { kind: 'exit', label: '↩ 밖으로 나가기' });
@@ -3880,8 +3883,8 @@ function updatePit(dt) {
       if (cp.cp) { floatText(above(), '🚩', '#bfffd0'); sfx.coin(); }
       if (cp === C.exit && !C.crossed && run.pitCp !== C.exit) { // 처음 건넜다
         C.crossed = true; sfx.quest();
-        const prize = 4 + run.floor * 3 + Math.round(C.d * 10);
-        addCoins(prize, above()); gainStat('agi', 6 + Math.round(C.d * 8));
+        const prize = 4 + run.floor * 3 + Math.round(C.d * 24); // v5.17: 어려운 낭떠러지일수록 상금이 크다
+        addCoins(prize, above()); gainStat('agi', 6 + Math.round(C.d * 12));
         floatText(above().add(new THREE.Vector3(0, 0.8, 0)), '🏃 돌파!', '#bfffd0');
       }
       run.pitCp = cp;
@@ -3891,7 +3894,7 @@ function updatePit(dt) {
     const c = run.pitCp ?? C.entry;
     player.position.set(c.x + DUNGEON_X, (c.top ?? 0) + 0.05, c.z);
     P.vy = 0; P.vx = 0; P.vz = 0; P.dashT = 0; P.lunge = null; P.plunge = false; P.onGround = true; P.plat = null;
-    P.hurtCd = 0; hurt(Math.max(3, Math.round(maxHp() * 0.1)));
+    P.hurtCd = 0; hurt(Math.max(3, Math.round(maxHp() * (0.06 + 0.08 * C.d)))); // v5.17: 쉬운 던전은 덜 아프고(6%) 어려운 던전은 더 아프다(14%)
     burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), '#bfe3ff', 14, 4);
     sfx.fail();
   }
@@ -4677,7 +4680,8 @@ async function say(message, silent = false, intent = '') {
   pendingOffer = null;
   renderDQuest(npc);
   try {
-    const res = await npcTalk({
+    const secret = eggs.whisper(message, npc); // 이스터에그: 비밀 낱말에는 정해진 전설로 답한다
+    const res = secret ? { line: secret } : await npcTalk({
       apiKey, model,
       npc: { id: npc.id, name: npc.name, kind: npc.kind, job: npc.job, lines: npc.lines, persona: npc.persona, friendship: mem.friendship, history: mem.history, quest: mem.quest ? { ...mem.quest, text: npcQuestText(mem.quest), ready: npcQuestReady(mem.quest) } : null },
       ctx: { ...storyCtx(), avoid: save.offerLog ?? [] },
@@ -6164,6 +6168,8 @@ function step(dt) {
   mapTimer += dt;
   if (mapTimer > 0.1) { mapTimer = 0; drawMinimap(); if (panelOpen('mapPanel') && Math.floor(elapsed * 2) % 2 === 0) drawBigMap(); }
 
+  eggs.update(dt, elapsed); // 숨은 이스터에그 (주민이 자리를 잡은 뒤에 돌아야 한다)
+
   saveTimer += dt;
   if (saveTimer > 8) { saveTimer = 0; persist(); }
 }
@@ -6217,6 +6223,14 @@ function loop() {
 
 // ================= 시작 =================
 buildWorld();
+// 숨은 이스터에그 (js/eggs.js). 필요한 것만 넘겨준다
+const eggs = createEggs({
+  scene, village, save, player, P, heightAt, SEA_Y, PLACES, GATES, sfx, makeLabel, glowTex, isTouch,
+  toast, banner, burst, floatText, ringFx, addCoins, addItem, gainXp, persist, canAct, hourNow, sitPose,
+  isNight: () => isNightNow(), diving: () => dive.on, residents: () => residents, city: () => city, colliders: () => colliders.city,
+  quiet: () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && $('help').classList.contains('hidden') && !$('settings').open && !$('loginDlg').open,
+  refreshBook: () => { if (panelOpen('statPanel')) renderStats(); },
+});
 cityTall = colliders.city.filter((c) => c.h > 2.5);
 buildMapImage();
 save.buildings.forEach(addBuildingMesh);
@@ -6333,4 +6347,5 @@ window.__game = {
   sim(sec, dt = 0.05) { for (let t = 0; t < sec - 1e-9; t += dt) step(dt); },
   errors: [], renderer,
 };
+window.__game.eggs = eggs;
 loop();

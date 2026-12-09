@@ -6465,6 +6465,7 @@ async function syncAccount(fresh) {
     if (remoteWins) pick = remote;
   } else if (remote) pick = remote;
   store.del(FORCE_KEY);
+  if (!pick && !owner && !hasProgress(save)) pick = save; // 막 시작한 새 기기: 지금 것 그대로 계정에 올린다 (다시 열 필요 없음)
   // 로그인 없이 하던 기록 이어받기
   if (guest) {
     const same = pick && progressOf(pick) === progressOf(guest) && pick.coins === guest.coins;

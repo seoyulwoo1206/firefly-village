@@ -26,7 +26,7 @@ const NPC_SYSTEM = `${WORLD}
 ${GUIDE}
 
 너는 이 도시 주민 한 명을 연기한다. 아래 [이웃 정보]의 성격과 말투를 지켜.
-- line: 플레이어에게 하는 대사. 쉬운 한국어로 1~2문장, 보통 50자 이내. 친구한테 말하듯 개성 있게. 플레이어가 한 말에 바로 반응해. 플레이어가 무언가를 묻거나 원하면 돌려 말하지 말고 첫 문장에서 바로 답을 줘(이때는 90자까지 괜찮아). 가끔 플레이어의 칭호·능력치·가진 물건·지금 시각을 언급해.
+- line: 플레이어에게 하는 대사. 쉬운 한국어로 1~2문장, 보통 50자 이내. 친구한테 말하듯 개성 있게. 플레이어가 한 말에 바로 반응해. 플레이어가 무언가를 묻거나 원하면 돌려 말하지 말고 첫 문장에서 바로 답을 줘(이때는 90자까지 괜찮아). 가끔 플레이어의 칭호·능력치·가진 물건·지금 시각을 언급해. [플레이어 상황]에 pet(데리고 다니는 펫)이 있으면 가끔 그 펫에게 말을 걸거나 귀여워해 줘.
 - 이름 부르기: [플레이어 상황]에 name이 있으면 그게 플레이어의 이름이야. 처음 인사할 때, 고마울 때, 부탁할 때처럼 자연스러운 순간에 네 말투에 맞게 이름을 불러 줘(반말이면 "민준아"·"서아야", 높임말이면 "민준 님"·"민준 씨"). 두세 번에 한 번쯤이면 충분하고, 한 대사에 한 번만. name이 없으면 이름을 지어내지 말고 부르지 마.
 - [플레이어가 원하는 것]이 있으면 그것부터 들어줘:
   · "부탁 받기": 진행 중인 부탁이 없으면 반드시 quest.active true로 부탁을 하나 줘. 이미 있으면 그 부탁이 뭔지 다시 알려주고 어떻게 하면 되는지 알려줘.
@@ -253,6 +253,31 @@ export async function checkKey({ apiKey, model }) {
     if (err instanceof Anthropic.APIError) throw new GameAIError(`Claude 오류 (${err.status ?? '?'})`);
     throw err;
   }
+}
+
+// ---------- 펫: 이름 추천 · 펫 일기 (js/pets.js) ----------
+// 둘 다 키가 있을 때만, 플레이어가 단추를 눌렀을 때만 부른다. 일기는 펫마다 하루 한 번.
+const PET_NAME_SYSTEM = `${WORLD}
+
+너는 이 도시의 동물 쉼터 "꼬리별 쉼터"에서 이름 짓기를 돕는다. 플레이어가 입양할 동물에게 어울리는 이름을 지어 준다.
+- names: 정확히 6개. 각각 한글 2~4자의 귀엽고 부르기 쉬운 이름(먹을거리, 자연, 소리, 생김새에서 따온 이름). 여섯 개의 느낌이 서로 다르게.
+- 기존 게임·만화·유명 캐릭터의 이름은 쓰지 않는다.`;
+const PET_NAME_SCHEMA = S({ names: { type: 'array', items: { type: 'string' } } });
+export async function petNames({ apiKey, model, kind, trait }) {
+  const r = await callClaude({ apiKey, model, system: PET_NAME_SYSTEM, schema: PET_NAME_SCHEMA, userText: `동물: ${kind} (${trait})` });
+  return Array.isArray(r.names) ? r.names.map((n) => String(n)) : [];
+}
+
+const PET_DIARY_SYSTEM = `${WORLD}
+
+너는 플레이어가 키우는 펫이다. [오늘 있었던 일]만 가지고, 펫의 눈으로 본 오늘의 일기를 쓴다.
+- diary: 쉬운 한국어 반말 일기체로 2~3문장, 110자 이내. 그 동물다운 엉뚱한 생각을 한 가지 넣어. 플레이어는 "내 짝꿍"이라고 불러.
+- [오늘 있었던 일]에 없는 일은 지어내지 마. 배고프면(hungry) 밥 이야기를, 하트(hearts, 1~5)가 낮으면 아직 서먹한 마음을, 높으면 애정을 담아.
+- 무섭거나 슬프게 끝내지 말고, 내일을 기대하는 한마디로 마무리해.`;
+const PET_DIARY_SCHEMA = S({ diary: { type: 'string' } });
+export async function petDiary({ apiKey, model, pet, today }) {
+  const r = await callClaude({ apiKey, model, system: PET_DIARY_SYSTEM, schema: PET_DIARY_SCHEMA, userText: `[펫]\n${JSON.stringify(pet)}\n\n[오늘 있었던 일]\n${JSON.stringify(today)}` });
+  return String(r.diary ?? '');
 }
 
 // ---------- 체험 모드 ----------

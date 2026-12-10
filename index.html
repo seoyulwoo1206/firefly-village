@@ -5,7 +5,7 @@
   <script src="lock.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=5.21">
+  <link rel="stylesheet" href="style.css?v=5.23">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -215,7 +215,9 @@
   <section id="dialog" class="dialog hidden" aria-live="polite">
     <div class="d-portrait" id="dPortrait">🦔</div>
     <div class="d-body">
-      <div class="d-name"><b id="dName">이웃</b> <span id="dHearts" class="hearts"></span></div>
+      <div class="d-name"><b id="dName">이웃</b> <button id="dBond" type="button" class="bond-chip" title="우정 보상 보기"><span id="dHearts" class="hearts"></span><span id="dTier" class="tier"></span></button></div>
+      <button id="dNext" type="button" class="bond-next" title="우정 보상 보기"></button>
+      <div id="dBondCard" class="bond-card hidden"></div>
       <p id="dLine" class="d-line"></p>
       <div id="dQuest" class="d-quest hidden"><span id="dQuestText"></span><button id="dHandBtn" type="button" class="hidden">📦 건네주기</button></div>
       <div id="dChoices" class="d-choices"></div>
@@ -229,6 +231,7 @@
       </form>
       <div class="d-foot">
         <button id="dAskQuest" type="button" class="chip" title="부탁 있어요?">📜 부탁</button>
+        <button id="dSpecialBtn" type="button" class="chip special hidden" title="친한 친구(♥♥♥)만 받는 특별 부탁 · 하루 한 번">⭐ 특별 부탁</button>
         <button id="dTypeBtn" type="button" class="chip" title="직접 말하기 (Enter)">✏️</button>
         <button id="dGiftBtn" type="button" class="chip" title="선물하기">🎁</button>
         <button id="dShopBtn" type="button" class="chip hidden" title="가게 보기">🛒</button>
@@ -348,6 +351,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=5.22"></script>
+  <script type="module" src="js/main.js?v=5.23"></script>
 </body>
 </html>

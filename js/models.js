@@ -178,6 +178,26 @@ const HATS = {
     const btn = sphere(0.035, '#ffffff', {}, 10); btn.position.y = 0.325; g.add(btn);
     return g;
   },
+  // v5.23 단짝이 된 주민이 주는 것들
+  chef() { // 요리사 모자
+    const g = new THREE.Group(); g.rotation.x = -0.1;
+    const band = m(new THREE.CylinderGeometry(0.2, 0.215, 0.22, 20), mat('#ffffff', { roughness: 0.9 })); band.position.y = 0.3; g.add(band);
+    for (const [x, z] of [[0, 0], [0.13, 0.06], [-0.13, 0.06], [0.08, -0.12], [-0.08, -0.12], [0, 0.14]]) { const p = sphere(0.15, '#ffffff', { roughness: 0.9 }, 14); p.position.set(x, 0.47, z); g.add(p); }
+    return g;
+  },
+  band(c = '#e2533f') { // 이마에 두르는 머리띠 (뒤로 매듭 끈이 늘어진다)
+    const g = new THREE.Group(); g.position.y = 0.12; g.rotation.x = -0.1;
+    const b = ringXZ(0.272, 0.03, c, { roughness: 0.9 }); b.scale.set(1, 1.04, 1.9); g.add(b);
+    const knot = sphere(0.045, c, { roughness: 0.9 }, 10); knot.position.set(0, 0, -0.3); g.add(knot);
+    for (const s of [-1, 1]) { const t = m(new THREE.BoxGeometry(0.055, 0.22, 0.015), mat(c, { roughness: 0.9 })); t.position.set(s * 0.05, -0.11, -0.31); t.rotation.z = s * 0.28; t.rotation.x = 0.3; g.add(t); }
+    return g;
+  },
+  ribbon(c = '#ff8fc0') { // 머리 위 큰 리본
+    const g = new THREE.Group(); g.position.set(0.12, 0.3, 0.06); g.rotation.z = -0.3;
+    for (const s of [-1, 1]) { const w = m(new THREE.ConeGeometry(0.115, 0.2, 12), mat(c)); w.rotation.z = s * Math.PI / 2; w.position.x = s * 0.115; w.scale.z = 0.5; g.add(w); }
+    g.add(sphere(0.052, c, {}, 10));
+    return g;
+  },
   beanie(c = '#4ab8ff') { // 방울 털모자
     const g = new THREE.Group(); g.rotation.x = -0.14;
     const dome = m(new THREE.SphereGeometry(0.3, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(c, { roughness: 0.95 })); dome.scale.set(1, 1.12, 1.04); dome.position.y = 0.04; g.add(dome);
@@ -297,10 +317,21 @@ const NECKS = {
     const k = sphere(0.035, c, {}, 10); g.add(k);
     return g;
   },
-  lamp() { // 반딧불 목걸이
+  sash(c = '#ffd23f') { // 어깨띠: 어깨에서 반대쪽 허리로
+    const g = new THREE.Group();
+    for (const s of [1, -1]) { const b = m(new THREE.BoxGeometry(0.14, 0.9, 0.022), mat(c, { roughness: 0.75 })); b.position.set(0, 0.36, s * 0.238); b.rotation.z = s * 0.62; g.add(b); }
+    const pin = m(new THREE.CylinderGeometry(0.065, 0.065, 0.03, 14), mat('#fff6d0', gold)); pin.rotation.x = Math.PI / 2; pin.position.set(0.2, 0.08, 0.24); g.add(pin);
+    return g;
+  },
+  lei(c = '#ff9ec4') { // 꽃목걸이
+    const g = new THREE.Group(); // 어깨에 걸쳐 가슴 앞으로 늘어진다
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; const front = (Math.cos(a) + 1) / 2; const f = sphere(0.068, i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? c : '#ffd23f', { roughness: 0.9 }, 10); f.position.set(Math.sin(a) * 0.27, 0.8 - front * 0.2, -0.17 + front * 0.43); g.add(f); }
+    return g;
+  },
+  lamp(c) { // 반딧불 목걸이 (c를 주면 그 색으로 빛난다)
     const g = new THREE.Group();
     const chain = m(new THREE.TorusGeometry(0.2, 0.012, 6, 28), mat('#c9a227', gold)); chain.rotation.x = Math.PI / 2 - 0.55; chain.scale.set(1.1, 1, 1); chain.position.set(0, 0.72, 0.06); g.add(chain);
-    const bulb = m(new THREE.SphereGeometry(0.05, 12, 10), glow('#fff27a', 2.2), false); bulb.position.set(0, 0.6, 0.25); g.add(bulb);
+    const bulb = m(new THREE.SphereGeometry(c ? 0.06 : 0.05, 12, 10), glow(c ?? '#fff27a', c ? 1.3 : 2.2), false); bulb.position.set(0, 0.6, 0.25); g.add(bulb);
     const capm = m(new THREE.CylinderGeometry(0.025, 0.03, 0.03, 8), mat('#c9a227', gold)); capm.position.set(0, 0.652, 0.245); g.add(capm);
     return g;
   },
@@ -323,9 +354,9 @@ const BACKS = {
     u.cape = pivot;
     return g;
   },
-  wings(_c, u) { // 반딧불 날개
+  wings(c, u) { // 반딧불 날개 (c를 주면 그 빛깔)
     const g = new THREE.Group(); const ws = [];
-    const wm = new THREE.MeshStandardMaterial({ color: '#eaffb0', emissive: '#d8ff6a', emissiveIntensity: 1.1, transparent: true, opacity: 0.85, side: THREE.DoubleSide, roughness: 0.3, depthWrite: false });
+    const wm = new THREE.MeshStandardMaterial({ color: c ?? '#eaffb0', emissive: c ?? '#d8ff6a', emissiveIntensity: 1.1, transparent: true, opacity: 0.85, side: THREE.DoubleSide, roughness: 0.3, depthWrite: false });
     for (const s of [-1, 1]) {
       const hinge = new THREE.Group(); hinge.position.set(s * 0.07, 0.52, -0.26);
       const up = m(new THREE.CircleGeometry(0.34, 20), wm, false); up.scale.set(1.5, 0.64, 1); up.position.set(s * 0.46, 0.16, 0); up.rotation.z = s * 0.42; hinge.add(up);
@@ -334,6 +365,21 @@ const BACKS = {
     }
     const tail = m(new THREE.SphereGeometry(0.07, 12, 10), glow('#f4ff7a', 2.4), false); tail.position.set(0, 0.24, -0.27); g.add(tail);
     u.wings = ws;
+    return g;
+  },
+  shell(c = '#6fae5a') { // 거북 등딱지 가방
+    const g = new THREE.Group(); g.position.set(0, 0.4, -0.3);
+    const rim = sphere(0.3, '#e9e2b0', { roughness: 0.9 }, 18); rim.scale.set(1.1, 1.25, 0.34); g.add(rim);
+    const dome = sphere(0.27, c, { roughness: 0.8 }, 18); dome.scale.set(1.08, 1.22, 0.62); dome.position.z = -0.03; g.add(dome);
+    for (const [x, y] of [[0, 0], [0.14, 0.15], [-0.14, 0.15], [0.14, -0.15], [-0.14, -0.15]]) { const sp = sphere(0.075, '#3f7a3a', { roughness: 0.8 }, 10); sp.scale.set(1, 1, 0.4); sp.position.set(x, y, -0.19 + Math.abs(x) * 0.25); g.add(sp); }
+    return g;
+  },
+  satchel(c = '#d6423a') { // 메는 가방
+    const g = new THREE.Group();
+    const bag = m(new THREE.BoxGeometry(0.4, 0.3, 0.15), mat(c, { roughness: 0.85 })); bag.position.set(0, 0.36, -0.31); g.add(bag);
+    const flap = m(new THREE.BoxGeometry(0.42, 0.15, 0.17), mat('#f7f3e8', { roughness: 0.85 })); flap.position.set(0, 0.45, -0.31); g.add(flap);
+    const clasp = m(new THREE.BoxGeometry(0.07, 0.07, 0.03), mat('#ffd23f', gold)); clasp.position.set(0, 0.37, -0.4); g.add(clasp);
+    for (const s of [1, -1]) { const st = m(new THREE.BoxGeometry(0.06, 0.86, 0.022), mat(c, { roughness: 0.85 })); st.position.set(0, 0.36, s * 0.232); st.rotation.z = s * 0.62; g.add(st); }
     return g;
   },
   bear() { // 곰돌이 가방

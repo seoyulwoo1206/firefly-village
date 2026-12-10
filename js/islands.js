@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { heightAt, ISLANDS, HARBOR, HARBORS, ALL_DOCKS, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY, REEF, CRATER } from './world.js?v=5.18';
+import { heightAt, ISLANDS, HARBOR, HARBORS, ALL_DOCKS, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY, REEF, CRATER } from './world.js?v=5.23';
 
 const NEW_ISLES = new Set(['pirate', 'ice', 'volcano']); const NEW_GATES = new Set(['cove', 'glacier', 'magma']); // v5.16에 생긴 곳 (난수를 따로 써서 예전 섬 배치는 그대로)
 

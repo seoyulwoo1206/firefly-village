@@ -1,14 +1,14 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=4.10';
-import { makeMonster, animateMonster } from './monsters.js?v=5.18';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.23';
+import { makeMonster, animateMonster } from './monsters.js?v=5.23';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.18';
-import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.18';
-import { createResidents } from './residents.js?v=5.18';
-import { buildDungeon } from './dungeons.js?v=5.18';
+} from './world.js?v=5.23';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.23';
+import { createResidents } from './residents.js?v=5.23';
+import { buildDungeon } from './dungeons.js?v=5.23';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -16,23 +16,24 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.18';
+} from './data.js?v=5.23';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.22';
-import { sharedAI } from './ai-config.js?v=5.19';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.18';
+import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.23';
+import { sharedAI } from './ai-config.js?v=5.23';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.23';
+import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.23';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js?v=5.21';
-import { cleanName, callName } from './names.js?v=5.21';
+import { cloud } from './cloud.js?v=5.23';
+import { cleanName, callName } from './names.js?v=5.23';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.18';
-import { createEggs } from './eggs.js?v=5.22';
-import { createPets } from './pets.js?v=5.22';
-import { createTreasure } from './treasure.js?v=5.20';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.18';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.23';
+import { createEggs } from './eggs.js?v=5.23';
+import { createPets } from './pets.js?v=5.23';
+import { createTreasure } from './treasure.js?v=5.23';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.23';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -59,7 +60,7 @@ function freshSave() {
     bounty: { day: 0, list: [] }, dun: {}, daily: { day: 0, cook: 0, deliver: 0 }, crate: null,
     buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [], isles: { seen: [], chest: {} }, villa: freshVilla(),
     quest: { idx: 0, prog: 0, done: [], progs: {}, pick: null },
-    story: null, storyLog: [], talkDay: { day: 0, ids: [] },
+    story: null, storyLog: [], talkDay: { day: 0, ids: [] }, keeps: [],
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
 }
@@ -82,6 +83,7 @@ function normalize(s) {
   const base = freshSave();
   const out = { ...base, ...s, tools: { ...base.tools, ...s.tools }, quest: { ...base.quest, ...s.quest }, npcs: { ...base.npcs, ...s.npcs }, bounty: { ...base.bounty, ...s.bounty }, daily: { ...base.daily, ...s.daily }, wear: { ...base.wear, ...s.wear } };
   if (!Array.isArray(out.closet)) out.closet = [];
+  if (!Array.isArray(out.keeps)) out.keeps = [];
   // 파쿠르 단계: 예전 저장(단계 없음)의 기록은 1단계 기록으로 옮긴다
   const pkr = { ...base.parkour, ...s.parkour }; pkr.bests = { ...(s.parkour?.bests ?? {}) };
   if (!s.parkour?.bests && s.parkour?.best) pkr.bests[1] = s.parkour.best;
@@ -174,16 +176,17 @@ const timeName = (h) => (h >= 5 && h < 11 ? '아침' : h >= 11 && h < 17 ? '낮'
 const outfitOf = () => OUTFITS.find((o) => o.id === save.outfit) ?? OUTFITS[0];
 const stat = (k) => save.stats[k].lv + (outfitOf().bonus[k] ?? 0);
 const buffVal = (id) => { const b = save.buffs[id]; return b && b.until > nowT() ? b.val : 0; };
-const maxHp = () => 100 + 12 * (stat('vit') - 1) + 5 * (save.level - 1);
-const maxEn = () => 100 + 6 * (stat('vit') - 1);
-const atkPower = () => SWORDS[save.tools.sword].dmg * (1 + PLUS_ATK * (save.swordPlus ?? 0)) * (1 + 0.08 * (stat('str') - 1)) * (1 + buffVal('atk'));
+const perk = (type) => perkSum(save.keeps, type); // v5.23 우정 증표(♥5)의 능력 합계
+const maxHp = () => 100 + 12 * (stat('vit') - 1) + 5 * (save.level - 1) + perk('hp');
+const maxEn = () => 100 + 6 * (stat('vit') - 1) + perk('en');
+const atkPower = () => SWORDS[save.tools.sword].dmg * (1 + PLUS_ATK * (save.swordPlus ?? 0)) * (1 + 0.08 * (stat('str') - 1)) * (1 + buffVal('atk')) * (1 + perk('atk'));
 // 강화: 별조각을 모아 칼과 갑옷을 한 단계씩 단단하게 (실패 없음, 최대 +10)
 const PLUS_MAX = 10; const PLUS_ATK = 0.07; const PLUS_DEF = 0.025;
 const plusCost = (n, base) => Math.round(base * Math.pow(n + 1, 1.5) / 5) * 5;
-const armorDef = () => Math.min(0.6, ARMORS[save.tools.armor].def + PLUS_DEF * (save.armorPlus ?? 0));
+const armorDef = () => Math.min(0.65, Math.min(0.6, ARMORS[save.tools.armor].def + PLUS_DEF * (save.armorPlus ?? 0)) + perk('def'));
 const swordName = () => `${SWORDS[save.tools.sword].name}${save.swordPlus ? ` +${save.swordPlus}` : ''}`;
-const sellMul = () => 1 + 0.03 * (stat('cha') - 1);
-const payMul = () => 1 + 0.04 * (stat('cha') - 1);
+const sellMul = () => 1 + 0.03 * (stat('cha') - 1) + perk('sell');
+const payMul = () => 1 + 0.04 * (stat('cha') - 1) + perk('pay');
 const totalScore = () => save.level + Object.values(save.stats).reduce((s, v) => s + v.lv, 0);
 const xpNeed = () => 30 + (save.level - 1) * 35;
 // v5.11 던전 레벨 차이: 몬스터 체력·공격은 던전 Lv에 따라 가파르게 (Lv1은 그대로, Lv20은 체력 약 37배·공격 약 6.6배)
@@ -831,9 +834,10 @@ function useItem(name) {
   const e = EDIBLE[name];
   if (!e) return;
   addItem(name, -1);
-  save.energy = Math.min(maxEn(), save.energy + e.en); save.hp = Math.min(maxHp(), save.hp + e.hp);
+  const fm = 1 + perk('food'); const fhp = Math.round(e.hp * fm); const fen = Math.round(e.en * fm);
+  save.energy = Math.min(maxEn(), save.energy + fen); save.hp = Math.min(maxHp(), save.hp + fhp);
   sfx.pickup();
-  floatText(above(3), `❤️+${e.hp} ⚡+${e.en}`, '#9be89a');
+  floatText(above(3), `❤️+${fhp} ⚡+${fen}`, '#9be89a');
   toast(name === '회복 물약' ? '🧪 물약을 마셨어요!' : `${ICON[name] ?? ''} ${name}을(를) 먹었어요!`);
 }
 const invEntries = () => Object.entries(save.inventory).filter(([, q]) => q > 0).sort((a, b) => Number(usable(b[0])) - Number(usable(a[0])));
@@ -1008,7 +1012,7 @@ queueLayout();
 // ================= 레벨·능력치 =================
 function gainXp(n, pos = null) {
   if (n <= 0) return;
-  n = Math.max(1, Math.round(n * (1 + 0.04 * (stat('int') - 1) + buffVal('xp'))));
+  n = Math.max(1, Math.round(n * (1 + 0.04 * (stat('int') - 1) + buffVal('xp') + perk('xp'))));
   save.xp += n;
   if (pos) floatText(pos, `+${n} XP`, '#9fd8ff');
   const pw0 = basePower(); const hp0 = maxHp();
@@ -1046,6 +1050,7 @@ function gainStat(k, n, quiet = false) {
 }
 function nextRank() { return RANKS[save.rank + 1] ?? null; }
 
+let bondFold = false;
 function renderStats() {
   const body = $('statBody'); body.replaceChildren();
   const nr = nextRank(); const tot = totalScore();
@@ -1067,6 +1072,22 @@ function renderStats() {
   wd.addEventListener('toggle', () => { if (ward.open !== wd.open) { ward.open = wd.open; renderStats(); } });
   if (wd.open) wd.appendChild(wardrobeUI(false, renderStats));
   body.appendChild(wd);
+  // v5.23 이웃: 누구와 얼마나 친한지, 다음 보상이 무엇인지, 모은 우정 증표
+  const bf = el('details', 'ward-fold bond-fold'); bf.open = bondFold;
+  const metList = residents.list.filter((r) => save.met.includes(r.id)).sort((a, b) => save.npcs[b.id].friendship - save.npcs[a.id].friendship);
+  bf.appendChild(el('summary', null, `💛 이웃 ${metList.length}/${residents.list.length} · 우정 증표 ${save.keeps.length}`));
+  bf.addEventListener('toggle', () => { bondFold = bf.open; });
+  if (save.keeps.length) { const kt = el('div', 'tags'); for (const id of save.keeps) { const k = BONDS[id]?.keep; if (k) kt.appendChild(el('span', 'keep', `${k.icon} ${k.name} · ${keepText(k)}`)); } bf.appendChild(kt); }
+  for (const r of metList) {
+    const f = save.npcs[r.id].friendship; const t = bondTier(f);
+    const next = bondRewards(r.id, keeperPlace(r.id)).find((x) => x.tier === t + 1);
+    const row = el('button', 'bond-line'); row.type = 'button'; row.title = '눌러서 길 안내';
+    row.append(el('b', null, `${r.emoji} ${r.name}`), el('span', 'hearts', hearts(f)), el('i', null, TIER_NAME[t]), el('small', null, next ? `다음: ${next.text} (${TIER_AT[next.tier] - f}점 더)` : '모든 보상 받음 ✔'));
+    row.addEventListener('click', () => { if (P.area !== 'city') { toast('던전 밖에서 쓸 수 있어요.'); return; } const it = finderList().find((i) => i.name === r.name); if (it) { setPin(it); togglePanel('statPanel', false); } });
+    bf.appendChild(row);
+  }
+  if (!metList.length) bf.appendChild(el('p', 'hint', '이웃에게 말을 걸어 봐요. 친해질수록 선물·할인·특별 부탁이 열려요.'));
+  body.appendChild(bf);
   for (const [k, S] of Object.entries(STATS)) {
     const s = save.stats[k]; const bonus = outfitOf().bonus[k] ?? 0;
     const row = el('div', 'stat-row');
@@ -1088,7 +1109,7 @@ function renderStats() {
     dg.appendChild(el('span', null, `${T.emoji} ${T.name} ${rec?.cleared ? '🏆 정복' : rec?.best ? `${rec.best}층` : save.level >= T.lv ? '도전 가능' : `Lv ${T.lv}부터`}`));
   }
   body.appendChild(dg);
-  body.appendChild(el('p', 'hint', `🏦 은행 저금 ✨${save.bank} · 친해진 이웃 ${Object.values(save.npcs).filter((n) => n.friendship >= 4).length}명`));
+  body.appendChild(el('p', 'hint', `🏦 은행 저금 ✨${save.bank}`));
   eggs.renderBook(body); // 비밀 수첩 (이스터에그를 하나라도 찾은 뒤에만 보인다)
 }
 
@@ -1604,7 +1625,7 @@ function renderQuests() {
     const sq = save.npcs[n.id].quest; const k = questKind(sq);
     const ready = npcQuestReady(sq);
     const b = el('button', `q-todo${ready ? ' ready' : ''}`); b.type = 'button';
-    b.append(el('b', null, `${n.emoji} ${n.name}`), el('span', null, `${npcQuestStatus(sq)} → ✨${sq.reward_coins}`), el('small', null, ready ? '✅ 돌아가서 알려 주기 ➜' : ''));
+    b.append(el('b', null, `${sq.special ? '⭐ ' : ''}${n.emoji} ${n.name}`), el('span', null, `${npcQuestStatus(sq)} → ✨${sq.reward_coins}${sq.special ? ` + ${bonusText(sq.bonus)}` : ''}`), el('small', null, ready ? '✅ 돌아가서 알려 주기 ➜' : ''));
     b.title = ready ? '다 했어요! 눌러서 길 안내' : k === 'fetch' ? `${ITEM_SOURCE[sq.item]?.how ?? '여기저기서 구해요'} · 눌러서 길 안내` : '눌러서 길 안내';
     b.addEventListener('click', () => guideTodo(n));
     side.appendChild(b);
@@ -1643,16 +1664,24 @@ function openPlace(id) {
   sfx.door();
   togglePanel('placePanel', true);
 }
+// v5.23 가게 주인과 친하면 값을 깎아 준다 (♥2부터 10·15·20·25%). 값을 받지 않는 곳은 다른 덤을 준다
+const keeperTier = (placeId) => { const k = PLACES[placeId]?.keeper; return k && save.npcs[k] ? bondTier(save.npcs[k].friendship) : 0; };
+const shopDisc = (placeId) => (PLACE_PERK[placeId] ? 0 : Math.min(0.4, DISCOUNT[keeperTier(placeId)] + perk('disc')));
+const priceAt = (placeId, price) => { const d = shopDisc(placeId); return d > 0 && price > 0 ? Math.max(1, Math.round(price * (1 - d))) : price; };
+const placeBonus = (placeId) => 1 + DISCOUNT[keeperTier(placeId)]; // 길드 의뢰 보상·배달 알바비·칭호 축하금
+const bankRate = () => 0.03 + BANK_BONUS[keeperTier('bank')] + perk('interest');
 const matsText = (mats) => Object.entries(mats ?? {}).map(([k, v]) => `${ICON[k] ?? ''}${k} ${save.inventory[k] ?? 0}/${v}`).join(' · ');
 const canPay = (price, mats) => save.coins >= price && Object.entries(mats ?? {}).every(([k, v]) => has(k, v));
 function pay(price, mats) { save.coins -= price; for (const [k, v] of Object.entries(mats ?? {})) addItem(k, -v, true); sfx.coin(); }
-function itemRow({ icon, name, desc, price, right, disabled, own, onClick }) {
+function itemRow({ icon, name, desc, price, was, right, disabled, own, onClick }) {
   const b = el('button', `shop-item${own ? ' own' : ''}`); b.type = 'button';
   const l = el('span'); const tx = el('span', 'txt', name);
   if (desc) tx.appendChild(el('span', 'meta', desc));
   if (desc) b.title = desc;
   l.append(el('span', 'ico', icon ?? ''), tx);
-  b.append(l, el('span', 'price', right ?? (price != null ? `✨ ${price}` : '')));
+  const pr = el('span', 'price', right ?? (price != null ? `✨ ${price}` : ''));
+  if (right == null && price != null && was > price) pr.prepend(el('s', 'was', `✨${was}`)); // 깎아 준 값이면 원래 값에 줄을 긋는다
+  b.append(l, pr);
   b.disabled = Boolean(disabled);
   if (onClick) b.addEventListener('click', onClick);
   return b;
@@ -1661,11 +1690,12 @@ const afterBuy = () => { renderPlace(); renderHotbar(); persist(); };
 function gearRow(list, key, icon, descFn, shop) {
   const lv = save.tools[key]; const next = list[lv + 1];
   if (!next) return itemRow({ icon, name: list[lv].name, desc: '가장 좋은 장비예요!', right: '✔', own: true, disabled: true });
+  const cost = priceAt(shop, next.price);
   return itemRow({
-    icon, name: next.name, desc: `${descFn(next)}${next.mats ? ` · 재료 ${matsText(next.mats)}` : ''}`, price: next.price, disabled: !canPay(next.price, next.mats),
+    icon, name: next.name, desc: `${descFn(next)}${next.mats ? ` · 재료 ${matsText(next.mats)}` : ''}`, price: cost, was: next.price, disabled: !canPay(cost, next.mats),
     onClick: () => {
-      if (!canPay(next.price, next.mats)) return;
-      pay(next.price, next.mats); save.tools[key] = lv + 1;
+      if (!canPay(cost, next.mats)) return;
+      pay(cost, next.mats); save.tools[key] = lv + 1;
       setToolLook(player, save.tools.sword, save.swordPlus ?? 0);
       toast(`${icon} ${next.name}을(를) 장만했어요!`);
       questEvent('buy', shop);
@@ -1674,24 +1704,26 @@ function gearRow(list, key, icon, descFn, shop) {
   });
 }
 function goodsRows(body, id) {
-  for (const [name, price] of GOODS[id] ?? []) {
-    const e = EDIBLE[name];
+  for (const [name, full] of GOODS[id] ?? []) {
+    const e = EDIBLE[name]; const price = priceAt(id, full);
     body.appendChild(itemRow({
-      icon: ICON[name], name, desc: e ? `기운 +${e.en} · 체력 +${e.hp} (가방에 넣어 둬요)` : name === '귀환 깃털' ? '던전에서 바로 밖으로 나와요' : name === '꽃다발' ? '선물하면 친밀도가 쑥!' : '', price, disabled: save.coins < price,
+      was: full, icon: ICON[name], name, desc: e ? `기운 +${e.en} · 체력 +${e.hp} (가방에 넣어 둬요)` : name === '귀환 깃털' ? '던전에서 바로 밖으로 나와요' : name === '꽃다발' ? '선물하면 친밀도가 쑥!' : '', price, disabled: save.coins < price,
       onClick: () => { if (save.coins < price) return; pay(price); addItem(name, 1, true); toast(`${ICON[name] ?? ''} ${name}을(를) 샀어요!`); questEvent('buy', id); afterBuy(); },
     }));
   }
 }
 function mealRows(body, id) {
   for (const m of MEALS[id] ?? []) {
+    const price = priceAt(id, m.price);
     body.appendChild(itemRow({
-      icon: m.icon, name: m.name, desc: m.desc, price: m.price, disabled: save.coins < m.price,
+      icon: m.icon, name: m.name, desc: m.desc, price, was: m.price, disabled: save.coins < price,
       onClick: () => {
-        if (save.coins < m.price) return;
-        pay(m.price);
-        save.energy = Math.min(maxEn(), save.energy + m.en); save.hp = Math.min(maxHp(), save.hp + m.hp);
+        if (save.coins < price) return;
+        pay(price);
+        const fm = 1 + perk('food'); const fhp = Math.round(m.hp * fm); const fen = Math.round(m.en * fm);
+        save.energy = Math.min(maxEn(), save.energy + fen); save.hp = Math.min(maxHp(), save.hp + fhp);
         if (m.buff) save.buffs[m.buff.id] = { ...m.buff, until: nowT() + 0.5 };
-        floatText(above(3), `❤️+${m.hp} ⚡+${m.en}`, '#9be89a');
+        floatText(above(3), `❤️+${fhp} ⚡+${fen}`, '#9be89a');
         toast(`${m.icon} ${m.name}, 잘 먹었습니다!${m.buff ? ` (${m.buff.name})` : ''}`);
         questEvent('eat', id);
         afterBuy();
@@ -1711,22 +1743,23 @@ function sellRows(body, filter = () => true) {
   }
 }
 function trainRow(body, k, opts) {
-  const s = save.stats[k];
+  const s = save.stats[k]; const full = opts.fee;
+  opts = { ...opts, fee: priceAt(placeId, full) };
   body.appendChild(itemRow({
-    icon: STATS[k].icon, name: opts.name, desc: `${STATS[k].name} Lv ${s.lv} (${s.xp}/${statNeed(s.lv)}) · 기운 -${opts.en} · 1시간`, price: opts.fee, disabled: save.coins < opts.fee || save.energy < opts.en,
+    icon: STATS[k].icon, name: opts.name, desc: `${STATS[k].name} Lv ${s.lv} (${s.xp}/${statNeed(s.lv)}) · 기운 -${opts.en} · 1시간`, price: opts.fee, was: full, disabled: save.coins < opts.fee || save.energy < opts.en,
     onClick: () => train(k, opts),
   }));
 }
 function skillRow(body, id) {
   const S = SKILLS[id]; const own = save.skills.includes(id);
   const [rk, rv] = Object.entries(S.req)[0];
-  const ok = save.stats[rk].lv >= rv;
+  const ok = save.stats[rk].lv >= rv; const cost = priceAt(S.at, S.price);
   body.appendChild(itemRow({
     icon: S.icon, name: `기술: ${S.name}`, desc: own ? `배웠어요! ${isTouch ? '오른쪽 버튼' : `${S.key} 키`}로 써요` : `${S.desc} · ${STATS[rk].name} Lv ${rv} 필요${ok ? '' : ' (아직 부족)'}`,
-    price: own ? null : S.price, right: own ? '✔' : null, own, disabled: own || !ok || save.coins < S.price,
+    price: own ? null : cost, was: S.price, right: own ? '✔' : null, own, disabled: own || !ok || save.coins < cost,
     onClick: () => {
-      if (own || !ok || save.coins < S.price) return;
-      pay(S.price); save.skills.push(id);
+      if (own || !ok || save.coins < cost) return;
+      pay(cost); save.skills.push(id);
       sfx.levelUp(); banner(`${S.icon} ${S.name} 습득!`, isTouch ? '오른쪽 버튼으로 써요' : `${S.key} 키로 써요`);
       questEvent('learn', id); updateSkillBar(); afterBuy();
     },
@@ -1815,12 +1848,13 @@ function wardrobeUI(shop, rerender) {
       for (const c of D2.colors) {
         const key = `${D2.id}:${c}`; const own = save.closet.includes(key); const on = save.wear[D2.id] === c;
         if (!shop && !own) continue;
-        const b = el('button', `swatch${on ? ' on' : ''}${own ? '' : ' lock'}`, own ? (on ? '✔' : '') : `✨${D2.price}`); b.type = 'button';
+        const dCost = priceAt('tailor', D2.price);
+        const b = el('button', `swatch${on ? ' on' : ''}${own ? '' : ' lock'}`, own ? (on ? '✔' : '') : `✨${dCost}`); b.type = 'button';
         b.style.background = c; b.style.color = ['#ffffff', '#f2e2c0', '#ffd23f', '#e8c36a', '#d8d8e0', '#b8b8c4'].includes(c) ? '#3a2a10' : '#fff';
-        b.disabled = !own && save.coins < D2.price;
-        b.title = own ? D2.name : `${D2.name} · ✨${D2.price}`;
+        b.disabled = !own && save.coins < dCost;
+        b.title = own ? D2.name : `${D2.name} · ✨${dCost}`;
         b.addEventListener('click', () => {
-          if (!own) { if (save.coins < D2.price) return; pay(D2.price); save.closet.push(key); questEvent('outfit', key); }
+          if (!own) { if (save.coins < dCost) return; pay(dCost); save.closet.push(key); questEvent('outfit', key); }
           put(D2.id, c, own ? '' : `🎨 ${D2.name}을 바꿨어요!`);
           renderHotbar();
         });
@@ -1846,11 +1880,14 @@ function wardrobeUI(shop, rerender) {
       if (!own && !shop && !w.earn) continue;
       if (own) card(w.icon, w.name, on ? '입는 중' : '입기', on ? 'on' : 'own', () => put(S.id, on ? null : w.id));
       else if (w.earn) card(w.icon, w.name, `🔒 ${w.earn}`, 'lock', null, true);
-      else card(w.icon, w.name, `✨ ${w.price}`, 'buy', () => {
-        if (save.coins < w.price) return;
-        pay(w.price); save.closet.push(w.id); questEvent('outfit', w.id);
-        put(S.id, w.id, `${w.icon} ${w.name}을(를) 샀어요!`); renderHotbar();
-      }, save.coins < w.price);
+      else {
+        const wCost = priceAt('tailor', w.price);
+        card(w.icon, w.name, `✨ ${wCost}`, 'buy', () => {
+          if (save.coins < wCost) return;
+          pay(wCost); save.closet.push(w.id); questEvent('outfit', w.id);
+          put(S.id, w.id, `${w.icon} ${w.name}을(를) 샀어요!`); renderHotbar();
+        }, save.coins < wCost);
+      }
     }
     root.appendChild(grid);
     if (!shop) {
@@ -1865,11 +1902,16 @@ function wardrobeUI(shop, rerender) {
 function renderPlace() {
   const p = PLACES[placeId];
   if (!p) return;
-  const body = $('placeBody'); body.replaceChildren();
+  const body = $('placeBody'); body.replaceChildren(); const id0 = placeId;
   setText('placeTitle', `${p.emoji} ${p.name}`);
   const sub = $('placeSub'); sub.replaceChildren();
   const keeper = p.keeper ? residents.byId[p.keeper] : null;
   if (keeper) sub.appendChild(el('span', null, `${keeper.emoji} ${keeper.name}`));
+  if (keeper && id0 !== 'home') { // v5.23 주인과 친한 만큼 받는 덤
+    const kt = keeperTier(id0); const d = shopDisc(id0);
+    if (PLACE_PERK[id0] ? kt > 0 : d > 0) sub.appendChild(el('span', 'bond-perk', `💛 ${PLACE_PERK[id0] ? `${TIER_NAME[kt]} · ${placePerkText(id0, kt)}` : `${kt > 0 ? `${TIER_NAME[kt]} · ` : ''}🏷️ ${Math.round(d * 100)}% 할인`}`));
+    else sub.appendChild(el('span', 'bond-hint', `♥♥부터 ${PLACE_PERK[id0] ? placePerkText(id0, 1).replace(/\+.*$/, '덤') : '할인'}`));
+  }
   if (p.open) sub.appendChild(el('span', 'open', `영업 ${hoursText(p)}`));
   sub.appendChild(el('span', null, `내 별조각 ✨${save.coins}`));
   const h3 = (t) => body.appendChild(el('h3', null, t));
@@ -1887,8 +1929,8 @@ function renderPlace() {
     const plusRow = (key, icon, label, base, eff) => {
       const n = save[key] ?? 0;
       if (n >= PLUS_MAX) return itemRow({ icon, name: `${label} +${n}`, desc: '최고 강화예요!', right: '✔', own: true, disabled: true });
-      const cost = plusCost(n, base);
-      return itemRow({ icon, name: `${label} +${n} → +${n + 1}`, desc: eff(n + 1), price: cost, disabled: save.coins < cost, onClick: () => {
+      const full = plusCost(n, base); const cost = priceAt('smith', full);
+      return itemRow({ icon, name: `${label} +${n} → +${n + 1}`, desc: eff(n + 1), price: cost, was: full, disabled: save.coins < cost, onClick: () => {
         if (save.coins < cost) return;
         pay(cost); save[key] = n + 1;
         if (key === 'swordPlus') setToolLook(player, save.tools.sword, save.swordPlus);
@@ -1907,11 +1949,12 @@ function renderPlace() {
     for (const o of OUTFITS) {
       const own = save.outfits.includes(o.id); const on = save.outfit === o.id;
       const bonus = Object.entries(o.bonus).map(([k, v]) => `${STATS[k].name} +${v}`).join(', ') || '기본 옷';
+      const oCost = priceAt('tailor', o.price);
       body.appendChild(itemRow({
-        icon: '👕', name: o.name, desc: bonus, price: own ? null : o.price, right: on ? '입는 중' : own ? '입기' : null, own: on, disabled: on || (!own && save.coins < o.price),
+        icon: '👕', name: o.name, desc: bonus, price: own ? null : oCost, was: o.price, right: on ? '입는 중' : own ? '입기' : null, own: on, disabled: on || (!own && save.coins < oCost),
         onClick: () => {
           if (on) return;
-          if (!own) { if (save.coins < o.price) return; pay(o.price); save.outfits.push(o.id); questEvent('outfit', o.id); toast(`👕 ${o.name}을(를) 샀어요!`); }
+          if (!own) { if (save.coins < oCost) return; pay(oCost); save.outfits.push(o.id); questEvent('outfit', o.id); toast(`👕 ${o.name}을(를) 샀어요!`); }
           save.outfit = o.id; dressPlayer(); sfx.pickup();
           afterBuy();
         },
@@ -1932,7 +1975,7 @@ function renderPlace() {
     h3('💐 꽃'); goodsRows(body, 'flower');
     body.appendChild(el('p', 'hint', '주민과 대화하다 🎁 선물하기를 누르면 꽃다발부터 건네요.'));
   } else if (id === 'bank') {
-    const box1 = el('div', 'bank-box'); box1.append(document.createTextNode('저금한 별조각'), el('b', null, `✨ ${save.bank}`), document.createTextNode(`매일 아침 3% 이자 (하루 최대 ${50 + save.rank * 25}) · 쓰러져도 안전해요`));
+    const box1 = el('div', 'bank-box'); box1.append(document.createTextNode('저금한 별조각'), el('b', null, `✨ ${save.bank}`), document.createTextNode(`매일 아침 ${Math.round(bankRate() * 1000) / 10}% 이자 (하루 최대 ${50 + save.rank * 25}) · 쓰러져도 안전해요`));
     body.appendChild(box1);
     const mk = (label, fn) => { const b = el('button', null, label); b.type = 'button'; b.addEventListener('click', fn); return b; };
     const dep = (n) => () => { n = Math.min(n, save.coins); if (n <= 0) { toast('맡길 별조각이 없어요.'); return; } save.coins -= n; save.bank += n; sfx.coin(); toast(`🏦 ✨${n} 저금했어요.`); questEvent('deposit', null, n); afterBuy(); };
@@ -1962,7 +2005,7 @@ function renderPlace() {
       body.appendChild(itemRow({ icon: TR.emoji, name: TR.name, desc: `${TR.desc}${lock ? ' · 배우기 전 체험 가능' : ''}`, right: rec ? '⭐'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '무료', onClick: () => enterTraining(tid) }));
     }
     h3('🔥 실전 대련');
-    body.appendChild(itemRow({ icon: '🥋', name: '수련장 3판 대련', desc: '몰려오는 적을 세 번 버티면 상금과 힘·민첩 경험', price: 10, disabled: save.coins < 10, onClick: () => { if (save.coins < 10) return; pay(10); togglePanel('placePanel', false); fadeTo(() => enterDungeon('arena', 1)); } }));
+    body.appendChild(itemRow({ icon: '🥋', name: '수련장 3판 대련', desc: '몰려오는 적을 세 번 버티면 상금과 힘·민첩 경험', price: priceAt('dojo', 10), was: 10, disabled: save.coins < priceAt('dojo', 10), onClick: () => { const c = priceAt('dojo', 10); if (save.coins < c) return; pay(c); togglePanel('placePanel', false); fadeTo(() => enterDungeon('arena', 1)); } }));
   } else if (id === 'cityhall') {
     if (!save.registered) {
       h3('📝 주민 등록');
@@ -1975,8 +2018,8 @@ function renderPlace() {
     body.appendChild(rb);
     if (nr) {
       body.appendChild(itemRow({
-        icon: '🏅', name: `"${nr.name}" 칭호 받기`, desc: tot >= nr.need ? '축하해요! 받을 수 있어요' : `성장 점수가 ${nr.need - tot} 더 필요해요`, right: `✨ +${(save.rank + 1) * 50}`, disabled: tot < nr.need,
-        onClick: () => { if (totalScore() < nr.need) return; save.rank += 1; save.coins += save.rank * 50; sfx.levelUp(); banner(`🏅 ${RANKS[save.rank].name}!`, `시청에서 새 칭호를 받았어요 · ✨+${save.rank * 50}`); burst(above(1.5), '#ffe68a', 30, 7); checkQuestDone(); afterBuy(); },
+        icon: '🏅', name: `"${nr.name}" 칭호 받기`, desc: tot >= nr.need ? '축하해요! 받을 수 있어요' : `성장 점수가 ${nr.need - tot} 더 필요해요`, right: `✨ +${Math.round((save.rank + 1) * 50 * placeBonus('cityhall'))}`, disabled: tot < nr.need,
+        onClick: () => { if (totalScore() < nr.need) return; save.rank += 1; const rc = Math.round(save.rank * 50 * placeBonus('cityhall')); save.coins += rc; sfx.levelUp(); banner(`🏅 ${RANKS[save.rank].name}!`, `시청에서 새 칭호를 받았어요 · ✨+${rc}`); burst(above(1.5), '#ffe68a', 30, 7); checkQuestDone(); afterBuy(); },
       }));
     }
     body.appendChild(el('p', 'hint', '운동·공부·수련으로 능력치를 올리고, 던전에서 레벨을 올리면 칭호가 올라가요.'));
@@ -1984,10 +2027,10 @@ function renderPlace() {
     ensureBounties();
     h3('📋 오늘의 의뢰');
     for (const b of save.bounty.list) {
-      const ready = b.prog >= b.need && !b.done;
+      const ready = b.prog >= b.need && !b.done; const bc = Math.round(b.coins * placeBonus('guild'));
       body.appendChild(itemRow({
-        icon: b.done ? '✅' : '📋', name: b.label, desc: `${b.prog}/${b.need}${b.done ? ' · 보상 받음' : ready ? ' · 달성! 눌러서 보상 받기' : objWhere(OBJ_BY_KEY[b.key]) ? ' · 눌러서 길 안내' : ''}`, right: `✨${b.coins} ⭐${b.xp}`, own: b.done, disabled: b.done || (!ready && !objWhere(OBJ_BY_KEY[b.key])),
-        onClick: () => { if (b.done) return; if (!ready) { const t = objWhere(OBJ_BY_KEY[b.key]); if (t) { togglePanel('placePanel', false); setPin(t); } return; } b.done = true; save.coins += b.coins; sfx.quest(); toast(`⚔️ 의뢰 완료! ✨+${b.coins}`); gainXp(b.xp); questEvent('bounty'); afterBuy(); },
+        icon: b.done ? '✅' : '📋', name: b.label, desc: `${b.prog}/${b.need}${b.done ? ' · 보상 받음' : ready ? ' · 달성! 눌러서 보상 받기' : objWhere(OBJ_BY_KEY[b.key]) ? ' · 눌러서 길 안내' : ''}`, right: `✨${bc} ⭐${b.xp}`, own: b.done, disabled: b.done || (!ready && !objWhere(OBJ_BY_KEY[b.key])),
+        onClick: () => { if (b.done) return; if (!ready) { const t = objWhere(OBJ_BY_KEY[b.key]); if (t) { togglePanel('placePanel', false); setPin(t); } return; } b.done = true; save.coins += bc; sfx.quest(); toast(`⚔️ 의뢰 완료! ✨+${bc}`); gainXp(b.xp); questEvent('bounty'); afterBuy(); },
       }));
     }
     h3('🗝️ 던전 안내');
@@ -1998,7 +2041,7 @@ function renderPlace() {
   } else if (id === 'post') {
     h3('📦 배달 알바');
     const left = 4 - (save.daily.day === save.day ? save.daily.deliver : 0);
-    body.appendChild(itemRow({ icon: '📦', name: job ? '배달하는 중이에요!' : '소포 배달하기', desc: job ? `${job.emoji} ${job.name}(으)로 가요` : `시간 안에 문 앞까지 · 기운 -8 · 오늘 ${left}번 남음`, right: `✨ ${Math.round(10 * payMul())}~`, disabled: Boolean(job) || left <= 0 || save.energy < 8, onClick: startDelivery }));
+    body.appendChild(itemRow({ icon: '📦', name: job ? '배달하는 중이에요!' : '소포 배달하기', desc: job ? `${job.emoji} ${job.name}(으)로 가요` : `시간 안에 문 앞까지 · 기운 -8 · 오늘 ${left}번 남음`, right: `✨ ${Math.round(10 * payMul() * placeBonus('post'))}~`, disabled: Boolean(job) || left <= 0 || save.energy < 8, onClick: startDelivery }));
     body.appendChild(el('p', 'hint', '빨리 도착하면 보너스! 민첩과 매력도 조금씩 올라요.'));
   } else if (id === 'home') {
     h3('🏠 내 방');
@@ -2070,7 +2113,7 @@ function startDelivery() {
   const d = Math.hypot(p.x - PLACES.post.x, p.z - PLACES.post.z);
   dailyCount('deliver'); save.energy -= 8;
   const max = 22 + d / 4.2;
-  job = { to: p.id, name: p.name, emoji: p.emoji, x: p.x, z: p.z, t: max, max, pay: Math.round((10 + d * 0.22) * payMul()) };
+  job = { to: p.id, name: p.name, emoji: p.emoji, x: p.x, z: p.z, t: max, max, pay: Math.round((10 + d * 0.22) * payMul() * placeBonus('post')) };
   parcel.visible = true;
   togglePanel('placePanel', false);
   sfx.quest();
@@ -3483,7 +3526,7 @@ function hitNode(n) {
   faceTowards(n.x, n.z);
   player.userData.swing = 1;
   save.energy = Math.max(0, save.energy - 1.2);
-  const power = AXES[save.tools.axe].power + (stat('str') >= 5 ? 1 : 0);
+  const power = AXES[save.tools.axe].power + (stat('str') >= 5 ? 1 : 0) + perk('chop');
   n.hp -= power; n.shake = 0.3;
   const hitPos = new THREE.Vector3(n.x + ox(), n.y + 1.2, n.z);
   if (n.type === 'tree') { sfx.chop(); burst(hitPos, '#8b5a2b', 6, 3); burst(hitPos.clone().add(new THREE.Vector3(0, 2, 0)), '#5aad55', 6, 2); }
@@ -3582,7 +3625,7 @@ function trySleep() {
   sleep();
 }
 function newDay(quiet = false) {
-  const interest = Math.min(50 + save.rank * 25, Math.floor(save.bank * 0.03));
+  const interest = Math.min(50 + save.rank * 25, Math.floor(save.bank * bankRate()));
   if (interest > 0) { save.bank += interest; setTimeout(() => toast(`🏦 은행 이자가 붙었어요! ✨+${interest}`), 3200); }
   save.daily = { day: save.day, cook: 0, deliver: 0 };
   ensureBounties();
@@ -3821,7 +3864,7 @@ function hurt(dmg, from = null) {
 
 // ================= 내 공격·기술 =================
 function rollDamage(mult = 1) {
-  let crit = Math.random() < 0.05 + 0.01 * stat('agi');
+  let crit = Math.random() < 0.05 + 0.01 * stat('agi') + perk('crit');
   if (P.counter > 0) { crit = true; mult *= 1.5; P.counter = 0; counterFx(false); moveEvent('counter'); } // 회피 직후 반격
   return { dmg: Math.max(1, Math.round(atkPower() * mult * (0.9 + Math.random() * 0.2) * (crit ? 1.6 : 1))), crit };
 }
@@ -4549,7 +4592,7 @@ const tmpQ = new THREE.Quaternion();
 // ================= 대화 =================
 let dialogBusy = false;
 let typeTimer = null;
-function hearts(f) { const h = Math.min(5, Math.ceil(f / 2)); return '♥'.repeat(h) + '♡'.repeat(5 - h); }
+function hearts(f) { const h = heartsOf(f); return '♥'.repeat(h) + '♡'.repeat(5 - h); }
 function playerSummary() {
   const p = lp(); const h = hourNow();
   return {
@@ -4571,10 +4614,90 @@ function mainQuestInfo() {
   const place = !q.goal ? '' : q.goal.startsWith('gate:') ? DUNGEONS[q.goal.slice(5)].name : PLACES[q.goal]?.name ?? '';
   return { title: q.title, desc: q.desc, place };
 }
-function addFriend(mem, n) {
-  if (n > 0 && Math.random() < (stat('cha') - 1) * 0.08) n += 1; // 매력이 높으면 더 빨리 친해진다
+// ================= v5.23 우정 보상 (js/bonds.js) =================
+// 하트 단계가 오를 때마다 보상이 열린다: ♥2 매일 선물·가게 할인, ♥3 특별 부탁, ♥4 전용 꾸미기, ♥5 우정 증표
+const npcOfMem = (mem) => residents?.list.find((r) => save.npcs[r.id] === mem) ?? null;
+const keeperPlace = (id) => Object.values(PLACES).find((p) => p.keeper === id)?.id ?? null;
+function fdToday(mem) { if (mem.fd?.day !== save.day) mem.fd = { day: save.day, talk: 0, gift: 0 }; return mem.fd; }
+// src 'talk': 대화로 오르는 친밀도는 주민마다 하루 TALK_CAP까지. 실제로 오른 만큼을 돌려준다
+function addFriend(mem, n, src = '') {
+  const t0 = bondTier(mem.friendship);
+  if (n > 0) {
+    if (src === 'talk') { const fd = fdToday(mem); n = Math.min(n, TALK_CAP - fd.talk); if (n <= 0) return 0; fd.talk += n; }
+    else if (Math.random() < (stat('cha') - 1) * 0.08 + perk('friend')) n += 1; // 매력이 높으면 더 빨리 친해진다
+  }
   mem.friendship = Math.max(0, Math.min(10, mem.friendship + n));
-  setText('dHearts', hearts(mem.friendship));
+  const npc = npcOfMem(mem); const t1 = bondTier(mem.friendship);
+  if (npc && t1 > t0) bondUp(npc, t0, t1);
+  if (npc && npc === dialogNpc) renderBond(npc);
+  return n;
+}
+// 그 단계의 보상을 준다. 화면에 띄울 말들을 돌려준다
+function grantBond(id, t) {
+  const kp = keeperPlace(id); const out = [];
+  if (t === 1) out.push('🎁 매일 선물');
+  if (t === 2) out.push('⭐ 특별 부탁');
+  if (t === 3) { const w = bondWear(id); if (w) { if (!save.closet.includes(w.id)) save.closet.push(w.id); out.push(`${w.icon} ${w.name} (옷장에 넣었어요)`); } }
+  if (t === 4) { const k = BONDS[id].keep; if (!save.keeps.includes(id)) save.keeps.push(id); out.push(`${k.icon} ${k.name}: ${keepText(k)}`); }
+  if (kp) out.push(placePerkText(kp, t));
+  return out;
+}
+function bondUp(npc, t0, t1) {
+  const got = [];
+  for (let t = t0 + 1; t <= t1; t++) { const g = grantBond(npc.id, t); if (t === t1) got.push(...g); else got.push(...g.filter((x) => !/할인|\+\d/.test(x))); }
+  sfx.levelUp();
+  banner(`💛 ${npc.name} · ${TIER_NAME[t1]}!`, got.join(' · '), 'quest');
+  burst(npc.mesh.position.clone().add(new THREE.Vector3(0, 2.6, 0)), '#ff8aa0', 22, 5);
+  if (panelOpen('placePanel')) renderPlace();
+  if (panelOpen('statPanel')) renderStats();
+  updateHud(); persist();
+}
+// 예전부터 친했던 이웃의 보상을 챙긴다 (게임을 켤 때 한 번)
+function syncBonds() {
+  let n = 0;
+  for (const r of RESIDENTS) {
+    const t = bondTier(save.npcs[r.id]?.friendship ?? 0); const w = bondWear(r.id);
+    if (t >= 3 && w && !save.closet.includes(w.id)) { save.closet.push(w.id); n += 1; }
+    if (t >= 4 && !save.keeps.includes(r.id)) { save.keeps.push(r.id); n += 1; }
+  }
+  if (n) setTimeout(() => toast(`💛 친한 이웃들이 보낸 선물 ${n}개가 도착했어요! (내 성장 → 이웃)`), 2600);
+}
+function giveBonus(b, npc) {
+  if (!b) return;
+  const pos = npc?.mesh ? npc.mesh.position.clone().add(new THREE.Vector3(0, 3.4, 0)) : null;
+  if (b.item === 'coins') { addCoins(b.qty, pos); sfx.coin(); } else { addItem(b.item, b.qty, true); if (pos) floatText(pos, `${ICON[b.item] ?? '🎁'} +${b.qty}`, '#fff3a0'); }
+}
+// 대화창의 하트 옆 단계 이름, 다음 보상 한 줄, 눌러서 펴는 보상 목록
+function renderBond(npc) {
+  const mem = save.npcs[npc.id]; const f = mem.friendship; const t = bondTier(f);
+  setText('dHearts', hearts(f));
+  setText('dTier', TIER_NAME[t]);
+  $('dBond').classList.toggle('t0', t === 0);
+  const rewards = bondRewards(npc.id, keeperPlace(npc.id));
+  const next = rewards.find((r) => r.tier === t + 1);
+  setText('dNext', next ? `다음 ${'♥'.repeat(next.tier + 1)} ${next.text} · ${TIER_AT[next.tier] - f}점 더` : '💛 모든 우정 보상을 받았어요');
+  const card = $('dBondCard'); card.replaceChildren();
+  for (const r of rewards) {
+    const on = t >= r.tier;
+    const row = el('div', `bond-row${on ? ' on' : ''}${r === next ? ' next' : ''}`);
+    row.append(el('span', 'bh', '♥'.repeat(r.tier + 1)), el('b', null, TIER_NAME[r.tier]), el('span', 'bt', r.text), el('i', null, on ? '✔' : r === next ? `${TIER_AT[r.tier] - f}점 더` : '🔒'));
+    card.appendChild(row);
+  }
+  card.appendChild(el('p', 'bond-tip', `대화로는 하루 +${TALK_CAP}점, 선물은 하루 한 번. 부탁을 들어주면 더 빨리 친해져요.`));
+  $('dSpecialBtn').classList.toggle('hidden', !(t >= 2 && !mem.quest && mem.spDay !== save.day && !pendingOffer && !deliveryFor(npc)));
+}
+// 특별 부탁: 친한 친구(♥3)부터, 주민마다 하루 한 번. 보상 2배에 특산 선물이 붙는다
+let specialDraft = null;
+function askSpecial() {
+  const npc = dialogNpc;
+  if (!npc || dialogBusy) return;
+  const mem = save.npcs[npc.id];
+  if (bondTier(mem.friendship) < 2 || mem.quest || mem.spDay === save.day) return;
+  const o = specialOffer(npc.id, storyCtx(), Math.random, mem.spLast ?? '');
+  if (!o) { toast('지금은 특별 부탁이 없대요.'); return; }
+  specialDraft = o;
+  const what = npcQuestText(o).replace(/^\S+\s/, '');
+  say(`(아주 친한 플레이어가 특별한 부탁은 없냐고 묻는다. 너는 이 일을 부탁한다: "${what}". 답례로 별조각 ${o.reward_coins}개와 ${bonusText(o.bonus).replace(/^\S+\s/, '')}를 주겠다고 한다)`, true, 'special', { special: what });
 }
 function openDialog(npc) {
   dialogNpc = npc; npc.talking = true;
@@ -4588,7 +4711,8 @@ function openDialog(npc) {
   setText('dPortrait', npc.emoji);
   setText('dName', `${npc.name} · ${npc.job}`);
   const mem = save.npcs[npc.id];
-  setText('dHearts', hearts(mem.friendship));
+  toggleBondCard(false);
+  renderBond(npc);
   const wp = npc.work ? PLACES[npc.work] : null;
   $('dShopBtn').classList.toggle('hidden', !(wp && isOpen(wp) && Math.hypot(npc.x - wp.kx, npc.z - wp.kz) < 4));
   const first = !save.met.includes(npc.id);
@@ -4598,14 +4722,22 @@ function openDialog(npc) {
   if (!save.talkDay.ids.includes(npc.id)) { save.talkDay.ids.push(npc.id); questEvent('talk', npc.id); } // "이웃 n명과 이야기"는 하루에 한 사람 한 번
   questEvent('talkto', npc.id);
   const mq = mem.quest; const from = deliveryFor(npc);
+  // 친구(♥2)부터: 그날 처음 말을 걸면 선물을 준다
+  let gave = null; const tier = bondTier(mem.friendship);
+  if (!first && tier >= 1 && mem.giftDay !== save.day) {
+    gave = dailyGiftOf(npc.id, tier); mem.giftDay = save.day;
+    if (gave) { giveBonus(gave, npc); sfx.pickup(); toast(`🎁 ${npc.name}의 오늘 선물: ${bonusText(gave).replace(' 더', '')}`); renderHotbar(); }
+  }
+  let extra = {};
   if (from) opener = `(플레이어가 ${from.name}의 부탁으로 ${save.npcs[from.id].quest.thing}을(를) 전해 주러 왔다. 아직 건네지는 않았다)`;
   else if (npcQuestReady(mq)) opener = questKind(mq) === 'fetch' ? `(플레이어가 부탁받은 ${mq.item} ${mq.qty}개를 다 모아서 찾아왔다. 아직 건네지는 않았다)` : `(플레이어가 부탁받은 일을 다 하고 찾아왔다: ${npcQuestText(mq)})`;
-  say(opener, true);
+  else if (gave) { const g = gave.item === 'coins' ? `용돈 별조각 ${gave.qty}개` : `${gave.item} ${gave.qty}개`; opener = `(플레이어가 다가와 말을 건다. 너는 ${TIER_NAME[tier]} 사이인 플레이어에게 오늘의 선물로 ${g}를 방금 건넸다. 선물 이야기를 한마디 해)`; extra = { gave: g }; }
+  say(opener, true, '', extra);
 }
 function closeDialog() {
   if (!dialogNpc) return;
   dialogNpc.talking = false;
-  dialogNpc = null; pendingOffer = null; askIntent = '';
+  dialogNpc = null; pendingOffer = null; askIntent = ''; specialDraft = null;
   talkSeq++; dialogBusy = false; // 답을 기다리다 닫아도 다음 대화가 막히지 않게 (늦게 온 답은 버린다)
   clearInterval(typeTimer);
   $('dialog').classList.add('hidden');
@@ -4622,6 +4754,11 @@ let askIntent = '';
 let pendingOffer = null; // 주민이 방금 한 부탁 (수락하기 전)
 let talkSeq = 0;
 $('dAskQuest').addEventListener('click', () => say('도와줄 거 있어요?', false, 'quest'));
+$('dSpecialBtn').addEventListener('click', askSpecial);
+// 우정 보상 목록 펴기·접기 (좁은 화면에서는 펴는 동안 대사와 대답 단추를 잠깐 숨겨 창이 커지지 않게 한다)
+function toggleBondCard(force) { const open = force ?? $('dBondCard').classList.contains('hidden'); $('dBondCard').classList.toggle('hidden', !open); $('dialog').classList.toggle('bond-open', open); }
+$('dBond').addEventListener('click', () => toggleBondCard());
+$('dNext').addEventListener('click', () => toggleBondCard());
 $('dAskTip').addEventListener('click', () => say('뭘 하면 좋을지 조언해 줘요.', false, 'tip'));
 $('dAskWhere').addEventListener('click', () => {
   askIntent = 'where';
@@ -4640,10 +4777,11 @@ function handIn() {
   if (k === 'fetch') addItem(q.item, -q.qty, true);
   addCoins(q.reward_coins, npc.mesh.position.clone().add(new THREE.Vector3(0, 3.4, 0)));
   sfx.quest(); sfx.coin();
-  toast(`✅ ${npc.name}의 부탁 완료! ✨+${q.reward_coins}`);
-  addFriend(mem, 1);
-  gainXp(k === 'fetch' ? 15 : 22); gainStat('cha', 6, true);
+  if (q.special) giveBonus(q.bonus, npc);
+  toast(q.special ? `⭐ ${npc.name}의 특별 부탁 완료! ✨+${q.reward_coins} · ${bonusText(q.bonus)}` : `✅ ${npc.name}의 부탁 완료! ✨+${q.reward_coins}`);
   mem.quest = null;
+  addFriend(mem, q.special ? 2 : 1);
+  gainXp(q.special ? 45 : k === 'fetch' ? 15 : 22); gainStat('cha', q.special ? 10 : 6, true);
   questEvent('favor', npc.id);
   renderHotbar(); renderQuests(); renderDQuest(npc);
   say(k === 'fetch' ? `(플레이어가 부탁받은 ${q.item} ${q.qty}개를 건넸다)` : k === 'find' ? `(플레이어가 잃어버린 ${q.thing}을(를) 찾아서 돌려줬다)` : `(플레이어가 부탁받은 일을 다 했다고 알려 줬다: ${npcQuestText(q)})`, true, 'handin');
@@ -4669,8 +4807,9 @@ function acceptOffer() {
   pendingOffer = null;
   if (o.kind === 'find') placeLost(o);
   save.npcs[npc.id].quest = o;
+  if (o.special) { save.npcs[npc.id].spDay = save.day; save.npcs[npc.id].spLast = o.tag; }
   sfx.quest();
-  toast(`📋 ${sir()}할 일에 추가했어요: ${npc.name} · ${npcQuestText(o)}`);
+  toast(`${o.special ? '⭐ 특별 부탁을 맡았어요' : `📋 ${sir()}할 일에 추가했어요`}: ${npc.name} · ${npcQuestText(o)}`);
   renderQuests(); renderDQuest(npc);
   persist();
   say('(플레이어가 부탁을 수락했다)', true, 'accept');
@@ -4707,10 +4846,13 @@ $('dForm').addEventListener('submit', (e) => {
 });
 $('dGiftBtn').addEventListener('click', () => {
   if (!dialogNpc || dialogBusy) return;
+  const fd = fdToday(save.npcs[dialogNpc.id]);
+  if (fd.gift >= GIFT_CAP) { toast(`🎁 ${dialogNpc.name}에게는 오늘 이미 선물했어요. 내일 또 건네요!`); return; }
   const item = GIFTABLE.find((i) => has(i, 1));
   if (!item) { toast('선물할 물건이 없어요. 꽃수레에서 꽃다발을 사 봐요!'); return; }
-  addItem(item, -1, true);
+  addItem(item, -1, true); fd.gift += 1;
   addFriend(save.npcs[dialogNpc.id], GIFT_POWER[item] ?? 1);
+  questEvent('gift', dialogNpc.id);
   floatText(dialogNpc.mesh.position.clone().add(new THREE.Vector3(0, 3.6, 0)), '♥', '#ff8aa0');
   sfx.pickup();
   gainStat('cha', 3, true);
@@ -4731,10 +4873,11 @@ function typeLine(text) {
   }, 28);
 }
 
-async function say(message, silent = false, intent = '') {
+async function say(message, silent = false, intent = '', extra = {}) {
   if (!dialogNpc || dialogBusy) return;
   const npc = dialogNpc;
   const mem = save.npcs[npc.id];
+  const draft = intent === 'special' ? specialDraft : null; specialDraft = null;
   dialogBusy = true; const my = ++talkSeq;
   const line = $('dLine');
   clearInterval(typeTimer);
@@ -4748,7 +4891,7 @@ async function say(message, silent = false, intent = '') {
     const res = secret ? { line: secret } : await npcTalk({
       apiKey, model, shared: aiShared(),
       npc: { id: npc.id, name: npc.name, kind: npc.kind, job: npc.job, lines: npc.lines, persona: npc.persona, friendship: mem.friendship, history: mem.history, quest: mem.quest ? { ...mem.quest, text: npcQuestText(mem.quest), ready: npcQuestReady(mem.quest) } : null },
-      ctx: { ...storyCtx(), avoid: save.offerLog ?? [] },
+      ctx: { ...storyCtx(), avoid: save.offerLog ?? [], ...extra },
       player: playerSummary(), message, intent, places: P.area === 'city' ? finderList().map((i) => i.name) : [],
     });
     if (dialogNpc !== npc || my !== talkSeq) return;
@@ -4760,11 +4903,12 @@ async function say(message, silent = false, intent = '') {
     mem.history = mem.history.slice(-12);
     const delta = Math.max(-1, Math.min(2, Math.round(Number(res.friendship_delta) || 0)));
     if (delta) {
-      addFriend(mem, delta);
-      if (delta > 0) floatText(npc.mesh.position.clone().add(new THREE.Vector3(0, 3.6, 0)), '♥', '#ff8aa0');
+      const got = addFriend(mem, delta, 'talk');
+      if (got > 0) floatText(npc.mesh.position.clone().add(new THREE.Vector3(0, 3.6, 0)), '♥', '#ff8aa0');
     }
     if (!silent) gainStat('cha', 2, true);
-    if (res.quest?.active && !mem.quest && !deliveryFor(npc) && !['accept', 'decline', 'handin', 'delivered'].includes(intent)) { // 전해 줄 물건을 들고 왔으면 그 일부터
+    if (intent === 'special') { if (draft && !mem.quest) { pendingOffer = draft; sfx.pickup(); } } // 특별 부탁은 게임이 정하고 주민은 말만 한다
+    else if (res.quest?.active && !mem.quest && !deliveryFor(npc) && !['accept', 'decline', 'handin', 'delivered'].includes(intent)) { // 전해 줄 물건을 들고 왔으면 그 일부터
       // 부탁은 제안이다. 수락해야 할 일 목록에 들어간다 (종류: 가져오기·전해 주기·해 보기·찾아 주기)
       if (res.quest.made) { const { active, made, ...rest } = res.quest; pendingOffer = rest; } // 체험 모드가 만든 부탁
       else pendingOffer = offerFromAI(res.quest, npc, storyCtx());
@@ -4773,7 +4917,7 @@ async function say(message, silent = false, intent = '') {
     if (res.guide_to && P.area === 'city') { const it = finderList().find((i) => i.name === res.guide_to); if (it && pin?.name !== it.name) setPin(it); }
     const gq = Math.round(res.gift?.qty) || 0;
     if (gq > 0 && NPC_QUEST_ITEMS.includes(res.gift.item)) { addItem(res.gift.item, Math.min(2, gq)); toast(`🎁 ${res.gift.item}을(를) 선물받았어요!`); }
-    renderDQuest(npc);
+    renderDQuest(npc); renderBond(npc);
     checkQuestDone();
     let choices = (Array.isArray(res.choices) ? res.choices : []).map((c) => String(c).slice(0, 30)).filter(Boolean).map((c) => ({ text: c }));
     const isBye = (c) => /또 올게|안녕|갈게|다음에 봐|잘 있어/.test(c);
@@ -4813,9 +4957,11 @@ function renderDQuest(npc) {
   const hb = $('dHandBtn');
   hb.classList.toggle('hidden', !(ready || (from && !o)));
   hb.textContent = from && !o ? '💌 전해 주기' : ready && questKind(q) !== 'fetch' ? '✅ 다 했어요' : '📦 건네주기';
-  if (o) setText('dQuestText', `📜 부탁: ${npcQuestText(o)} → 보상 ✨${o.reward_coins} · 수락하면 할 일에 들어가요`);
+  e.classList.toggle('special', Boolean((o ?? q)?.special));
+  if (o?.special) setText('dQuestText', `⭐ 특별 부탁: ${npcQuestText(o)} → 보상 ✨${o.reward_coins} + ${bonusText(o.bonus)}`);
+  else if (o) setText('dQuestText', `📜 부탁: ${npcQuestText(o)} → 보상 ✨${o.reward_coins} · 수락하면 할 일에 들어가요`);
   else if (from) setText('dQuestText', `💌 ${from.name}이(가) 보낸 ${save.npcs[from.id].quest.thing}을(를) 전해 줄 수 있어요 → 보상 ✨${save.npcs[from.id].quest.reward_coins}`);
-  else setText('dQuestText', `📋 할 일: ${npcQuestStatus(q)} → 보상 ✨${q.reward_coins}${ready ? '' : questKind(q) === 'fetch' ? ` · ${ITEM_SOURCE[q.item]?.how ?? ''}` : questKind(q) === 'deliver' ? ' · 받는 이웃에게 말을 걸어요' : questKind(q) === 'find' ? ' · 반짝이는 빛 기둥을 찾아요' : ''}`);
+  else setText('dQuestText', `${q.special ? '⭐ 특별 부탁' : '📋 할 일'}: ${npcQuestStatus(q)} → 보상 ✨${q.reward_coins}${q.special ? ` + ${bonusText(q.bonus)}` : ''}${ready ? '' : questKind(q) === 'fetch' ? ` · ${ITEM_SOURCE[q.item]?.how ?? ''}` : questKind(q) === 'deliver' ? ' · 받는 이웃에게 말을 걸어요' : questKind(q) === 'find' ? ' · 반짝이는 빛 기둥을 찾아요' : ''}`);
 }
 function onGreet(r) {
   const f = save.npcs[r.id].friendship; const h = hourNow();
@@ -5939,7 +6085,7 @@ function step(dt) {
   else if (P.ride) { if (P.ride === 'car') driveCar(dt, mx, mz); seatRider(dt); } else {
   const mag = Math.min(1, Math.hypot(mx, mz));
   const run2 = keys.has('shift') || autoRun || (isTouch && mag > 0.92);
-  const agiMul = 1 + Math.min(0.3, 0.015 * (stat('agi') - 1)) + buffVal('spd');
+  const agiMul = 1 + Math.min(0.3, 0.015 * (stat('agi') - 1)) + buffVal('spd') + perk('spd');
   const speed = (run2 ? 11.2 : 7.6) * mag * agiMul * (P.slow > 0 ? 0.55 : 1) * (P.charge > 0 ? 0.45 : 1);
   let wx = 0; let wz = 0;
   if (mag > 0.08) {
@@ -6341,6 +6487,7 @@ applyQuality();
 dressPlayer();
 setToolLook(player, save.tools.sword, save.swordPlus ?? 0);
 residents.init(hourNow());
+syncBonds();
 teleport('city', 0, 8, Math.PI);
 ensureBounties();
 ensureStory(false);
@@ -6595,7 +6742,7 @@ window.__game = {
   ensureStory, storyQuest, objWhere, npcQuestReady, syncLost, lostMeshes, layoutHud, verifyKey, ensureBounties, acceptOffer, deliverTo, guideTodo, get pendingOffer() { return pendingOffer; }, OBJ_BY_KEY,
   dressPlayer, grantWear, zoomMap, mapView, route, damageMonster, dunX: DUNGEON_X, updatePit, floorBelow, releaseHold, startHold, tele, get slowMo() { return slowMo; }, drill, enterTraining, setToolLook, hitNode, wakeTree, treeChunks,
   setHour(h) { save.clock = (((h - 6) / 24) % 1 + 1) % 1; residents.init(hourNow()); },
-  hurt, shovePlayer, treasure,
+  hurt, shovePlayer, treasure, PLACES, openDialog, closeDialog, addFriend, askSpecial, handIn, renderBond, priceAt, shopDisc, syncBonds, say, get dialogBusy() { return dialogBusy; },
   sim(sec, dt = 0.05) { for (let t = 0; t < sec - 1e-9; t += dt) step(dt); },
   errors: [], renderer,
 };

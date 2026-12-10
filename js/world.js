@@ -1,6 +1,6 @@
 // 섬 지형, 하늘, 구름, 풀, 물, 바다
 import * as THREE from '../vendor/three.mjs';
-import { noise3 } from './monsters.js?v=5.21';
+import { noise3 } from './monsters.js?v=5.23';
 
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function fbm2(x, z) { let s = 0; let a = 0.5; let f = 1; for (let i = 0; i < 4; i++) { s += a * noise3(x * f, 0.5, z * f); a *= 0.5; f *= 2; } return s; }

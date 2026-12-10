@@ -1020,7 +1020,33 @@ body.panel-open .boost-bar, body.modal-open .boost-bar { display: none; }
 /* v5.10 잠수: ⬆ 말풍선을 꾹 누르는 동안 차오르는 막대 */
 .prompt.quiet.holdfill { opacity: 1; background: linear-gradient(90deg, #2f9fe8 var(--hold, 0%), rgba(18,14,30,.82) var(--hold, 0%)); border-color: #bfe8ff; }
 
-/* ===== v5.21 우정 보상: 대화창의 하트 단계와 보상 ===== */
+/* ===== v5.21 첫 입장 로그인 ===== */
+.login-dlg { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.login-dlg.gate::backdrop { background: rgba(10,13,30,.74); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.login-dlg .lg-step.hidden { display: none; }
+.login-dlg h2 { font-size: 1.3rem; }
+.login-dlg .hint { margin: 0 0 12px; }
+.login-dlg .field input { font-size: 1.05rem; padding: 10px 12px; }
+.login-dlg .lg-keep { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: #e9f8e4; border: 2px solid #8fd08a; color: #1f5a25; font-weight: 800; font-size: .9rem; }
+.login-dlg .lg-warn { font-size: .76rem; margin-top: -4px; }
+.login-dlg .lg-msg { min-height: 1.3em; font-weight: 800; color: #b3261e; }
+.login-dlg .lg-msg.ok { color: #1f6a2a; }
+.login-dlg .row button { flex: 1 1 auto; }
+.login-dlg .lg-offline { display: block; width: 100%; margin-top: 10px; font-size: .86rem; }
+.login-dlg .lg-offline.hidden { display: none; }
+.login-dlg .lg-rec { display: block; width: 100%; margin-top: 10px; padding: 12px 14px; text-align: left; line-height: 1.45; background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: 0 3px 0 rgba(0,0,0,.14); font-weight: 600; }
+.login-dlg .lg-rec b { display: block; font-size: 1.02rem; }
+.login-dlg .lg-rec small { color: var(--muted); font-weight: 700; }
+.login-dlg .lg-rec:hover, .login-dlg .lg-rec:focus-visible { border-color: #6b3aa0; background: #f6eeff; }
+@media (max-height: 460px) {
+  .login-dlg { padding: 12px 16px; }
+  .login-dlg h2 { font-size: 1.05rem; margin-bottom: 6px; }
+  .login-dlg .hint { font-size: .74rem; margin-bottom: 6px; }
+  .login-dlg .lg-warn { display: none; }
+  .login-dlg .field { margin-bottom: 6px; }
+  .login-dlg .field input { padding: 6px 10px; }
+}
+/* ===== v5.23 우정 보상: 대화창의 하트 단계와 보상 ===== */
 .bond-chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px 1px 6px; margin-left: 4px; border-radius: 999px; border: 2px solid #e58aa0; background: #fff0f3; box-shadow: none; cursor: pointer; vertical-align: middle; }
 .bond-chip:hover { background: #ffe0e7; }
 .bond-chip .tier { font-size: .78rem; font-weight: 900; color: #a8173c; }

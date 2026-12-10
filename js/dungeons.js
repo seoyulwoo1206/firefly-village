@@ -2,8 +2,8 @@
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeRock, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
-import { DUNGEONS } from './data.js?v=5.21';
-import { buildChasm, pitDifficulty } from './chasm.js?v=5.21';
+import { DUNGEONS } from './data.js?v=5.23';
+import { buildChasm, pitDifficulty } from './chasm.js?v=5.23';
 
 const R = Math.random;
 const CRYSTAL_C = ['#8fd8ff', '#c9a0ff', '#ff9ad0', '#9dffd8', '#fff3a8']; // 별빛 수정굴의 수정 빛깔

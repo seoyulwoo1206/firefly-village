@@ -1,14 +1,14 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.21';
-import { makeMonster, animateMonster } from './monsters.js?v=5.21';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.23';
+import { makeMonster, animateMonster } from './monsters.js?v=5.23';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.21';
-import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.21';
-import { createResidents } from './residents.js?v=5.21';
-import { buildDungeon } from './dungeons.js?v=5.21';
+} from './world.js?v=5.23';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.23';
+import { createResidents } from './residents.js?v=5.23';
+import { buildDungeon } from './dungeons.js?v=5.23';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -16,22 +16,24 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.21';
+} from './data.js?v=5.23';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, GameAIError } from './ai.js?v=5.21';
-import { sharedAI } from './ai-config.js?v=5.21';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.21';
-import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.21';
+import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.23';
+import { sharedAI } from './ai-config.js?v=5.23';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.23';
+import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.23';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js';
+import { cloud } from './cloud.js?v=5.23';
+import { cleanName, callName } from './names.js?v=5.23';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.21';
-import { createEggs } from './eggs.js?v=5.21';
-import { createTreasure } from './treasure.js?v=5.21';
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.21';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.23';
+import { createEggs } from './eggs.js?v=5.23';
+import { createPets } from './pets.js?v=5.23';
+import { createTreasure } from './treasure.js?v=5.23';
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.23';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -49,7 +51,7 @@ const store = {
 const newStats = () => Object.fromEntries(Object.keys(STATS).map((k) => [k, { lv: 1, xp: 0 }]));
 function freshSave() {
   return {
-    v: 3, day: 1, clock: 0.085, hp: 100, energy: 100, coins: 30, xp: 0, level: 1,
+    v: 3, name: '', day: 1, clock: 0.085, hp: 100, energy: 100, coins: 30, xp: 0, level: 1,
     inventory: { 나무: 2, 도토리빵: 1 },
     tools: { axe: 0, sword: 0, armor: 0, rod: 0 },
     stats: newStats(), bank: 0, outfit: 'default', outfits: ['default'], skills: [],
@@ -103,6 +105,10 @@ function loadSave() {
   return null;
 }
 const save = loadSave() ?? freshSave();
+save.name = cleanName(save.name);
+const loadedAt = save.savedAt ?? 0; // 이 기기 저장이 마지막으로 쓰인 시각 (계정 기록과 견줄 때 쓴다)
+// 알림에서 이름 부르기: 이름을 넣어 뒀으면 "민준 님, " 처럼 앞에 붙일 말 (없으면 빈칸)
+const sir = (tail = ', ') => (save.name ? `${callName(save.name)}${tail}` : '');
 let cloudDirty = false;
 let reloading = false;
 const persist = () => { if (reloading) return; save.savedAt = Date.now(); store.set(SAVE_KEY, JSON.stringify(save)); cloudDirty = true; };
@@ -170,7 +176,7 @@ const timeName = (h) => (h >= 5 && h < 11 ? '아침' : h >= 11 && h < 17 ? '낮'
 const outfitOf = () => OUTFITS.find((o) => o.id === save.outfit) ?? OUTFITS[0];
 const stat = (k) => save.stats[k].lv + (outfitOf().bonus[k] ?? 0);
 const buffVal = (id) => { const b = save.buffs[id]; return b && b.until > nowT() ? b.val : 0; };
-const perk = (type) => perkSum(save.keeps, type); // v5.21 우정 증표(♥5)의 능력 합계
+const perk = (type) => perkSum(save.keeps, type); // v5.23 우정 증표(♥5)의 능력 합계
 const maxHp = () => 100 + 12 * (stat('vit') - 1) + 5 * (save.level - 1) + perk('hp');
 const maxEn = () => 100 + 6 * (stat('vit') - 1) + perk('en');
 const atkPower = () => SWORDS[save.tools.sword].dmg * (1 + PLUS_ATK * (save.swordPlus ?? 0)) * (1 + 0.08 * (stat('str') - 1)) * (1 + buffVal('atk')) * (1 + perk('atk'));
@@ -875,6 +881,7 @@ const gearTexts = () => [
   `👕 ${outfitOf().name}`,
 ];
 
+let pets = null; // 펫 (js/pets.js). 세상을 다 지은 뒤에 만든다
 const PANELS = ['invPanel', 'buildPanel', 'placePanel', 'statPanel', 'mapPanel', 'ferryPanel', 'villaPanel'];
 let placeId = null;
 function togglePanel(id, show) {
@@ -1014,7 +1021,7 @@ function gainXp(n, pos = null) {
   if (leveled) {
     save.hp = maxHp(); save.energy = maxEn();
     sfx.levelUp();
-    banner(`⬆ 레벨 업! Lv.${save.level}`, `⚔️ 전투력 ${pw0} → ${basePower()} · ❤️ 최대 체력 ${hp0} → ${maxHp()} · 회복!`, 'lv');
+    banner(`⬆ ${sir(' ')}레벨 업! Lv.${save.level}`, `⚔️ 전투력 ${pw0} → ${basePower()} · ❤️ 최대 체력 ${hp0} → ${maxHp()} · 회복!`, 'lv');
     burst(above(1.5), '#ffe68a', 36, 8);
     levelFx();
     refreshAura(true);
@@ -1065,7 +1072,7 @@ function renderStats() {
   wd.addEventListener('toggle', () => { if (ward.open !== wd.open) { ward.open = wd.open; renderStats(); } });
   if (wd.open) wd.appendChild(wardrobeUI(false, renderStats));
   body.appendChild(wd);
-  // v5.21 이웃: 누구와 얼마나 친한지, 다음 보상이 무엇인지, 모은 우정 증표
+  // v5.23 이웃: 누구와 얼마나 친한지, 다음 보상이 무엇인지, 모은 우정 증표
   const bf = el('details', 'ward-fold bond-fold'); bf.open = bondFold;
   const metList = residents.list.filter((r) => save.met.includes(r.id)).sort((a, b) => save.npcs[b.id].friendship - save.npcs[a.id].friendship);
   bf.appendChild(el('summary', null, `💛 이웃 ${metList.length}/${residents.list.length} · 우정 증표 ${save.keeps.length}`));
@@ -1147,7 +1154,7 @@ function checkQuestDone() {
     save.coins += r.coins ?? 0;
     for (const [k, v] of Object.entries(r.items ?? {})) addItem(k, v, true);
     sfx.quest();
-    banner(`✅ 미션 완료! ${q.title}`, `✨+${r.coins ?? 0}${r.xp ? ` · ⭐+${r.xp}` : ''}${Object.keys(r.items ?? {}).map((k) => ` · ${ICON[k] ?? ''}${k}`).join('')}`, 'win');
+    banner(save.name ? `✅ ${sir()}미션 완료!` : `✅ 미션 완료! ${q.title}`, `${save.name ? `${q.title} · ` : ''}✨+${r.coins ?? 0}${r.xp ? ` · ⭐+${r.xp}` : ''}${Object.keys(r.items ?? {}).map((k) => ` · ${ICON[k] ?? ''}${k}`).join('')}`, 'win');
     burst(above(1.5), '#9be89a', 22, 6);
     save.quest.done.push(q.id); delete save.quest.progs[q.id];
     save.quest.idx = save.quest.done.length;
@@ -1156,7 +1163,7 @@ function checkQuestDone() {
     if (r.xp) setTimeout(() => gainXp(r.xp), 900);
     const next = currentQuest();
     if (next && wasPick) setTimeout(() => questIntro(next), 2800);
-    else if (!next) setTimeout(() => banner('모든 미션 완료! 🎉', '이제 반딧불 시의 영웅이에요'), 2700);
+    else if (!next) setTimeout(() => banner('모든 미션 완료! 🎉', save.name ? `${callName(save.name)}은 이제 반딧불 시의 영웅이에요` : '이제 반딧불 시의 영웅이에요'), 2700);
     persist();
     setTimeout(checkQuestDone, 1500); // 이미 조건을 채운 다른 미션
   }
@@ -1216,7 +1223,7 @@ function questTarget(q = currentQuest()) {
 // 새 미션을 시작할 때: 무엇을, 어디서 하는지 크게 알려 준다
 function questIntro(q) {
   const t = questTarget(q);
-  banner(q.story ? `📖 ${q.title} · ${q.stepNo}/${q.stepN}` : `🎯 ${q.title}`, `${t ? `📍 ${t.emoji} ${t.name} · ` : ''}${q.desc}`, 'quest');
+  banner(q.story ? `📖 ${q.title} · ${q.stepNo}/${q.stepN}` : `🎯 ${q.title}`, `${q.story ? '' : sir(' 새 미션 · ')}${t ? `📍 ${t.emoji} ${t.name} · ` : ''}${q.desc}`, 'quest');
 }
 
 // ================= v5.3 오늘의 이야기: 세 걸음짜리 작은 이야기 =================
@@ -1241,7 +1248,7 @@ function advanceStory() {
     const r = storyReward(save.level);
     st.done = true; save.storyLog = [...(save.storyLog ?? []), st.id].slice(-10);
     save.coins += r.coins; for (const [k, v] of Object.entries(r.items ?? {})) addItem(k, v, true);
-    banner(`📖 이야기 끝! ${st.title}`, `${st.outro ? `${st.outro} · ` : ''}✨+${r.coins} · ⭐+${r.xp}`, 'win');
+    banner(`📖 ${sir()}이야기 끝! ${st.title}`, `${st.outro ? `${st.outro} · ` : ''}✨+${r.coins} · ⭐+${r.xp}`, 'win');
     burst(above(1.5), '#ffd9a0', 26, 6);
     if (wasPick) save.quest.pick = null;
     setTimeout(() => gainXp(r.xp), 900);
@@ -1257,13 +1264,13 @@ function ensureStory(announce = true) {
   const start = (story) => {
     save.story = { ...story, day: save.day, done: false }; delete save.quest.progs.story;
     renderQuests(); persist();
-    if (announce) setTimeout(() => { if (!save.story.done) banner(`📖 오늘의 이야기: ${save.story.title}`, save.story.intro, 'quest'); }, 4200);
+    if (announce) setTimeout(() => { if (!save.story.done) banner(`📖 ${sir('의 ')}오늘의 이야기: ${save.story.title}`, save.story.intro, 'quest'); }, 4200);
   };
   const recent = save.storyLog ?? [];
   const shared = aiShared();
   if (!apiKey && !shared) { start(bookStory(storyCtx(), recent)); return; }
   storyBusy = true; renderQuests();
-  writeStory({ apiKey, model, shared, player: { level: save.level, title: RANKS[save.rank].name, day: save.day, been_to_sea: save.isles.seen.length > 0 }, objectives: storyObjectives(storyCtx()), recentTitles: save.storyTitles ?? [] })
+  writeStory({ apiKey, model, shared, player: { ...(save.name ? { name: save.name } : {}), level: save.level, title: RANKS[save.rank].name, day: save.day, been_to_sea: save.isles.seen.length > 0 }, objectives: storyObjectives(storyCtx()), recentTitles: save.storyTitles ?? [] })
     .then((res) => { const made = storyFromAI(res, storyCtx()); if (!made) throw new GameAIError('이야기를 읽지 못했어요.'); save.storyTitles = [...(save.storyTitles ?? []), made.title].slice(-8); start(made); })
     .catch((err) => { console.error(err); start(bookStory(storyCtx(), recent)); if (!shared) toast(`📖 Claude가 이야기를 못 써서 이야기책에서 꺼냈어요. (${err instanceof GameAIError ? err.message : '연결 문제'})`); })
     .finally(() => { storyBusy = false; renderQuests(); });
@@ -1657,7 +1664,7 @@ function openPlace(id) {
   sfx.door();
   togglePanel('placePanel', true);
 }
-// v5.21 가게 주인과 친하면 값을 깎아 준다 (♥2부터 10·15·20·25%). 값을 받지 않는 곳은 다른 덤을 준다
+// v5.23 가게 주인과 친하면 값을 깎아 준다 (♥2부터 10·15·20·25%). 값을 받지 않는 곳은 다른 덤을 준다
 const keeperTier = (placeId) => { const k = PLACES[placeId]?.keeper; return k && save.npcs[k] ? bondTier(save.npcs[k].friendship) : 0; };
 const shopDisc = (placeId) => (PLACE_PERK[placeId] ? 0 : Math.min(0.4, DISCOUNT[keeperTier(placeId)] + perk('disc')));
 const priceAt = (placeId, price) => { const d = shopDisc(placeId); return d > 0 && price > 0 ? Math.max(1, Math.round(price * (1 - d))) : price; };
@@ -1900,7 +1907,7 @@ function renderPlace() {
   const sub = $('placeSub'); sub.replaceChildren();
   const keeper = p.keeper ? residents.byId[p.keeper] : null;
   if (keeper) sub.appendChild(el('span', null, `${keeper.emoji} ${keeper.name}`));
-  if (keeper && id0 !== 'home') { // v5.21 주인과 친한 만큼 받는 덤
+  if (keeper && id0 !== 'home') { // v5.23 주인과 친한 만큼 받는 덤
     const kt = keeperTier(id0); const d = shopDisc(id0);
     if (PLACE_PERK[id0] ? kt > 0 : d > 0) sub.appendChild(el('span', 'bond-perk', `💛 ${PLACE_PERK[id0] ? `${TIER_NAME[kt]} · ${placePerkText(id0, kt)}` : `${kt > 0 ? `${TIER_NAME[kt]} · ` : ''}🏷️ ${Math.round(d * 100)}% 할인`}`));
     else sub.appendChild(el('span', 'bond-hint', `♥♥부터 ${PLACE_PERK[id0] ? placePerkText(id0, 1).replace(/\+.*$/, '덤') : '할인'}`));
@@ -2002,7 +2009,7 @@ function renderPlace() {
   } else if (id === 'cityhall') {
     if (!save.registered) {
       h3('📝 주민 등록');
-      body.appendChild(itemRow({ icon: '📝', name: '반딧불 시 주민으로 등록하기', desc: '환영 선물로 별조각을 드려요', right: '무료', onClick: () => { save.registered = true; sfx.quest(); banner('🎉 반딧불 시 주민이 됐어요!', '모모 시장: "환영해요, 새내기 주민님!"'); questEvent('do', 'register'); afterBuy(); } }));
+      body.appendChild(itemRow({ icon: '📝', name: '반딧불 시 주민으로 등록하기', desc: '환영 선물로 별조각을 드려요', right: '무료', onClick: () => { save.registered = true; sfx.quest(); banner('🎉 반딧불 시 주민이 됐어요!', `모모 시장: "환영해요, ${save.name ? callName(save.name) : '새내기 주민님'}!"`); questEvent('do', 'register'); afterBuy(); } }));
     }
     h3('🏅 칭호');
     const nr = nextRank(); const tot = totalScore();
@@ -2170,6 +2177,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'x' && P.area === 'dungeon') askLeaveDungeon();
   else if (k === 'h') openSettings(true);
   else if (k === 'j') toggleQuests();
+  else if (k === 'k') pets.toggle();
   else if (k === 'g') treasure.toggle(); // 💎 보물 도감
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? 1 : -1);
   else if (k === 'q') useSkill('dash');
@@ -3308,6 +3316,7 @@ function finderList() {
   for (const [id, g] of Object.entries(GATE_SPOT)) list.push({ cat: '던전', name: DUNGEONS[id].name, emoji: DUNGEONS[id].emoji, x: g.x, z: g.z, sub: `Lv ${DUNGEONS[id].lv}` });
   for (const n of residents.list) list.push({ cat: '주민', name: n.name, emoji: n.emoji, track: () => n, sub: n.job });
   list.push({ cat: '놀 거리', name: '달맞이 공원 망원경', emoji: '🔭', x: SCOPE.x, z: SCOPE.z, sub: '밤에 별자리 잇기' });
+  if (pets) list.push(pets.finder());
   for (const it of list) if (it.track) { const t = it.track(); it.x = t.x; it.z = t.z; }
   // 물건: 검색했을 때만 나온다. 누르면 구하는 곳으로 안내
   for (const [name, src] of Object.entries(itemSources())) {
@@ -3425,7 +3434,9 @@ function nearestInteractable() {
     if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
     { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 진짜 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
     eggs.targets(x, z, consider); // 숨은 이스터에그 (분수·고양이)
+    pets.targets(x, z, consider); // 펫 (쉼터·곁에 앉은 펫·집에서 기다리는 펫)
   } else if (D) {
+    pets.dunTarget(x, z, consider);
     const de = Math.hypot(x - D.exit.x, z - D.exit.z);
     if (de < 4.6) consider(de, { kind: 'exit', label: '↩ 밖으로 나가기' });
     if (D.stairs) { const d = Math.hypot(x - D.stairs.x, z - D.stairs.z); if (d < 3.6) consider(d - 1, { kind: 'stairs', label: D.stairs.open ? `⬇ ${run.floor + 1}층으로 내려가기` : `🔒 몬스터를 ${Math.max(0, D.needKills - run.kills)}마리 더 잡아요` }); }
@@ -3634,7 +3645,7 @@ function sleep() {
     if (atVilla) { const w = villa.wake; teleport('city', w.x, w.z, w.yaw); } else if (P.area === 'city') wakeAtHome();
     newDay();
     if (atVilla) { const pct = villaBonus(); if (buffVal('xp') < pct / 100) save.buffs.xp = { id: 'xp', name: `경험치 +${pct}%`, icon: '🏝️', val: pct / 100, until: nowT() + 0.5 }; banner(`☀️ ${save.day}일차`, `🏝️ 별장에서 푹 잤어요 · ⭐ 경험치 +${pct}% (반나절)`); }
-    else banner(`☀️ ${save.day}일차`, '❤️ ⚡ 회복');
+    else banner(`☀️ ${save.day}일차`, `${save.name ? `좋은 아침이에요, ${callName(save.name)}! · ` : ''}❤️ ⚡ 회복`);
     persist();
   });
 }
@@ -4585,7 +4596,7 @@ function hearts(f) { const h = heartsOf(f); return '♥'.repeat(h) + '♡'.repea
 function playerSummary() {
   const p = lp(); const h = hourNow();
   return {
-    day: save.day, time: `${timeName(h)} ${Math.floor(h)}시`, level: save.level, title: RANKS[save.rank].name, coins: save.coins,
+    ...(save.name ? { name: save.name } : {}), day: save.day, time: `${timeName(h)} ${Math.floor(h)}시`, level: save.level, title: RANKS[save.rank].name, coins: save.coins,
     stats: Object.fromEntries(Object.entries(STATS).map(([k, S]) => [S.name, save.stats[k].lv])),
     sword: swordName(), where: zoneAt(p.x, p.z), inventory: save.inventory,
     dungeons_cleared: Object.entries(save.dun).filter(([, v]) => v.cleared).map(([k]) => DUNGEONS[k].name),
@@ -4593,6 +4604,7 @@ function playerSummary() {
     main_quest: mainQuestInfo(),
     neighbor_requests: residents.list.filter((n) => save.npcs[n.id].quest).map((n) => `${n.name}: ${npcQuestText(save.npcs[n.id].quest)}`),
     today_story: save.story && !save.story.done ? save.story.title : null,
+    pet: pets?.summary() ?? null,
     treasure: treasure.summary(dialogNpc), // 보물 도감 진행도와 이 이웃이 아는 소문
   };
 }
@@ -4602,7 +4614,7 @@ function mainQuestInfo() {
   const place = !q.goal ? '' : q.goal.startsWith('gate:') ? DUNGEONS[q.goal.slice(5)].name : PLACES[q.goal]?.name ?? '';
   return { title: q.title, desc: q.desc, place };
 }
-// ================= v5.21 우정 보상 (js/bonds.js) =================
+// ================= v5.23 우정 보상 (js/bonds.js) =================
 // 하트 단계가 오를 때마다 보상이 열린다: ♥2 매일 선물·가게 할인, ♥3 특별 부탁, ♥4 전용 꾸미기, ♥5 우정 증표
 const npcOfMem = (mem) => residents?.list.find((r) => save.npcs[r.id] === mem) ?? null;
 const keeperPlace = (id) => Object.values(PLACES).find((p) => p.keeper === id)?.id ?? null;
@@ -4797,7 +4809,7 @@ function acceptOffer() {
   save.npcs[npc.id].quest = o;
   if (o.special) { save.npcs[npc.id].spDay = save.day; save.npcs[npc.id].spLast = o.tag; }
   sfx.quest();
-  toast(`${o.special ? '⭐ 특별 부탁을 맡았어요' : '📋 할 일에 추가했어요'}: ${npc.name} · ${npcQuestText(o)}`);
+  toast(`${o.special ? '⭐ 특별 부탁을 맡았어요' : `📋 ${sir()}할 일에 추가했어요`}: ${npc.name} · ${npcQuestText(o)}`);
   renderQuests(); renderDQuest(npc);
   persist();
   say('(플레이어가 부탁을 수락했다)', true, 'accept');
@@ -5621,6 +5633,7 @@ function drawMapShapes(g) {
   }
   // 던전 입구
   for (const gt of Object.values(GATES)) { g.fillStyle = '#e7c8ff'; circle(gt.x, gt.z, 3.1); g.fill(); g.fillStyle = '#7a2ad6'; circle(gt.x, gt.z, 2.6); g.fill(); g.fillStyle = '#12081e'; circle(gt.x, gt.z, 1.4); g.fill(); }
+  pets?.drawMap(g); // 꼬리별 쉼터
   g.lineCap = 'butt'; g.lineJoin = 'miter';
 }
 
@@ -5972,7 +5985,14 @@ $('saveSettingsBtn').addEventListener('click', () => {
   });
 });
 $('clearKeyBtn').addEventListener('click', () => { apiKey = ''; keyState = ''; keyNote = ''; $('keyInput').value = ''; store.del(KEY_KEY); renderBadge(); refreshShared(); });
-$('newGameBtn').addEventListener('click', () => { store.del(SAVE_KEY); store.del(OLD_SAVE_KEY); location.reload(); });
+$('newGameBtn').addEventListener('click', () => {
+  // 이름은 남기고 처음부터. 로그인 중이면 계정 기록보다 이 새 저장을 쓰게 표시해 둔다
+  const f = freshSave(); f.name = save.name; f.savedAt = Date.now();
+  reloading = true;
+  store.set(SAVE_KEY, JSON.stringify(f)); store.del(OLD_SAVE_KEY);
+  if (cloud.user) store.set(FORCE_KEY, cloud.user.id);
+  location.reload();
+});
 
 // ================= 하루의 하늘 =================
 // 게임 시계(0 = 아침 6시)를 하늘 색 시간표(0~1)로 옮긴다: 낮이 길고, 저녁 6시 반부터 노을, 8시 반이면 밤
@@ -6374,6 +6394,7 @@ function step(dt) {
   if (mapTimer > 0.1) { mapTimer = 0; drawMinimap(); if (panelOpen('mapPanel') && Math.floor(elapsed * 2) % 2 === 0) drawBigMap(); }
 
   eggs.update(dt, elapsed); // 숨은 이스터에그 (주민이 자리를 잡은 뒤에 돌아야 한다)
+  pets.update(dt, elapsed); // 펫
 
   saveTimer += dt;
   if (saveTimer > 8) { saveTimer = 0; persist(); }
@@ -6414,12 +6435,14 @@ function musicTick() {
   else music.scene(night ? 'wild_night' : 'meadow', { hold: 2500 });
 }
 
+let loopN = 0;
 function loop() {
   musicTick();
   timer.update();
   let dt = Math.min(0.05, timer.getDelta());
   if (hitStop > 0) { hitStop -= dt; dt *= 0.08; }
-  step(dt);
+  if (!gatePaused() || loopN < 3) step(dt); // 로그인 화면 뒤에서는 멈춰 있는다 (첫 장면만 그린다)
+  loopN += 1;
   if (hq) composer.render(); else renderer.render(scene, camera);
   wardTick(dt);
   pvTick(dt);
@@ -6429,12 +6452,26 @@ function loop() {
 // ================= 시작 =================
 buildWorld();
 // 숨은 이스터에그 (js/eggs.js). 필요한 것만 넘겨준다
+const quietNow = () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && $('help').classList.contains('hidden') && !$('settings').open && !$('loginDlg').open;
 const eggs = createEggs({
   scene, village, save, player, P, heightAt, SEA_Y, PLACES, GATES, sfx, makeLabel, glowTex, isTouch,
   toast, banner, burst, floatText, ringFx, addCoins, addItem, gainXp, persist, canAct, hourNow, sitPose,
   isNight: () => isNightNow(), diving: () => dive.on, residents: () => residents, city: () => city, colliders: () => colliders.city,
-  quiet: () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && $('help').classList.contains('hidden') && !$('settings').open && !$('loginDlg').open,
+  quiet: quietNow,
   refreshBook: () => { if (panelOpen('statPanel')) renderStats(); },
+  petsOwnCat: () => Boolean(pets?.ownsCat()), // 같이 살게 된 고양이 반디는 펫 쪽에서 돌본다
+});
+// 펫 키우기 (js/pets.js). 달맞이 공원의 꼬리별 쉼터, 따라다니는 펫, 🐾 펫 창
+pets = createPets({
+  scene, village, save, player, P, heightAt, SEA_Y, PLACES, sfx, makeLabel, isTouch, ICON, EDIBLE, DUNGEON_X, PANELS, eggs,
+  toast, banner, burst, floatText, ringFx, addCoins, addItem, persist, canAct, togglePanel, setPin,
+  isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city, quiet: quietNow,
+  monsters: () => monsters, training: () => Boolean(run.train), maxHp,
+  heal: (n) => { save.hp = Math.min(maxHp(), save.hp + n); },
+  petHit: (m, k) => damageMonster(m, Math.max(1, Math.round(atkPower() * k)), null, false, 0, { power: 0.5 }),
+  timeText: () => timeName(hourNow()),
+  hasKey: () => Boolean(apiKey) && keyState !== 'bad',
+  ai: { names: (q) => petNames({ apiKey, model, ...q }), diary: (q) => petDiary({ apiKey, model, ...q }) },
 });
 cityTall = colliders.city.filter((c) => c.h > 2.5);
 buildMapImage();
@@ -6465,86 +6502,233 @@ renderQuests();
 updateHud();
 checkQuestDone();
 window.addEventListener('beforeunload', persist);
-// 닉네임 로그인 + 클라우드 저장 (Back4App)
-async function pushCloud() {
-  if (!cloud.user || !cloudDirty) return;
+// ================= 첫 입장 로그인 + 클라우드 저장 (Back4App) =================
+// 이 기기 저장(SAVE_KEY)이 누구 것인지 OWNER_KEY에 적어 둔다. 없으면 로그인 없이 하던 기록이다.
+// 로그인하면 그 기록이 계정으로 이어지고, 다른 사람이 같은 기기에서 로그인하면 따로 보관해 섞이지 않게 한다.
+const OWNER_KEY = 'fv_save_owner';
+const SYNC_KEY = 'fv_sync_at'; // 마지막으로 서버와 맞춘 저장의 시각 ("아이디:savedAt")
+const FORCE_KEY = 'fv_force_local'; // 새 게임: 서버 기록보다 이 기기의 새 저장을 쓴다
+const PENDING_KEY = 'fv_sync_pending'; // 로그인은 했는데 기록 맞추기가 아직 안 끝났다
+const BACKUP_KEY = 'fv_save_backup'; // 고르지 않아 덮어쓰게 된 계정 기록을 한 벌 남겨 둔다
+const stashKey = (id) => `fv_save_stash_${id}`;
+const qs = new URLSearchParams(location.search);
+// 테스트하기 쉽게 localhost에서는 로그인 화면을 건너뛴다 (보려면 ?login=1)
+const gateOn = cloud.enabled && (!['localhost', '127.0.0.1'].includes(location.hostname) || qs.has('login'));
+let gateFree = !gateOn; // 로그인 없이 해도 되는 상태 (서버가 안 될 때 "이번만" 포함)
+const parseSave = (raw) => { try { const o = JSON.parse(raw); return o && o.v === 3 ? o : null; } catch { return null; } };
+const progressOf = (x) => (x?.level ?? 1) * 10000 + (x?.quest?.done?.length ?? x?.quest?.idx ?? 0) * 100 + (x?.day ?? 1);
+const hasProgress = (x) => Boolean(x) && (progressOf(x) > 10001 || (x.xp ?? 0) > 0 || (x.met?.length ?? 0) > 0 || x.registered === true);
+const recText = (x) => `Lv ${x.level ?? 1} · ${x.day ?? 1}일차 · ✨${x.coins ?? 0} · 미션 ${x.quest?.done?.length ?? x.quest?.idx ?? 0}개`;
+const syncedAt = (id) => { const [u, t] = (store.get(SYNC_KEY) ?? '').split(':'); return u === id ? Number(t) : null; };
+const markSynced = (id, at) => store.set(SYNC_KEY, `${id}:${at ?? 0}`);
+
+async function pushCloud(closing = false) {
+  if (!cloud.user || !cloudDirty || reloading || store.get(OWNER_KEY) !== cloud.user.id) return;
   cloudDirty = false;
-  try { await cloud.save(save); } catch (e) { console.warn('cloud save', e); cloudDirty = true; }
+  const at = save.savedAt;
+  try { await cloud.save(save, closing); markSynced(cloud.user.id, at); } catch (e) { console.warn('cloud save', e); cloudDirty = true; }
 }
-setInterval(pushCloud, 30000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); pushCloud(); } });
+// 무료 서버라 요청 수를 아낀다: 3분마다 + 화면을 떠날 때 + 로그아웃할 때
+setInterval(pushCloud, 180000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); pushCloud(true); } });
+window.addEventListener('pagehide', () => { persist(); pushCloud(true); });
+
+// ----- 로그인 창 (로그인 → 기록 고르기 → 이름) -----
+const lg = $('loginDlg');
+let lgMust = false; // 닫을 수 없는 상태 (첫 입장)
+function lgShow(step, must) {
+  lgMust = must;
+  for (const id of ['loginForm', 'lgPick', 'nameForm']) $(id).classList.toggle('hidden', id !== step);
+  lg.classList.toggle('gate', must);
+  if (!lg.open) lg.showModal();
+  autoCamLock();
+}
+function lgClose() { lgMust = false; if (lg.open) lg.close(); renderAccount(); }
+lg.addEventListener('cancel', (e) => { if (lgMust) e.preventDefault(); });
+function openLogin(must, msg = '') {
+  $('loginCancel').classList.toggle('hidden', must);
+  $('lgOffline').classList.add('hidden');
+  const keep = !store.get(OWNER_KEY) && hasProgress(save);
+  $('lgKeep').classList.toggle('hidden', !keep);
+  if (keep) setText('lgKeep', `💾 이 기기에서 하던 기록(${recText(save)})은 로그인하면 내 계정으로 그대로 이어져요.`);
+  const m = $('loginMsg'); m.classList.remove('ok'); m.textContent = msg;
+  lgShow('loginForm', must);
+  if (!isTouch) $('loginNick').focus();
+}
+// 두 기록 가운데 하나를 고르게 한다. 반환: 'a' | 'b'
+function askRecord({ title, hint, a, b }) {
+  return new Promise((done) => {
+    setText('lgPickTitle', title); setText('lgPickHint', hint);
+    for (const [id, o, v] of [['lgPickA', a, 'a'], ['lgPickB', b, 'b']]) {
+      const e = $(id);
+      e.replaceChildren(el('b', null, o.label), el('small', null, o.sub));
+      e.onclick = () => done(v);
+    }
+    lgShow('lgPick', true);
+  });
+}
+function openName(account) {
+  setText('nameTitle', account ? `☁️ ${cloud.user?.displayName ?? ''} 님의 계정` : '👋 뭐라고 부를까요?');
+  setText('nameHint', account ? '주민들이 부르는 이름을 바꿀 수 있어요. 기록은 이 계정에 저장되고 있어요.' : '주민들이 대화할 때, 미션 알림이 올 때 이 이름으로 불러 줘요. 별명도 좋아요.');
+  $('nameInput').value = save.name || cleanName(cloud.user?.displayName ?? '');
+  $('logoutBtn').classList.toggle('hidden', !account);
+  $('nameClose').classList.toggle('hidden', !account);
+  setText('nameOk', account ? '저장' : '시작하기');
+  $('nameMsg').textContent = '';
+  lgShow('nameForm', !account);
+  if (!isTouch) $('nameInput').select();
+}
+$('nameForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const n = cleanName($('nameInput').value);
+  if (!n) { $('nameMsg').textContent = '⚠️ 글자나 숫자로 1~8자를 적어 주세요.'; return; }
+  const first = !save.name; const changed = save.name !== n;
+  save.name = n; persist(); pushCloud();
+  lgClose();
+  if (first) banner(`🌙 어서 와요, ${callName(n)}!`, '이제 주민들이 이름을 불러 줄 거예요', 'quest');
+  else if (changed) toast(`이제 "${n}"(이)라고 불러 줄게요.`);
+});
+$('nameClose').addEventListener('click', lgClose);
+$('logoutBtn').addEventListener('click', async () => {
+  $('logoutBtn').disabled = true;
+  persist();
+  await pushCloud();
+  await cloud.signOut();
+  $('logoutBtn').disabled = false;
+  renderAccount();
+  refreshShared(); // 모두의 Claude 횟수는 로그인 계정·기기마다 따로 센다
+  if (gateOn) { gateFree = false; openLogin(true, '로그아웃했어요. 기록은 계정에 저장돼 있어요.'); $('loginMsg').classList.add('ok'); } else { lgClose(); toast('로그아웃했어요. 이제 이 기기에만 저장돼요.'); }
+});
+// 이름까지 다 정해졌는지 보고, 아니면 묻는다
+function settle() {
+  renderAccount();
+  if (gateOn && !save.name) { openName(false); return; }
+  lgClose();
+}
 function renderAccount() {
   const b = $('accountBtn');
   b.classList.toggle('hidden', !cloud.enabled);
   b.classList.toggle('in', Boolean(cloud.user));
   b.textContent = cloud.user ? '☁️' : '🔑';
+  b.title = cloud.user ? `${cloud.user.displayName} 님 · 이름 바꾸기·로그아웃` : '닉네임으로 로그인';
 }
-$('accountBtn').addEventListener('click', async () => {
-  if (cloud.user) {
+$('accountBtn').addEventListener('click', () => { if (cloud.user) openName(true); else openLogin(false); });
+
+// 로그인한 뒤: 이 기기 기록과 계정 기록을 맞춘다.
+// fresh: 방금 로그인 창에서 로그인했다 (false면 전부터 로그인돼 있던 기기)
+async function syncAccount(fresh) {
+  const u = cloud.user;
+  if (!u) return;
+  if (store.get(PENDING_KEY) === u.id) fresh = true; // 지난번에 맞추다 끊겼으면 처음부터 다시
+  let remote = null;
+  try { remote = await cloud.load(); } catch (e) { console.warn('cloud load', e); if (!e.network) throw e; u.offline = true; }
+  if (u.offline) return; // 서버에 못 닿으면 이 기기 기록으로 계속하고, 다음에 닿을 때 맞춘다
+  // 예전 마을(v2) 저장만 계정에 있으면 도시 저장으로 옮겨서 본다
+  if (remote?.v === 2) { remote = migrateV2(remote); remote.savedAt = 1; } else if (remote?.v !== 3) remote = null;
+  let owner = store.get(OWNER_KEY);
+  if (!owner && !fresh) { owner = u.id; store.set(OWNER_KEY, owner); } // 이번 판 전부터 로그인해 둔 기기: 이 기록은 이미 이 계정 것
+  // 이 기기에 있는 것 가운데 내 것(mine)과 주인 없는 것(guest)을 가린다
+  let mine = null; let guest = null; let guestStashed = false;
+  if (owner === u.id) mine = save;
+  else if (!owner) { if (hasProgress(save)) guest = save; } else store.set(stashKey(owner), JSON.stringify(save)); // 다른 사람 기록은 따로 보관
+  if (!mine) mine = parseSave(store.get(stashKey(u.id)));
+  if (!guest && fresh) { guest = parseSave(store.get(stashKey('guest'))); guestStashed = Boolean(guest); }
+  // 내 것끼리: 서버가 그대로면 이 기기가 최신, 이 기기가 그대로면 서버가 최신, 둘 다 바뀌었으면 더 많이 한 쪽
+  let pick = mine;
+  if (remote && mine) {
+    const base = syncedAt(u.id);
+    // 방금 로그인했으면(진행이 같을 때) 계정 기록을 믿는다: 로그아웃할 때 이미 올려 뒀고, 그 사이 다른 기기에서 했을 수 있다
+    const mineAt = mine === save ? (fresh ? 0 : loadedAt) : mine.savedAt ?? 0;
+    const remoteAt = remote.savedAt ?? 0;
+    let remoteWins;
+    if (store.get(FORCE_KEY) === u.id || remoteAt === base) remoteWins = false;
+    else if (base !== null && mineAt === base) remoteWins = true;
+    else remoteWins = progressOf(remote) > progressOf(mine) || (progressOf(remote) === progressOf(mine) && remoteAt > mineAt + 2000);
+    if (remoteWins) pick = remote;
+  } else if (remote) pick = remote;
+  store.del(FORCE_KEY);
+  if (!pick && !owner && !hasProgress(save)) pick = save; // 막 시작한 새 기기: 지금 것 그대로 계정에 올린다 (다시 열 필요 없음)
+  // 로그인 없이 하던 기록 이어받기
+  if (guest) {
+    const same = pick && progressOf(pick) === progressOf(guest) && pick.coins === guest.coins;
+    if (same) { if (!guestStashed) pick = guest; else { store.del(stashKey('guest')); guest = null; } } // 같은 기록이면 묻지 않는다
+    else if (!hasProgress(pick) && !guestStashed) pick = guest; // 계정이 비어 있으면 묻지 않고 그대로 잇는다
+    else {
+      const empty = !hasProgress(pick);
+      const ans = await askRecord({
+        title: empty ? '이 기기에 남은 기록이 있어요' : '어느 기록으로 이어 할까요?',
+        hint: empty ? '전에 로그인 없이 하던 기록이에요. 이 계정으로 이어 할까요?' : '이 기기에서 로그인 없이 하던 기록과 계정에 저장된 기록이 둘 다 있어요. 고르지 않은 쪽도 이 기기에 보관해 둬요.',
+        a: { label: '💾 이 기기에서 하던 기록', sub: recText(guest) },
+        b: empty ? { label: '🌱 새로 시작하기', sub: '남은 기록은 그대로 보관해 둬요' } : { label: `☁️ ${u.displayName} 계정의 기록`, sub: recText(pick) },
+      });
+      if (ans === 'a') {
+        if (hasProgress(remote)) store.set(BACKUP_KEY, JSON.stringify({ user: u.displayName, at: Date.now(), save: remote }));
+        pick = guest;
+      }
+    }
+    if (guest && guest === pick) { if (guestStashed) store.del(stashKey('guest')); } else if (guest && !guestStashed) store.set(stashKey('guest'), JSON.stringify(guest)); // 고르지 않은 기록은 보관
+  }
+  store.set(OWNER_KEY, u.id);
+  store.del(stashKey(u.id));
+  if (remote) markSynced(u.id, remote.savedAt ?? 0); // 이 서버 기록은 봤다. 다음부터는 이 기기 것이 최신
+  store.del(PENDING_KEY);
+  if (pick === save) { // 지금 하던 그대로 계정에 올린다
     persist();
     await pushCloud();
-    await cloud.signOut();
-    renderAccount();
-    refreshShared(); // 모두의 Claude 횟수는 로그인 계정·기기마다 따로 센다
-    toast('로그아웃했어요. 이제 이 기기에만 저장돼요.');
     return;
   }
-  $('loginMsg').textContent = '';
-  $('loginDlg').showModal();
-});
+  // 다른 기록(계정·보관해 둔 것·새 게임)으로 바꿔서 다시 연다
+  reloading = true;
+  if (pick) store.set(SAVE_KEY, JSON.stringify(pick)); else { store.del(SAVE_KEY); store.del(OLD_SAVE_KEY); }
+  if (lg.open) {
+    lgShow('loginForm', true);
+    const m = $('loginMsg'); m.classList.add('ok'); m.textContent = '☁️ 기록을 불러오는 중...';
+    $('signInBtn').disabled = true; $('signUpBtn').disabled = true;
+  } else toast('☁️ 계정에 저장된 기록을 불러오는 중...');
+  await new Promise(() => { setTimeout(() => location.reload(), 600); });
+}
 async function doLogin(isNew) {
   const nick = $('loginNick').value; const pw = $('loginPw').value;
   const msg = $('loginMsg');
-  msg.textContent = '잠깐만요...';
+  msg.classList.remove('ok'); msg.textContent = '잠깐만요...';
   $('signInBtn').disabled = true; $('signUpBtn').disabled = true;
   try {
     persist();
     if (isNew) await cloud.signUp(nick, pw); else await cloud.signIn(nick, pw);
+    store.set(PENDING_KEY, cloud.user.id);
+    refreshShared();
     $('loginPw').value = '';
-    $('loginDlg').close();
+    await syncAccount(true);
+    toast(`☁️ ${cloud.user.displayName} 님, 기록이 계정에 저장돼요!`);
+    settle();
   } catch (e) {
+    console.warn('login', e);
     msg.textContent = `⚠️ ${e.message}`;
+    if (e.network && lgMust) $('lgOffline').classList.remove('hidden');
+    if (cloud.user && !$('loginForm').classList.contains('hidden')) { /* 로그인은 됐는데 맞추다 실패: 이 기기 기록으로 계속 */ settle(); }
   } finally {
-    $('signInBtn').disabled = false; $('signUpBtn').disabled = false;
+    if (!reloading) { $('signInBtn').disabled = false; $('signUpBtn').disabled = false; }
   }
 }
 $('loginForm').addEventListener('submit', (e) => { e.preventDefault(); doLogin(false); });
 $('signUpBtn').addEventListener('click', () => { if ($('loginForm').reportValidity()) doLogin(true); });
-$('loginCancel').addEventListener('click', () => $('loginDlg').close());
-let cloudChecked = false;
-cloud.init(async (user) => {
-  renderAccount();
-  if (user) refreshShared();
-  if (cloudChecked && !user) return;
-  cloudChecked = true;
-  $('accountBtn').title = user ? '눌러서 로그아웃' : '닉네임으로 로그인';
-  if (!user) return;
-  try {
-    const remote = await cloud.load();
-    const score = (x) => (x.level ?? 1) * 10000 + (x.quest?.idx ?? 0) * 100 + (x.day ?? 1);
-    const remoteBetter = remote?.v === 3 && (score(remote) > score(save) || (score(remote) === score(save) && (remote.savedAt ?? 0) > (save.savedAt ?? 0) + 2000));
-    if (remoteBetter) {
-      reloading = true;
-      store.set(SAVE_KEY, JSON.stringify(remote));
-      toast('☁️ 클라우드 저장을 불러오는 중...');
-      setTimeout(() => location.reload(), 800);
-      return;
-    }
-    // 예전 마을 저장만 클라우드에 있고 이 기기는 막 시작한 상태일 때: 도시 저장으로 옮긴다
-    if (remote?.v === 2 && !save.migrated && save.level <= 1 && save.quest.idx === 0) {
-      const moved = migrateV2(remote); moved.savedAt = Date.now();
-      reloading = true;
-      store.set(SAVE_KEY, JSON.stringify(moved));
-      toast('☁️ 예전 마을 저장을 도시로 옮기는 중...');
-      setTimeout(() => location.reload(), 800);
-      return;
-    }
-    persist();
-    await pushCloud();
-    toast(`☁️ ${user.displayName} 님, 도시 생활이 클라우드에 저장돼요!`);
-  } catch (e) { console.error(e); toast('⚠️ 클라우드 저장을 불러오지 못했어요.'); }
-}).catch((e) => console.error('cloud init', e));
+$('loginCancel').addEventListener('click', lgClose);
+$('lgOffline').addEventListener('click', () => { gateFree = true; toast('이번에는 이 기기에만 저장해요. 다음에 들어올 때 다시 로그인해 주세요.'); settle(); });
+// 로그인 화면이 떠 있는 동안에는 게임 시간을 멈춘다
+const gatePaused = () => lgMust && lg.open;
+
 renderAccount();
+if (gateOn && !cloud.hasToken) openLogin(true);
+cloud.init().then(async (state) => {
+  renderAccount();
+  if (state === 'in' || state === 'offline') {
+    refreshShared();
+    try { await syncAccount(false); } catch (e) { console.error(e); toast('⚠️ 클라우드 저장을 불러오지 못했어요.'); }
+    if (state === 'offline') toast('🔌 서버에 닿지 않아요. 지금은 이 기기에 저장하고, 연결되면 계정에 올릴게요.');
+    else if (save.name) toast(`🌙 어서 와요, ${callName(save.name)}!`);
+    settle();
+  } else if (state === 'expired' && gateOn) openLogin(true, '⚠️ 로그인이 끝났어요. 다시 로그인해 주세요.');
+}).catch((e) => console.error('cloud init', e));
 $('loading').style.opacity = '0';
 setTimeout(() => $('loading').remove(), 600);
 if (save.migrated) { delete save.migrated; setTimeout(() => banner('🏙️ 마을이 도시로 자랐어요!', '레벨·가방·도구는 그대로, 지었던 건물은 재료로 돌려드렸어요'), 1200); persist(); }
@@ -6563,4 +6747,5 @@ window.__game = {
   errors: [], renderer,
 };
 window.__game.eggs = eggs;
+window.__game.pets = pets;
 loop();

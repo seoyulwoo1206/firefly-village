@@ -2,8 +2,9 @@
 // 사용자가 자기 키를 넣으면 그 키로, 없으면 "모두의 Claude" 중계 서버(ai-config.js)로 부른다.
 // 둘 다 없거나 막히면 mock* 함수가 대신 답한다(체험 모드).
 import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.10';
-import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.21';
-import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.21';
+import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.23';
+import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.23';
+import { hail } from './names.js?v=5.23';
 
 const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
 도시에는 시청, 도토리 은행, 모험가 길드, 부엉이 도서관, 우체국, 튼튼 체육관, 검바람 도장, 쿵쿵 대장간, 옷가게 "실과 바늘", 달그락 식당, 포리 빵집, 토토 상회가 있고, 남쪽엔 달맞이 공원과 연못, 서쪽엔 속삭임 숲과 새벽 농장, 동쪽엔 돌무지 언덕, 남쪽 끝엔 모래톱 해변과 등대가 있다.
@@ -25,7 +26,8 @@ const NPC_SYSTEM = `${WORLD}
 ${GUIDE}
 
 너는 이 도시 주민 한 명을 연기한다. 아래 [이웃 정보]의 성격과 말투를 지켜.
-- line: 플레이어에게 하는 대사. 쉬운 한국어로 1~2문장, 보통 50자 이내. 친구한테 말하듯 개성 있게. 플레이어가 한 말에 바로 반응해. 플레이어가 무언가를 묻거나 원하면 돌려 말하지 말고 첫 문장에서 바로 답을 줘(이때는 90자까지 괜찮아). 가끔 플레이어의 칭호·능력치·가진 물건·지금 시각을 언급해.
+- line: 플레이어에게 하는 대사. 쉬운 한국어로 1~2문장, 보통 50자 이내. 친구한테 말하듯 개성 있게. 플레이어가 한 말에 바로 반응해. 플레이어가 무언가를 묻거나 원하면 돌려 말하지 말고 첫 문장에서 바로 답을 줘(이때는 90자까지 괜찮아). 가끔 플레이어의 칭호·능력치·가진 물건·지금 시각을 언급해. [플레이어 상황]에 pet(데리고 다니는 펫)이 있으면 가끔 그 펫에게 말을 걸거나 귀여워해 줘.
+- 이름 부르기: [플레이어 상황]에 name이 있으면 그게 플레이어의 이름이야. 처음 인사할 때, 고마울 때, 부탁할 때처럼 자연스러운 순간에 네 말투에 맞게 이름을 불러 줘(반말이면 "민준아"·"서아야", 높임말이면 "민준 님"·"민준 씨"). 두세 번에 한 번쯤이면 충분하고, 한 대사에 한 번만. name이 없으면 이름을 지어내지 말고 부르지 마.
 - [플레이어가 원하는 것]이 있으면 그것부터 들어줘:
   · "부탁 받기": 진행 중인 부탁이 없으면 반드시 quest.active true로 부탁을 하나 줘. 이미 있으면 그 부탁이 뭔지 다시 알려주고 어떻게 하면 되는지 알려줘.
   · "길 묻기": [도시 안내]로 어디에 있는지, 어떻게 구하는지 정확히 답하고 guide_to에 그곳 이름을 넣어.
@@ -208,6 +210,7 @@ const STORY_SYSTEM = `${WORLD}
 - count는 그 일의 횟수·개수. 목록의 최소~최대 안에서, 부담 없게 작은 쪽으로.
 - text는 플레이어에게 보이는 그 걸음의 할 일. 22자 이내의 쉬운 한국어로, 무엇을 몇 번 하는지 objective·count와 똑같이 맞춰(예: "밤에 반딧불 3마리 모으기").
 - title은 12자 이내. intro는 누가 무슨 일로 도움을 청하는지 1문장(45자 이내). outro는 다 끝냈을 때의 훈훈한 마무리 1문장(45자 이내).
+- [플레이어]에 name이 있으면 intro나 outro 중 한 곳에서 그 이름을 한 번 불러 줘(예: "민준 님 덕분에 …"). 없으면 이름을 지어내지 마.
 - [최근 이야기]와 겹치지 않는 새 소재로. 플레이어 레벨에 맞게, 목록에 없는 일은 시키지 마.`;
 
 const STORY_SCHEMA = S({
@@ -254,6 +257,31 @@ export async function checkKey({ apiKey, model }) {
   }
 }
 
+// ---------- 펫: 이름 추천 · 펫 일기 (js/pets.js) ----------
+// 둘 다 키가 있을 때만, 플레이어가 단추를 눌렀을 때만 부른다. 일기는 펫마다 하루 한 번.
+const PET_NAME_SYSTEM = `${WORLD}
+
+너는 이 도시의 동물 쉼터 "꼬리별 쉼터"에서 이름 짓기를 돕는다. 플레이어가 입양할 동물에게 어울리는 이름을 지어 준다.
+- names: 정확히 6개. 각각 한글 2~4자의 귀엽고 부르기 쉬운 이름(먹을거리, 자연, 소리, 생김새에서 따온 이름). 여섯 개의 느낌이 서로 다르게.
+- 기존 게임·만화·유명 캐릭터의 이름은 쓰지 않는다.`;
+const PET_NAME_SCHEMA = S({ names: { type: 'array', items: { type: 'string' } } });
+export async function petNames({ apiKey, model, kind, trait }) {
+  const r = await callClaude({ apiKey, model, system: PET_NAME_SYSTEM, schema: PET_NAME_SCHEMA, userText: `동물: ${kind} (${trait})` });
+  return Array.isArray(r.names) ? r.names.map((n) => String(n)) : [];
+}
+
+const PET_DIARY_SYSTEM = `${WORLD}
+
+너는 플레이어가 키우는 펫이다. [오늘 있었던 일]만 가지고, 펫의 눈으로 본 오늘의 일기를 쓴다.
+- diary: 쉬운 한국어 반말 일기체로 2~3문장, 110자 이내. 그 동물다운 엉뚱한 생각을 한 가지 넣어. 플레이어는 "내 짝꿍"이라고 불러.
+- [오늘 있었던 일]에 없는 일은 지어내지 마. 배고프면(hungry) 밥 이야기를, 하트(hearts, 1~5)가 낮으면 아직 서먹한 마음을, 높으면 애정을 담아.
+- 무섭거나 슬프게 끝내지 말고, 내일을 기대하는 한마디로 마무리해.`;
+const PET_DIARY_SCHEMA = S({ diary: { type: 'string' } });
+export async function petDiary({ apiKey, model, pet, today }) {
+  const r = await callClaude({ apiKey, model, system: PET_DIARY_SYSTEM, schema: PET_DIARY_SCHEMA, userText: `[펫]\n${JSON.stringify(pet)}\n\n[오늘 있었던 일]\n${JSON.stringify(today)}` });
+  return String(r.diary ?? '');
+}
+
 // ---------- 체험 모드 ----------
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -284,17 +312,19 @@ function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, 
   const fetch = q && (q.kind ?? 'fetch') === 'fetch';
   const have = fetch ? (player.inventory[q.item] ?? 0) : 0;
   const lines = npc.lines?.length ? npc.lines : ['안녕하세요! 오늘도 좋은 하루예요.', '도시 생활은 좀 익숙해졌어요?', '요즘 던전 이야기가 자자해요.'];
+  // 이름을 넣어 뒀으면 인사·고마움 같은 대사 앞에서 불러 준다
+  const named = (line, chance = 1) => (player.name && Math.random() < chance ? hail(player.name, line) : line);
   const out = (line, extra = {}) => ({ line, choices: q ? [fetch ? '어디서 구해요?' : '어떻게 하면 돼요?', '조언 좀 해 줘요', '또 올게요!'] : ['도와줄 거 있어요?', '조언 좀 해 줘요', '또 올게요!'], friendship_delta: 0, quest: NO_QUEST, complete_quest: false, gift: { item: '', qty: 0 }, guide_to: '', ...extra });
   const src = (item) => ITEM_SOURCE[item];
   const go = (name) => (places.includes(name) ? name : '');
   const how = () => (fetch ? `${q.item}은(는) ${src(q.item)?.how ?? '여기저기서 구할 수 있어'}.` : q.kind === 'deliver' ? '받을 이웃한테 가서 말을 걸면 돼. 할 일 목록을 누르면 길을 알려 줘.' : q.kind === 'find' ? '그 근처에 반짝이는 빛 기둥이 보일 거야. 할 일 목록을 누르면 길을 알려 줘.' : '할 일 목록을 누르면 어디서 하는지 알려 줘. 다 하면 나한테 와!');
 
-  if (intent === 'handin') return out(pick(['우와, 정말 해냈구나! 고마워, 이거 받아.', '딱 필요했던 거야. 정말 고마워!', '역시 믿고 맡길 만하네. 고마워!']), { friendship_delta: 1, choices: ['천만에요!', '또 부탁해요', '또 올게요!'] });
-  if (intent === 'delivered') return out(pick(['어머, 이걸 나한테? 전해 줘서 고마워!', '기다리던 거야! 먼 길 와 줘서 고마워.', '오, 고마워! 보낸 사람한테도 안부 전해 줘.']), { friendship_delta: 1, choices: ['천만에요!', '도와줄 거 있어요?', '또 올게요!'] });
-  if (intent === 'accept' && q) return out(`고마워! ${how()}`, { friendship_delta: 1, guide_to: fetch ? go(src(q.item)?.go) : '', choices: ['금방 다녀올게요', '조언 좀 해 줘요', '또 올게요!'] });
+  if (intent === 'handin') return out(named(pick(['우와, 정말 해냈구나! 고마워, 이거 받아.', '딱 필요했던 거야. 정말 고마워!', '역시 믿고 맡길 만하네. 고마워!'])), { friendship_delta: 1, choices: ['천만에요!', '또 부탁해요', '또 올게요!'] });
+  if (intent === 'delivered') return out(named(pick(['어머, 이걸 나한테? 전해 줘서 고마워!', '기다리던 거야! 먼 길 와 줘서 고마워.', '오, 고마워! 보낸 사람한테도 안부 전해 줘.'])), { friendship_delta: 1, choices: ['천만에요!', '도와줄 거 있어요?', '또 올게요!'] });
+  if (intent === 'accept' && q) return out(named(`고마워! ${how()}`, 0.6), { friendship_delta: 1, guide_to: fetch ? go(src(q.item)?.go) : '', choices: ['금방 다녀올게요', '조언 좀 해 줘요', '또 올게요!'] });
   if (q && q.ready && (message.startsWith('(') || /부탁|가져|여기|모았|구했|했어|찾았/.test(message))) return out(fetch ? `오! ${q.item} 다 구해 왔구나? 얼른 보여 줘!` : '오! 벌써 다 하고 온 거야? 얼른 얘기해 줘!', { choices: ['조언 좀 해 줘요', '또 올게요!'] });
   if (intent === 'decline') return out(pick(['괜찮아, 바쁠 때도 있지. 다음에 부탁할게!', '그래그래, 마음 쓰지 마!']));
-  // v5.21 친한 친구에게만 하는 특별 부탁 (무엇을 시킬지는 게임이 정해서 ctx.special로 준다)
+  // v5.23 친한 친구에게만 하는 특별 부탁 (무엇을 시킬지는 게임이 정해서 ctx.special로 준다)
   if (intent === 'special' && ctx.special) return out(pick([`너니까 믿고 부탁하는 건데... ${ctx.special}, 해 줄 수 있을까? 답례는 톡톡히 할게!`, `이건 아무한테나 못 맡기는 일이야. ${ctx.special}! 너라면 할 수 있지?`, `마침 너를 기다렸어. ${ctx.special}, 부탁해도 될까? 특별한 답례를 준비해 뒀어.`]), { choices: [] });
   // 친구가 되면 그날 처음 만났을 때 선물을 준다
   if (ctx.gave && message.startsWith('(')) return out(pick([`왔구나! 자, 오늘은 ${ctx.gave} 챙겨 뒀어. 받아!`, `마침 잘 왔어. ${ctx.gave}, 너 주려고 남겨 뒀지!`, `우리 사이에 이 정도는 해야지. ${ctx.gave} 가져가!`]), { friendship_delta: 1 });
@@ -316,7 +346,7 @@ function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, 
     };
     // 가져오기만 시키지 않고 전해 주기·찾아 주기·해 보기를 섞는다. made: 게임이 바로 쓸 수 있는 모양
     const o = mockOffer(npc, ctx, fetchQuest);
-    return out(o.line, { quest: { active: true, made: true, ...o.quest }, choices: [] });
+    return out(named(o.line, 0.5), { quest: { active: true, made: true, ...o.quest }, choices: [] });
   }
   // 길이나 물건을 묻는다
   const item = Object.keys(ITEM_SOURCE).find((k) => message.includes(k));
@@ -344,7 +374,7 @@ function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, 
   const place = findPlace(message, places);
   if (place && message.length <= 14) return out(`${place} 말이지? 파란 빛기둥으로 알려줄게!`, { guide_to: place });
   if (rumor && Math.random() < 0.25) return out(`${pick(['그러고 보니 소문 하나 들었어.', '아 참, 이런 얘기 들었어?', '이건 비밀인데…'])} ${rumor}`, { friendship_delta: 1, choices: ['보물 소문 더 없어요?', '조언 좀 해 줘요', '또 올게요!'] });
-  return out(pick(lines), { friendship_delta: 1 });
+  return out(named(pick(lines), message.startsWith('(') ? 0.65 : 0.3), { friendship_delta: 1 });
 }
 
 // 체험 모드 설계도: 부품을 짧게 적는 도우미

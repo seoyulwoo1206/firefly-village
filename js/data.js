@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.21';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.23';
 
 // ================= 주민 =================
 // sched: [시각, 종류, 대상, 동작]  종류: home | work | spot | loop
@@ -242,7 +242,7 @@ export const WEARS = [
   { id: 'cape_navy', slot: 'back', kind: 'cape', color: '#2a2f6a', name: '남색 망토', icon: '🦸', price: 70 },
   { id: 'bear', slot: 'back', kind: 'bear', name: '곰돌이 가방', icon: '🧸', price: 50 },
   { id: 'wings', slot: 'back', kind: 'wings', name: '반딧불 날개', icon: '🧚', price: 150 },
-  // v5.21 단짝(♥4)이 된 주민만 주는 전용 꾸미기. bond: 주는 주민
+  // v5.23 단짝(♥4)이 된 주민만 주는 전용 꾸미기. bond: 주는 주민
   ...[
     ['pori', 'hat', 'beanie', '#f6e6c8', '포리의 털실 모자', '🧶'], ['ben', 'hat', 'cap', '#8a5a2b', '목수 벤의 작업 모자', '🧢'], ['lumi', 'back', 'wings', '#d9b8ff', '루미의 보랏빛 날개', '🧚'],
     ['toto', 'neck', 'bow', '#e8b93a', '상인의 금빛 나비넥타이', '🎀'], ['momo', 'neck', 'sash', '#ffd23f', '명예 시민 어깨띠', '🎗️'], ['daram', 'neck', 'lamp', '#ffb02e', '황금 도토리 목걸이', '🌰'],

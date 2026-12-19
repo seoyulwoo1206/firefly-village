@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three.mjs';
 import { makeTree, makeRock, makeBush, mat, box } from '../models.js?v=4.10';
 import { mergeStatic } from '../merge.js';
-import { rollFloor, rollWeapon, rollUse } from './items.js?v=3';
+import { rollFloor, rollWeapon, rollUse } from './items.js?v=5';
 
 export const ISLE_R = 190; // 땅 끝 (바다는 더 바깥)
 export const MAP_HALF = 225;

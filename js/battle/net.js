@@ -3,7 +3,7 @@
 import { joinRoom } from '../../vendor/trystero.mjs';
 
 // 무기·규칙이 바뀌면 숫자를 올려서 옛 화면을 띄운 사람과 섞이지 않게 한다
-const APP_ID = 'seoyulwoo1206.firefly-village.battle.v2';
+const APP_ID = 'seoyulwoo1206.firefly-village.battle.v3';
 const params = new URLSearchParams(location.search);
 const LOCAL = params.get('net') === 'local';
 const RELAY = params.get('relay'); // 테스트용 릴레이 주소

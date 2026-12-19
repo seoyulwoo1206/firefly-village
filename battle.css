@@ -263,3 +263,85 @@ body.is-touch .mouse-hint { display: none; }
 .pick-bubble { touch-action: none; }
 #hud button { touch-action: manipulation; }
 #hud .t-btn, #hud .sk button { touch-action: none; }
+
+/* v5 대개편: 경험치·능력 카드·막기 게이지·보스 체력·혼자 연습 */
+.solo { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 12px; padding: 11px 16px; font-size: 1.02rem; background: #6c8cff; box-shadow: 0 3px 0 #4460c8; color: #fff; }
+.solo small { font-weight: 600; opacity: .85; font-size: .8rem; }
+.seg.mini { display: inline-grid; grid-template-columns: repeat(3, auto); gap: 4px; margin: 0 0 0 auto; }
+.seg.mini button { padding: 3px 9px; font-size: .8rem; }
+.bot-row { flex-wrap: wrap; }
+.xp { display: flex; align-items: center; gap: 6px; }
+.xp b { font-size: .74rem; font-weight: 900; color: #e3d9ff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.xp span { position: relative; flex: 1; height: 7px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, .5); border: 1px solid rgba(255, 255, 255, .4); }
+.xp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8f6bff, #d9c8ff); transition: width .25s; }
+.perk-row { position: absolute; left: 14px; bottom: 84px; width: min(260px, 42vw); display: flex; flex-wrap: wrap; gap: 3px; }
+.perk-chip { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-size: .86rem; background: rgba(20, 16, 34, .72); border: 2px solid var(--pc, #fff); }
+.perk-chip b { position: absolute; right: -3px; bottom: -4px; min-width: 12px; padding: 0 2px; border-radius: 6px; font-size: .56rem; line-height: 12px; text-align: center; background: var(--pc, #fff); color: #1a1626; }
+.perk-chip.used { opacity: .4; filter: grayscale(1); }
+.perk-pick { display: grid; justify-items: center; gap: 6px; pointer-events: auto; }
+.perk-head { margin: 0; font-size: 1rem; font-weight: 900; color: #ffe68a; text-shadow: 0 2px 6px #000; white-space: nowrap; }
+.perk-cards { display: flex; gap: 8px; }
+.perk-card { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; width: min(196px, 30vw); padding: 8px 8px 9px; border-radius: 14px; background: rgba(20, 16, 34, .86); border: 2px solid var(--pc, #fff); border-bottom-width: 5px; box-shadow: 0 0 16px color-mix(in srgb, var(--pc, #fff) 55%, transparent); color: #fff; text-align: center; animation: perkin .3s cubic-bezier(.2, 1.5, .4, 1) both; touch-action: none; }
+.perk-card:nth-child(2) { animation-delay: .06s; } .perk-card:nth-child(3) { animation-delay: .12s; }
+@keyframes perkin { from { opacity: 0; transform: translateY(-14px) scale(.85); } }
+.perk-card .top { display: flex; align-items: center; gap: 6px; }
+.perk-card .ic { font-size: 1.5rem; line-height: 1.1; }
+.perk-card kbd { min-width: 20px; padding: 1px 5px; border-radius: 6px; background: var(--pc, #fff); color: #1a1626; font: 900 .74rem/1.3 inherit; }
+.perk-card b { font-size: .9rem; white-space: nowrap; }
+.perk-card small { font-size: .7rem; line-height: 1.25; opacity: .9; font-weight: 500; }
+.perk-card .dots { font-style: normal; font-size: .5rem; letter-spacing: 2px; color: var(--pc, #fff); }
+body.is-touch .perk-card kbd { display: none; }
+.stance { position: fixed; left: 50%; top: calc(50% + 46px); width: 84px; height: 7px; margin-left: -42px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, .5); border: 1px solid rgba(255, 255, 255, .5); pointer-events: none; }
+.stance i { position: absolute; inset: 0 auto 0 0; background: #7fd6ff; }
+.stance.on { border-color: #dff4ff; box-shadow: 0 0 10px rgba(127, 214, 255, .8); }
+.stance.low i { background: #ff7a6a; }
+.boss-bar { display: grid; justify-items: center; gap: 3px; width: min(380px, 64vw); }
+.boss-bar b { font-size: .9rem; font-weight: 900; color: #ffd76a; text-shadow: 0 2px 5px #000; }
+.boss-bar span { position: relative; width: 100%; height: 12px; border-radius: 6px; overflow: hidden; background: rgba(0, 0, 0, .55); border: 2px solid rgba(255, 215, 106, .8); }
+.boss-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #b06aff, #ff6a8a); transition: width .2s; }
+.boss-bar.rage span { border-color: #ff5a5f; animation: bossrage .6s ease-in-out infinite; }
+@keyframes bossrage { 50% { box-shadow: 0 0 12px #ff5a5f; } }
+.vic { grid-template-rows: auto auto auto 1fr auto auto auto; }
+.vic-perks { grid-row: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 0; }
+.vic-perks .perk-chip { width: 30px; height: 30px; font-size: 1.05rem; }
+.vic .big { grid-row: 7; }
+.t-btn.guard { right: 164px; bottom: 84px; width: 50px; height: 50px; font-size: 1.2rem; background: rgba(90, 170, 255, .35); }
+.t-btn.guard.on { background: rgba(127, 214, 255, .75); border-color: #fff; }
+body.is-touch .t-btn.guard { right: 164px; bottom: 84px; }
+#hud.ended .perk-pick, #hud.ended .boss-bar, #hud.dead .perk-pick, #hud.dead .stance { display: none !important; }
+@media (max-height: 500px) {
+  body.is-touch .t-btn.guard { right: 218px; bottom: 72px; width: 46px; height: 46px; }
+  body.is-touch .perk-card { padding: 5px 6px 6px; width: min(150px, 24vw); }
+  body.is-touch .perk-card .ic { font-size: 1.15rem; }
+  body.is-touch .perk-head { font-size: .86rem; }
+  body.is-touch .stance { top: calc(50% + 38px); }
+}
+@media (max-width: 520px) {
+  body.is-touch .t-btn.guard { right: 18px; bottom: 240px; }
+  body.is-touch .perk-cards { gap: 5px; }
+  body.is-touch .perk-card { width: 31vw; padding: 6px 4px 7px; }
+  body.is-touch .perk-card b { font-size: .8rem; }
+  body.is-touch .perk-head { font-size: .88rem; }
+}
+.howto { margin: 8px 0 2px; font-size: .84rem; text-align: left; }
+.howto summary { cursor: pointer; font-weight: 800; color: #6a52c8; width: fit-content; margin: 0 auto; }
+.howto ul { margin: 8px 0 4px; padding: 10px 12px 10px 14px; list-style: none; display: grid; gap: 5px; background: #fff7e6; border-radius: 12px; border: 2px solid var(--line); }
+.howto kbd { padding: 0 5px; border-radius: 5px; background: #2a2438; color: #fff; font: 800 .74rem/1.4 inherit; }
+/* 폰: 능력 카드를 고르는 동안은 보스 체력·알림을 잠깐 감춰서, 카드가 아래쪽 단추까지 밀려 내려가지 않게 한다. 고른 능력은 지도 아래에 모인다 */
+body.is-touch #hud.picking .boss-bar, body.is-touch #hud.picking .announce, body.is-touch #hud.picking .center-msg { display: none !important; }
+body.is-touch .perk-row { left: auto; bottom: auto; right: 10px; top: 120px; width: 104px; gap: 2px; justify-content: flex-end; }
+body.is-touch .perk-chip { width: 19px; height: 19px; font-size: .68rem; border-width: 1px; border-radius: 6px; }
+body.is-touch .toast { top: 108px; }
+body.is-touch .boss-bar { width: min(300px, 40vw); }
+body.is-touch .perk-card small { font-size: .66rem; }
+@media (max-height: 500px) {
+  body.is-touch .stance { top: calc(50% + 72px); }
+  body.is-touch .perk-card b { font-size: .8rem; }
+}
+#hud.ended .perk-row { display: none !important; }
+@media (max-width: 520px) {
+  body.is-touch .perk-row { top: 102px; right: 8px; width: 88px; }
+  body.is-touch .feed { top: 104px; }
+  body.is-touch .toast { top: 170px; }
+  body.is-touch .boss-bar { width: 70vw; }
+}

@@ -39,16 +39,18 @@ export const SKILL_SHOTS = {
   javelin: { base: 'spear', mul: 2.0, speed: 46, life: 0.95, rad: 1.1, k: 1.7, pierce: true, kind: 'pierce' },
   lance: { base: 'frost', mul: 1.7, speed: 42, life: 0.85, rad: 1.1, k: 0.8, chill: 2.6, pierce: true, kind: 'pierce' },
 };
+// 몬스터가 쏘는 것 (공격력이 정해져 있다)
+export const MOB_SHOTS = { orb: { dmg: 11, speed: 17, life: 2.4, rad: 0.95, kind: 'shot' } };
 export const WEAPON_IDS = Object.keys(WEAPONS).filter((k) => k !== 'fist');
 // 던지는 폭탄 (소모품이지만 날아가는 건 무기처럼 다룬다)
 export const BOMB = { icon: '💣', name: '통통 폭탄', dmg: 46, speed: 17, splash: 4.8, kind: 'lob' };
-export const shotSpec = (w) => (w === 'bomb' ? BOMB : SKILL_SHOTS[w] ?? (WEAPONS[w]?.kind === 'shot' ? WEAPONS[w] : null));
+export const shotSpec = (w) => (w === 'bomb' ? BOMB : SKILL_SHOTS[w] ?? MOB_SHOTS[w] ?? (WEAPONS[w]?.kind === 'shot' ? WEAPONS[w] : null));
 
 export const USES = {
-  bandage: { icon: '🩹', name: '붕대', heal: 25, cap: 100, time: 1.3, max: 8, tip: '체력 +25 (빨리 감아요)' },
-  potion: { icon: '🧪', name: '회복 물약', heal: 50, cap: 100, time: 2.0, max: 3, tip: '체력 +50' },
+  bandage: { icon: '🩹', name: '붕대', heal: 25, time: 1.3, max: 8, tip: '체력 +25 (빨리 감아요)' },
+  potion: { icon: '🧪', name: '회복 물약', heal: 50, time: 2.0, max: 3, tip: '체력 +50' },
   shield: { icon: '🛡️', name: '방패 물약', shield: 50, time: 2.0, max: 3, tip: '보호막 +50' },
-  bomb: { icon: '💣', name: '통통 폭탄', throw: true, time: 0, max: 4, tip: '던지면 터져요 (G)' },
+  bomb: { icon: '💣', name: '통통 폭탄', throw: true, time: 0, max: 4, tip: '던지면 터져요 · 막기를 깨요 (G)' },
 };
 export const USE_ORDER = ['bandage', 'potion', 'shield', 'bomb'];
 export const newUses = () => ({ bandage: 0, potion: 0, shield: 0, bomb: 0 });

@@ -5,7 +5,7 @@
   <script src="lock.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>별똥섬 대난투 · 반딧불 시</title>
-  <link rel="stylesheet" href="battle.css?v=6">
+  <link rel="stylesheet" href="battle.css?v=7">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -21,8 +21,17 @@
         <a class="back" href="./">← 반딧불 시로</a>
         <h1>☄️ 별똥섬 대난투</h1>
         <p class="sub">열기구에서 뛰어내려 무기를 줍고, 줄어드는 안개를 피해 마지막까지 살아남기!</p>
-        <p class="news">✨ 조작이 좋아졌어요 · 누른 키는 놓치지 않고 바로 · 마우스만 움직여도 둘러보기 · 무기 7종마다 Q·R 스킬</p>
+        <p class="news">🔥 대개편! 판 안에서 레벨업하고 능력 고르기 · 야생 몬스터와 분화구 보스 · 막기와 쳐내기 · 공중 내려찍기 · 봇 난이도</p>
       </header>
+      <details class="howto"><summary>📖 새로 바뀐 싸움법 보기</summary><ul>
+        <li>⬆️ <b>레벨업</b> 몬스터·상자·처치로 경험치를 모으면 능력 카드 3장 중 하나를 골라요 (PC는 <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd>, 폰은 카드를 눌러요).</li>
+        <li>🛡️ <b>막기</b> 우클릭이나 <kbd>X</kbd>를 누르고 있으면 앞에서 오는 공격을 막아요. 맞기 직전에 딱 올리면 <b>쳐내기</b>! 상대가 비틀거리고 내 다음 공격이 세져요.</li>
+        <li>🔨 <b>막기 깨기</b> 망치·내려찍기·폭탄은 막기를 깨뜨려요.</li>
+        <li>⬇️ <b>내려찍기</b> 뛰어올라 공중에서 공격하면 주변을 내리쳐요.</li>
+        <li>🌀 <b>구르기 베기</b> 구른 직후(<kbd>V</kbd>)의 공격은 더 세요. 등 뒤에서 쳐도 더 아파요.</li>
+        <li>👾 <b>몬스터</b> 슬라임·도깨비불·바위 골렘을 잡으면 경험치와 물건이 나와요. 바닥의 붉은 원은 곧 맞는 자리!</li>
+        <li>☄️ <b>별똥 골렘</b> 섬 한가운데 분화구의 보스를 쓰러뜨리면 전설 무기가 나와요.</li>
+      </ul></details>
       <label class="name-row">내 이름 <input id="nameInput" maxlength="10" autocomplete="off" spellcheck="false"></label>
       <div class="lobby-grid">
         <div class="box">
@@ -42,6 +51,7 @@
           <p id="lobbyMsg" class="msg"></p>
         </div>
       </div>
+      <button id="soloBtn" type="button" class="solo">🤖 혼자 연습하기 <small>봇 7명과 바로 시작</small></button>
       <p id="myStats" class="stats"></p>
     </div>
   </section>
@@ -56,7 +66,8 @@
       <div class="code-big" id="codeBox"><small>방 코드</small><b id="roomCode">-----</b><button id="copyBtn" type="button" class="ghost">복사</button></div>
       <h2>👥 참가자 <small id="roomCount"></small></h2>
       <ul id="peopleList" class="people"></ul>
-      <div id="botRow" class="bot-row hidden">🤖 연습 봇 <button id="botMinus" type="button" class="ghost">−</button><b id="botCount">0</b><button id="botPlus" type="button" class="ghost">+</button></div>
+      <div id="botRow" class="bot-row hidden">🤖 연습 봇 <button id="botMinus" type="button" class="ghost">−</button><b id="botCount">0</b><button id="botPlus" type="button" class="ghost">+</button>
+        <span class="seg mini" id="diffSeg" title="봇 난이도"><button type="button" data-v="0">쉬움</button><button type="button" data-v="1" class="on">보통</button><button type="button" data-v="2">어려움</button></span></div>
       <p id="roomMsg" class="msg"></p>
       <div class="room-actions">
         <button id="leaveBtn" type="button" class="ghost">나가기</button>
@@ -74,7 +85,9 @@
     </div>
     <div id="feed" class="feed"></div>
     <div class="map-box" id="mapBox" title="큰 지도 (M)"><canvas id="minimap" width="220" height="220"></canvas></div>
+    <div id="perkRow" class="perk-row"></div>
     <div id="bars" class="bars">
+      <div class="xp" title="경험치: 처치·몬스터·상자로 모아요"><b id="lvText">Lv.1</b><span><i id="xpFill"></i></span></div>
       <div class="bar sh"><i id="shFill"></i><span id="shText">0</span></div>
       <div class="bar hp"><i id="hpFill"></i><span id="hpText">100</span></div>
     </div>
@@ -85,8 +98,9 @@
       <div class="sk sk1"><button id="skBtn1" type="button"><span class="ic"></span><i class="cdv"></i><em></em><small>R</small></button><b id="skName1"></b></div>
     </div>
     <!-- 알림은 위쪽 묶음·아래쪽 묶음에 차곡차곡 쌓여서 서로 겹치지 않는다 -->
-    <div class="notices top"><div id="announce" class="announce hidden"></div><div id="center" class="center-msg hidden"></div></div>
+    <div class="notices top"><div id="bossBar" class="boss-bar hidden"><b>☄️ 별똥 골렘</b><span><i id="bossFill"></i></span></div><div id="announce" class="announce hidden"></div><div id="center" class="center-msg hidden"></div><div id="perkPick" class="perk-pick hidden"></div></div>
     <div class="notices low"><div id="killPop" class="kill-pop hidden"></div><div id="useBar" class="use-bar hidden"><span id="useText"></span><i id="useFill"></i></div></div>
+    <div id="stance" class="stance hidden"><i></i></div>
     <div id="downed" class="downed hidden"></div>
     <div id="pickBubble" class="pick-bubble hidden"></div>
     <button id="dropBtn" type="button" class="drop-btn hidden">🪂 뛰어내리기 <kbd>Space</kbd></button>
@@ -105,6 +119,7 @@
       <button id="tAtk" type="button" class="t-btn atk">⚔️</button>
       <button id="tJump" type="button" class="t-btn jump">⬆</button>
       <button id="tDash" type="button" class="t-btn dash">💨</button>
+      <button id="tGuard" type="button" class="t-btn guard">🛡️</button>
     </div>
   </section>
 
@@ -117,6 +132,7 @@
       <h1 id="resTitle"></h1>
       <p id="resSub" class="vic-sub"></p>
       <div id="resChips" class="vic-chips"></div>
+      <div id="resPerks" class="vic-perks"></div>
       <button id="resBack" type="button" class="big">방으로 돌아가기</button>
     </div>
   </div>
@@ -131,6 +147,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="js/battle/game.js?v=8"></script>
+  <script type="module" src="js/battle/game.js?v=9"></script>
 </body>
 </html>

@@ -1,10 +1,11 @@
 // 주민: 하루 일과에 따라 출근하고, 밥 먹고, 산책하고, 집에 간다.
 import * as THREE from '../vendor/three.mjs';
-import { makeCritter, animateCritter, makeLabel, SPECIES } from './models.js';
+import { makeCritter, animateCritter, makeLabel, SPECIES } from './models.js?v=5.24';
 import { compact } from './merge.js';
-import { heightAt } from './world.js?v=5.23';
-import { PLACES, SPOTS, findPath, ringPoint } from './city.js?v=5.23';
-import { RESIDENTS, LOOPS } from './data.js?v=5.23';
+import { folkOn, makeFolk, animateFolk } from './folk.js?v=5.24';
+import { heightAt } from './world.js?v=5.24';
+import { PLACES, SPOTS, findPath, ringPoint } from './city.js?v=5.24';
+import { RESIDENTS, LOOPS } from './data.js?v=5.24';
 
 const IDLE_BUBBLES = { sit: ['☕', '😊', '💬', '🎵', '😌'], work: ['💦', '🔨', '💪'], wave: ['👋', '😊', '어서 와요!'], exercise: ['💪', '하나! 둘!', '🔥'], sweep: ['🧹', '🎵'], idle: ['💬', '😊', '🎵', '🤔', '✨'] };
 
@@ -16,16 +17,18 @@ function entryAt(def, hour) {
 
 export function createResidents(parent, colliders) {
   const list = RESIDENTS.map((def, idx) => {
-    const mesh = makeCritter(def.kind, { cloth: def.cloth, acc: def.acc });
-    const sc = SPECIES[def.kind]?.scale ?? 1;
-    compact(mesh.userData.fixed); compact(mesh.userData.head);
+    // 새 모습: 주인공과 같은 몸에 옷·머리색·소품만 다르게 (주소에 ?classic=1 이면 예전 동물 모습)
+    const mesh = folkOn ? makeFolk(def, idx) : makeCritter(def.kind, { cloth: def.cloth, acc: def.acc });
+    const sc = folkOn ? mesh.scale.x : SPECIES[def.kind]?.scale ?? 1;
+    const up = folkOn ? 0.55 : 0; // 키가 커진 만큼 이름표·말풍선을 올린다
+    if (!folkOn) { compact(mesh.userData.fixed); compact(mesh.userData.head); }
     mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    const label = makeLabel(def.name, '#ffffff', 'rgba(18,14,30,0.72)', true); label.position.y = 3.05; label.scale.set(2.6 / sc, 0.65 / sc, 1); mesh.add(label);
-    const mark = makeLabel('❗', '#ffd23f', 'rgba(0,0,0,0)'); mark.scale.set(2 / sc, 0.5 / sc, 1); mark.position.y = 3.7; mark.visible = false; mesh.add(mark);
+    const label = makeLabel(def.name, '#ffffff', 'rgba(18,14,30,0.72)', true); label.position.y = 3.05 + up; label.scale.set(2.6 / sc, 0.65 / sc, 1); mesh.add(label);
+    const mark = makeLabel('❗', '#ffd23f', 'rgba(0,0,0,0)'); mark.scale.set(2 / sc, 0.5 / sc, 1); mark.position.y = 3.7 + up; mark.visible = false; mesh.add(mark);
     parent.add(mesh);
     const col = { x: 0, z: 0, r: 0.75, off: false };
     colliders.push(col);
-    return { ...def, idx, mesh, label, mark, col, sc, x: 0, z: 0, yaw: 0, state: 'stay', path: [], pi: 0, act: null, anim: 'idle', stayAnim: 'idle', sit: false,
+    return { ...def, idx, mesh, label, mark, col, sc, up, x: 0, z: 0, yaw: 0, state: 'stay', path: [], pi: 0, act: null, anim: 'idle', stayAnim: 'idle', sit: false,
       bubble: null, bubbleT: 0, greetT: 5 + Math.random() * 10, idleT: 4 + Math.random() * 10, loopI: Math.floor(Math.random() * 8), waitT: 0, lane: 1.2 + (idx % 4) * 0.3, talking: false, speedMul: 1 };
   });
   const byId = Object.fromEntries(list.map((r) => [r.id, r]));
@@ -35,7 +38,7 @@ export function createResidents(parent, colliders) {
     const b = makeLabel(text, '#2a1a00', 'rgba(255,255,255,0.94)');
     const wide = [...text].length > 2;
     b.scale.set((wide ? 3.0 : 2.2) / r.sc, (wide ? 0.75 : 0.55) / r.sc, 1);
-    b.position.y = 3.75; b.renderOrder = 11;
+    b.position.y = 3.75 + r.up; b.renderOrder = 11;
     r.mesh.add(b); r.bubble = b; r.bubbleT = dur;
   }
 
@@ -165,9 +168,9 @@ export function createResidents(parent, colliders) {
         let diff = r.yaw - r.mesh.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         r.mesh.rotation.y += diff * Math.min(1, dt * 8);
         r.anim = anim;
-        animateCritter(r.mesh, anim, moving, dt, t + r.idx);
+        (folkOn ? animateFolk : animateCritter)(r.mesh, anim, moving, dt, t + r.idx);
         r.label.visible = pd < 26 && (!camPos || Math.hypot(camPos.x - r.x, camPos.z - r.z) > 4.2);
-        r.mark.position.y = 3.7 + Math.sin(t * 4) * 0.12;
+        r.mark.position.y = 3.7 + r.up + Math.sin(t * 4) * 0.12;
         const head = r.mesh.userData.head;
         if (!r.talking && anim !== 'walk') head.rotation.y = Math.sin(t * 0.7 + r.idx) * 0.3; else head.rotation.y *= 0.8;
       }

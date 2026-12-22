@@ -1,5 +1,6 @@
 // 실감 나는 몬스터: 노이즈로 울퉁불퉁한 몸, 절차적 피부 텍스처, 젖은 눈 반사, 관절 다리 애니메이션.
 import * as THREE from '../vendor/three.mjs';
+import { skinMonster, animateTripo } from './monskin.js?v=5.24';
 
 // ---------- 노이즈 ----------
 function hash(x, y, z) {
@@ -118,14 +119,15 @@ function makeSlime(pal = {}) {
   }
   const core = mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: pal.core ?? '#c6ff7a', emissive: pal.coreGlow ?? '#7dff4a', emissiveIntensity: 1.6 }), false);
   core.position.y = 0.7; g.add(core);
+  let crown = null;
   if (pal.crown) {
-    const crown = new THREE.Group();
+    crown = new THREE.Group();
     const band = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#ffd23f', metalness: 0.8, roughness: 0.25, side: THREE.DoubleSide })); crown.add(band);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const sp = mesh(new THREE.ConeGeometry(0.09, 0.26, 4), band.material); sp.position.set(Math.cos(a) * 0.42, 0.2, Math.sin(a) * 0.42); crown.add(sp); }
     crown.position.y = 1.5; g.add(crown);
   }
   for (const x of [-0.32, 0.32]) { const e = makeEye(0.14); e.position.set(x, 1.0, 0.78); g.add(e); }
-  g.userData = { kind: 'slime', hp: 3, speed: 2.2, dmg: 8, radius: 0.9, body, base, insides, core };
+  g.userData = { kind: 'slime', hp: 3, speed: 2.2, dmg: 8, radius: 0.9, body, base, insides, core, crown };
   return g;
 }
 
@@ -303,9 +305,10 @@ function makeWisp(pal = {}) {
   for (const x of [-0.15, 0.15]) { const e = mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#1a1026' }), false); e.scale.y = 1.5; e.position.set(x, 0.05, 0.38); g.add(e); }
   const orbit = [];
   for (let i = 0; i < 3; i++) { const o = mesh(new THREE.SphereGeometry(0.12, 8, 6), coreM, false); g.add(o); orbit.push(o); }
-  if (pal.crown) { const ring = mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 24), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb000', emissiveIntensity: 1.2 }), false); ring.rotation.x = Math.PI / 2; ring.position.y = 0.6; g.add(ring); }
+  let ring = null;
+  if (pal.crown) { ring = mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 24), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb000', emissiveIntensity: 1.2 }), false); ring.rotation.x = Math.PI / 2; ring.position.y = 0.6; g.add(ring); }
   const light = new THREE.PointLight(c, 1.6, 7); g.add(light);
-  g.userData = { kind: 'wisp', radius: 0.7, fly: true, orbit, tail, halo };
+  g.userData = { kind: 'wisp', radius: 0.7, fly: true, orbit, tail, halo, crown: ring };
   return g;
 }
 
@@ -363,11 +366,13 @@ export function makeMonster(spec) {
   g.userData.spec = spec; g.userData.kind = kind; g.userData.sc = sc;
   g.userData.radius *= sc;
   g.userData.barY = ({ bat: 0.9, golem: 5.2, wisp: 1.3, shroom: 2.4, beetle: 2.0 }[kind] ?? 2.2);
+  skinMonster(g, pal); // Tripo로 만든 모델을 입힌다 (파일을 못 받으면 위에서 만든 모습 그대로)
   return g;
 }
 
 export function animateMonster(m, t, moving) {
   const u = m.userData;
+  if (animateTripo(m, t, moving)) return; // 새 모델이 붙어 있으면 그쪽을 움직인다
   if (u.kind === 'slime') {
     // 말랑말랑 출렁이는 몸
     const pos = u.body.geometry.attributes.position;

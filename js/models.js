@@ -1,5 +1,6 @@
 // 둥글둥글한 3D 모델 공장: 아바타, 이웃 동물, 나무, 바위, 수정, 이름표.
 import * as THREE from '../vendor/three.mjs';
+import { skinHumanoid } from './skin.js?v=5.24';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -145,7 +146,9 @@ export function makeHumanoid({ skin = '#f0c29c', shirt = '#4f8fd6', pants = '#3b
   const backSlot = new THREE.Group(); backSlot.position.set(0.05, 0.38, -0.3); backSlot.rotation.set(0.12, 0, Math.PI + 0.62); torso.add(backSlot);
   const handSlot = new THREE.Group(); handSlot.position.set(0, -0.45, 0.04); handSlot.rotation.x = Math.PI / 2; elbowR.add(handSlot);
   g.userData = { body, torso, head, armL, armR, elbowL, elbowR, legL, legR, kneeL, kneeR, walk: 0, swing: 0, blade: axeHead, tool, backSlot, handSlot, sword: null, sheath: null, drawn: false, hatG, hairG, hair0: hair, wearG: {}, cape: null, wings: null };
+  g.traverse((o) => { if (o.isMesh) o.userData.avatar = true; }); // 새 모델을 입힐 때 숨길 원래 몸 (나중에 붙는 칼·꾸미기·짐은 그대로 보인다)
   equipSword(g, 0, 0);
+  skinHumanoid(g); // Tripo로 만든 모델을 입힌다 (파일을 못 받으면 원래 모습 그대로)
   return g;
 }
 
@@ -161,6 +164,13 @@ export function applyOutfit(g, o) {
     if (r === 'band' && o.band) c.material = mat(o.band);
   });
   g.userData.hatG.visible = Boolean(o.hat);
+  setLook(g, { shirt: o.shirt, pants: o.pants });
+}
+// 새 모델(js/skin.js)을 입었을 때도 같은 색이 들어가도록 고른 색을 기억해 둔다
+function setLook(g, part) {
+  const u = g.userData; u.look = { ...(u.look ?? {}) };
+  for (const [k, v] of Object.entries(part)) if (v !== undefined) u.look[k] = v;
+  u.skin?.applyLook(u.look);
 }
 
 
@@ -420,6 +430,8 @@ export function applyWear(g, o, w = {}) {
     if (p === 'pack') c.visible = !w.back;
     if (p === 'scarf0') c.visible = !w.neck;
   });
+  setLook(g, { hair: w.hair || null });
+  u.skin?.fitWear();
 }
 
 export function setToolLook(g, level, plus = 0) { equipSword(g, level, plus); }

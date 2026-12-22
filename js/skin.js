@@ -48,7 +48,8 @@ const texLoader = new THREE.TextureLoader();
 const maskCache = new Map();
 function loadMask(url) {
   if (!maskCache.has(url)) {
-    const t = texLoader.load(url); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    let done; const ready = new Promise((r) => { done = r; });
+    const t = texLoader.load(url, done, undefined, done); t.userData.ready = ready; t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
     maskCache.set(url, t);
   }
   return maskCache.get(url);
@@ -80,6 +81,8 @@ function tintMaterial(base, mask, ref) {
 const asset = (f) => new URL(`../assets/chars/${f}`, import.meta.url).href;
 export const SKINS = {
   hero: { url: asset('hero.glb?v=1'), mask: asset('hero.mask.png?v=1'), ref: [0.1981, 0.0219, 0.0366], keepParts: ['hat0', 'scarf0'] },
+  // 주민용: 같은 몸을 더 가볍게 줄인 것 (여러 명이 한 화면에 나온다)
+  folk: { url: asset('folk.glb?v=1'), mask: asset('hero.mask.png?v=1'), ref: [0.1981, 0.0219, 0.0366], keepParts: [], cull: true },
 };
 // 예전 모습으로 보고 싶을 때: 주소에 ?classic=1 또는 localStorage fv_classic=1
 export const skinsOff = (() => { try { return new URLSearchParams(location.search).has('classic') || localStorage.getItem('fv_classic') === '1'; } catch { return false; } })();
@@ -89,7 +92,8 @@ export function skinHumanoid(g, key = 'hero', extra = {}) {
   const def = SKINS[key];
   if (!def || skinsOff) return Promise.resolve(null);
   g.userData.skinKey = key;
-  return loadModel(def.url).then((src) => {
+  // 모델과 염색 마스크를 둘 다 받은 뒤에 입힌다 (잠깐 기본 색으로 보이지 않게)
+  return Promise.all([loadModel(def.url), def.mask ? loadMask(def.mask).userData.ready : null]).then(([src]) => {
     if (!src || g.userData.skinKey !== key) return null;
     const sk = attachSkin(g, src, { ...def, ...extra });
     if (sk && g.userData.look) sk.applyLook(g.userData.look);
@@ -227,8 +231,15 @@ export function attachSkin(g, src, opts = {}) {
       U.uOn.value.set(look.shirt ? 1 : 0, look.pants ? 1 : 0, look.hair ? 1 : 0);
     }
   };
+  // 목에 거는 꾸미기(목도리·나비넥타이…)는 새 몸통 길이에 맞춰 줄인다. 꾸미기를 갈아입을 때마다 다시 부른다
+  const fitWear = () => { const n = u.wearG?.neck; if (n && !n.userData.fit) { n.userData.fit = true; n.userData.fit0 = n.scale.clone(); const w = opts.neckWide ?? 1.3; n.scale.set(n.scale.x * w, n.scale.y * tk, n.scale.z * w); n.position.y += opts.neckUp ?? 0; } };
+  fitWear();
   u.body.add(root);
-  u.skin = { root, model, meshes, bones: B, hidden, keep, opts, applyLook };
+  if (opts.cull) { // 화면 밖이면 안 그린다 (뼈가 적용된 크기로 넉넉하게)
+    root.updateMatrixWorld(true);
+    for (const o of meshes) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.4; o.frustumCulled = true; }
+  }
+  u.skin = { root, model, meshes, bones: B, hidden, keep, opts, applyLook, fitWear, tk };
   return u.skin;
 }
 
@@ -239,6 +250,7 @@ export function detachSkin(g) {
   for (const o of sk.hidden) o.layers.set(0);
   for (const [o, p] of sk.keep.list) o.position.copy(p);
   for (const [o, sc] of sk.keep.scaled ?? []) o.scale.copy(sc);
+  const n = u.wearG?.neck; if (n?.userData.fit) { n.userData.fit = false; n.scale.copy(n.userData.fit0); n.position.y -= sk.opts.neckUp ?? 0; }
   for (const o of sk.meshes) if (o.material.userData.tint) o.material.dispose();
   u.head.scale.setScalar(sk.keep.headS);
   u.skin = null;

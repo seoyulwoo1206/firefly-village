@@ -431,6 +431,7 @@ export function applyWear(g, o, w = {}) {
     if (p === 'scarf0') c.visible = !w.neck;
   });
   setLook(g, { hair: w.hair || null });
+  u.skin?.fitWear();
 }
 
 export function setToolLook(g, level, plus = 0) { equipSword(g, level, plus); }

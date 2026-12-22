@@ -1,7 +1,9 @@
 // 별똥섬의 야생 몬스터: 풀숲의 슬라임 무리, 멀리서 쏘는 도깨비불, 길목을 지키는 바위 골렘, 분화구의 별똥 골렘(보스).
 // 자리는 씨앗으로 정해져서 모든 사람 화면에서 같고, 움직임과 체력은 방장이 정한다 (game.js).
 import * as THREE from '../../vendor/three.mjs';
-import { makeMonster, animateMonster } from '../monsters.js';
+import { makeMonster, animateMonster } from '../monsters.js?v=5.24';
+import { preloadMonsters } from '../monskin.js?v=5.24';
+preloadMonsters(['slime', 'wisp', 'golem']); // 판이 시작되기 전에 모델을 받아 둔다
 import { rngOf, blocked, ISLE_R } from './map.js?v=5';
 
 // spd 걷는 빠르기 · aggro 알아채는 거리 · leash 집에서 이만큼 멀어지면 돌아간다 · range 공격을 시작하는 거리
@@ -77,5 +79,5 @@ export function animateMob(g, dt, st, near) {
   if (st === 2 && iu.kind === 'wisp') u.inner.scale.setScalar(u.sc * (1.15 + Math.sin(u.t * 26) * 0.1)); else if (iu.kind === 'wisp') u.inner.scale.setScalar(u.sc);
 }
 export function disposeMob(g) {
-  g.traverse((o) => { if (o.geometry && !o.isSprite) o.geometry.dispose(); }); // 이름표·체력바(스프라이트)의 모양은 모두 같이 쓰는 것이라 그대로 둔다
+  g.traverse((o) => { if (o.geometry && !o.isSprite && !o.geometry.userData.shared) o.geometry.dispose(); }); // 이름표·체력바(스프라이트)의 모양은 모두 같이 쓰는 것이라 그대로 둔다
 }

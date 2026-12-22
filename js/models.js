@@ -1,6 +1,6 @@
 // 둥글둥글한 3D 모델 공장: 아바타, 이웃 동물, 나무, 바위, 수정, 이름표.
 import * as THREE from '../vendor/three.mjs';
-import { skinHumanoid } from './skin.js?v=5.24';
+import { skinHumanoid } from './skin.js?v=5.25';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -555,6 +555,8 @@ export function animateHumanoid(g, speed, dt, airborne = false, ex = {}) {
   // 망토는 달리면 뒤로 날리고, 날개는 파닥인다
   if (u.cape) to(u.cape, 'x', airborne ? 0.75 : 0.1 + run * 0.7 + Math.sin(t * 2.2) * 0.04 + (moving ? Math.sin(ph * 2) * 0.05 : 0));
   if (u.wings) { const f = Math.sin(t * (airborne ? 34 : moving ? 22 : 5)) * (airborne ? 0.5 : moving ? 0.32 : 0.12); u.wings[0].rotation.y = 0.55 + f; u.wings[1].rotation.y = -0.55 - f; }
+  // Tripo 모델을 입고 있으면 Mixamo 동작(js/motion.js)이 위 자세를 대신한다. 위 값들은 모자·칼 신호와, 동작 파일을 못 받았을 때를 위해 그대로 둔다
+  u.skin?.drive?.(speed, dt, airborne, ex);
 }
 
 // ================= 주민 (둥근 동물 친구들) =================

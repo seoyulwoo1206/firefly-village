@@ -42,6 +42,61 @@ function findBones(bones) {
   return out;
 }
 
+
+// ---- 옷·머리 염색: 마스크 그림(R=셔츠, G=바지, B=머리)이 가리키는 자리만 고른 색으로 바꾼다 ----
+const texLoader = new THREE.TextureLoader();
+const maskCache = new Map();
+function loadMask(url) {
+  if (!maskCache.has(url)) {
+    const t = texLoader.load(url); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    maskCache.set(url, t);
+  }
+  return maskCache.get(url);
+}
+function tintMaterial(base, mask, ref) {
+  const m = base.clone();
+  const U = { uMask: { value: mask }, uShirt: { value: new THREE.Color('#4f8fd6') }, uPants: { value: new THREE.Color('#3b3f58') }, uHair: { value: new THREE.Color('#3d2819') },
+    uRef: { value: new THREE.Vector3(...ref) }, uOn: { value: new THREE.Vector3(0, 0, 0) } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uMask; uniform vec3 uShirt; uniform vec3 uPants; uniform vec3 uHair; uniform vec3 uRef; uniform vec3 uOn;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 mk = texture2D( uMask, vMapUv ).rgb * uOn;
+        float lum = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+        vec3 sh3 = clamp( pow( vec3( lum ) / uRef, vec3( 0.75 ) ), 0.3, 1.7 );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uShirt * sh3.x, mk.r );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uPants * sh3.y, mk.g );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uHair * sh3.z, mk.b );
+      }`);
+  };
+  m.customProgramCacheKey = () => 'fv-skin-tint';
+  m.userData.tint = U;
+  return m;
+}
+
+// 게임에서 쓰는 모델 목록. tint: 염색 마스크와 부위별 기준 밝기(tools/tripo/mask.mjs가 알려 준 값)
+const asset = (f) => new URL(`../assets/chars/${f}`, import.meta.url).href;
+export const SKINS = {
+  hero: { url: asset('hero.glb?v=1'), mask: asset('hero.mask.png?v=1'), ref: [0.1981, 0.0219, 0.0366], keepParts: ['hat0', 'scarf0'] },
+};
+// 예전 모습으로 보고 싶을 때: 주소에 ?classic=1 또는 localStorage fv_classic=1
+export const skinsOff = (() => { try { return new URLSearchParams(location.search).has('classic') || localStorage.getItem('fv_classic') === '1'; } catch { return false; } })();
+
+// 아바타에 새 모델을 입힌다 (파일을 다 받으면 바뀐다. 못 받으면 원래 모습 그대로)
+export function skinHumanoid(g, key = 'hero', extra = {}) {
+  const def = SKINS[key];
+  if (!def || skinsOff) return Promise.resolve(null);
+  g.userData.skinKey = key;
+  return loadModel(def.url).then((src) => {
+    if (!src || g.userData.skinKey !== key) return null;
+    const sk = attachSkin(g, src, { ...def, ...extra });
+    if (sk && g.userData.look) sk.applyLook(g.userData.look);
+    return sk;
+  });
+}
+
 const DOWN = new THREE.Vector3(0, -1, 0);
 const _v = new THREE.Vector3(); const _q = new THREE.Quaternion(); const _q2 = new THREE.Quaternion();
 
@@ -107,7 +162,10 @@ export function attachSkin(g, src, opts = {}) {
     save(leg); leg.position.set(pu.x, pu.y, pu.z);
     save(knee); knee.position.set(0, -pu.distanceTo(pl), 0);
   }
-  if (u.backSlot) { save(u.backSlot); u.backSlot.position.set(0.05, (pHead.y - pSpine.y) * 0.45, -(opts.backDepth ?? 0.3)); }
+  const tk = Math.min(1.2, Math.max(0.45, (pHead.y - pSpine.y) / 0.9)) * (opts.torsoScale ?? 1); // 몸통 길이 비율 (원래 아바타의 목 높이 0.9)
+  if (u.backSlot) { save(u.backSlot); u.backSlot.position.set(0.05 * tk, 0.38 * tk, -(opts.backDepth ?? 0.3 * tk)); }
+  keep.scaled = [];
+  for (const c of u.torso.children) if (c.isMesh && c.userData.part && keepParts.includes(c.userData.part)) { save(c); keep.scaled.push([c, c.scale.clone()]); c.position.multiplyScalar(tk); c.scale.multiplyScalar(tk); }
 
   // ---- 뼈마다 "관절이 0일 때의 방향"을 정한다: 팔다리는 아래로 늘어뜨린 자세가 기준 ----
   const pairs = new Map();
@@ -133,7 +191,6 @@ export function attachSkin(g, src, opts = {}) {
   const visit = (b) => { if (seen.has(b)) return; seen.add(b); if (b.parent?.isBone) visit(b.parent); order.push(b); };
   bones.forEach(visit);
   const rows = order.map((b) => ({ bone: b, pair: pairs.get(b) ?? null, parent: b.parent?.isBone ? order.indexOf(b.parent) : -1, base: b.parent?.isBone ? null : wq(b.parent), w: new THREE.Quaternion() }));
-  const stretch = u.torso.scale;
 
   root.sync = () => {
     for (const r of rows) {
@@ -144,7 +201,6 @@ export function attachSkin(g, src, opts = {}) {
         r.bone.quaternion.copy(_q2.copy(pq).invert()).multiply(r.w);
       } else r.w.copy(pq).multiply(r.bone.quaternion);
     }
-    void stretch;
   };
 
   // ---- 원래 아바타의 몸은 숨기고 (그림자도), 칼·꾸미기만 남긴다 ----
@@ -153,7 +209,7 @@ export function attachSkin(g, src, opts = {}) {
   const walk = (o, inHat) => {
     if (skip.has(o) || o === root) return;
     const hat = inHat || o === u.hatG;
-    if (o.isMesh && o.userData.base !== false) {
+    if (o.isMesh && o.userData.avatar) {
       const part = o.userData.part ?? (hat ? 'hat0' : null);
       if (!(part && keepParts.includes(part))) { hidden.push(o); o.layers.set(HIDDEN_LAYER); }
     }
@@ -161,8 +217,18 @@ export function attachSkin(g, src, opts = {}) {
   };
   walk(u.body, false);
 
+  // 염색: 마스크가 있으면 이 아바타만의 재질을 만들어 색을 넣는다
+  let tint = null;
+  if (opts.mask && opts.ref) { for (const o of meshes) { o.material = tintMaterial(o.material, loadMask(opts.mask), opts.ref); } tint = meshes.map((o) => o.material.userData.tint); }
+  const applyLook = (look = {}) => {
+    if (!tint) return;
+    for (const U of tint) {
+      if (look.shirt) U.uShirt.value.set(look.shirt); if (look.pants) U.uPants.value.set(look.pants); if (look.hair) U.uHair.value.set(look.hair);
+      U.uOn.value.set(look.shirt ? 1 : 0, look.pants ? 1 : 0, look.hair ? 1 : 0);
+    }
+  };
   u.body.add(root);
-  u.skin = { root, model, meshes, bones: B, hidden, keep, mats: meshes.map((o) => o.material), opts };
+  u.skin = { root, model, meshes, bones: B, hidden, keep, opts, applyLook };
   return u.skin;
 }
 
@@ -172,6 +238,8 @@ export function detachSkin(g) {
   sk.root.parent?.remove(sk.root);
   for (const o of sk.hidden) o.layers.set(0);
   for (const [o, p] of sk.keep.list) o.position.copy(p);
+  for (const [o, sc] of sk.keep.scaled ?? []) o.scale.copy(sc);
+  for (const o of sk.meshes) if (o.material.userData.tint) o.material.dispose();
   u.head.scale.setScalar(sk.keep.headS);
   u.skin = null;
 }

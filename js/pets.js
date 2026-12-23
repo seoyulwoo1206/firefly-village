@@ -19,6 +19,7 @@ const PERKS = { 2: '선물을 물어 와요', 3: '던전에서 응원해 줘요 
 const SNACK = '펫 간식'; const SNACK_PRICE = 4;
 const COLLARS = ['#e2533f', '#2f9be0', '#5fae5a', '#ffb62e', '#b06ae0', '#ff7fb0'];
 const SH = { x: -24.5, z: 56.8 }; // 꼬리별 쉼터 오두막 (달맞이 공원 서쪽 잔디밭)
+export const PET_SHELTER = { name: '꼬리별 쉼터', where: '달맞이 공원 서쪽', x: SH.x, z: SH.z }; // 주민의 길 안내(js/guide.js)도 이 이름과 자리를 쓴다
 const DOOR = { x: SH.x + 3.3, z: SH.z };
 const YARD = { x1: -28.5, x2: -17.5, z1: 59.6, z2: 63.7, gate: [-20.4, -18.6] }; // 울타리 마당 (북쪽에 들어가는 틈)
 const DAY_SECONDS = 720;
@@ -788,7 +789,7 @@ export function createPets(A) {
   if (menu) { const b = btn('mbtn', '🐾', open); b.id = 'petBtn'; b.title = isTouch ? '펫' : '펫 (K)'; b.appendChild(el('span', null, '펫')); menu.insertBefore(b, menu.children[2] ?? null); }
 
   // ---------- main.js가 부르는 것들 ----------
-  const finder = () => ({ cat: '가게·시설', name: '꼬리별 쉼터', emoji: '🐾', x: DOOR.x, z: DOOR.z, sub: '펫 입양 · 달맞이 공원 서쪽' });
+  const finder = () => ({ cat: '가게·시설', name: PET_SHELTER.name, emoji: '🐾', x: DOOR.x, z: DOOR.z, sub: `펫 입양 · ${PET_SHELTER.where}` });
   function targets(x, z, consider) {
     { const d = Math.hypot(x - DOOR.x, z - DOOR.z); if (d < 2.9) consider(d - 0.6, { kind: 'pet', pos: { x: DOOR.x - 0.6, y: heightAt(DOOR.x, DOOR.z) + 2.6, z: DOOR.z }, run: open, label: '🐾 꼬리별 쉼터 구경하기' }); }
     if (act?.a.shown && !errand.type && act.a.sitT > 1.2) { const a = act.a; const d = Math.hypot(x - a.x, z - a.z); if (d < 2.3) consider(d + 0.4, { kind: 'pet', quiet: true, pos: { x: a.x, y: a.y + a.m.top + 0.5, z: a.z }, run: () => doPet(), label: `🤚 ${active()?.name ?? ''} 쓰다듬기` }); }

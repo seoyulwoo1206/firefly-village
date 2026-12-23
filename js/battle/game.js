@@ -4,7 +4,7 @@ import { makeHumanoid, animateHumanoid, applyWear, makeLabel, mat } from '../mod
 import { OUTFITS, WEARS, WEAR_SLOTS } from '../data.js';
 import { sfx } from '../sfx.js';
 import { music } from '../music.js';
-import { openChannel, openLobby, makeCode, cleanCode } from './net.js';
+import { openChannel, openLobby, makeCode, cleanCode, checkNet, netProblem } from './net.js';
 import { buildArena, floorAt, pushOut, blocked, makeChest, makeBalloon, rngOf, ISLE_R, MAP_HALF } from './map.js';
 import { weaponModel, itemModel, bombModel } from './weapons3d.js';
 import { WEAPONS, USES, USE_ORDER, RARITY, MAX_R, BOMB, SKILL_SHOTS, shotSpec, newUses, dmgOf, itemIcon, itemName, itemColor, rollWeapon, rollUse, sanitizeItem } from './items.js';
@@ -119,12 +119,14 @@ for (const b of $('pubSeg').children) b.addEventListener('click', () => { pubPic
 
 let lobby = null;
 let roomsSig = null;
+let netBlock = false; // 온라인 대전을 아예 못 하는 상태 (연결 확인이 정한다)
+const emptyRooms = () => (netBlock ? '방 목록을 받아 오지 못하고 있어요.' : '아직 열린 공개 방이 없어요. 직접 만들어 보세요!');
 function renderRooms(list) {
   const sig = JSON.stringify(list.map((r) => [r.code, r.name, r.count, r.max, r.playing]));
   if (sig === roomsSig) return; roomsSig = sig;
   const box = $('roomList'); box.textContent = '';
   $('lobbyStatus').textContent = list.length ? `${list.length}개` : '';
-  if (!list.length) { box.append(el('p', 'empty', '아직 열린 공개 방이 없어요. 직접 만들어 보세요!')); return; }
+  if (!list.length) { box.append(el('p', 'empty', emptyRooms())); return; }
   for (const r of list) {
     const row = el('button', 'room-row'); row.type = 'button';
     row.append(el('b', '', r.name), el('span', '', `${r.playing ? '⚔️ 경기 중' : '⏳ 기다리는 중'} · ${r.count}/${r.max}`));
@@ -135,9 +137,56 @@ function renderRooms(list) {
 }
 async function startLobby() {
   if (lobby) return;
-  try { lobby = await openLobby(renderRooms); setTimeout(() => { if (!lobby?.rooms().length) $('lobbyStatus').textContent = ''; }, 6000); } catch (e) { console.warn(e); $('lobbyStatus').textContent = '목록을 못 불러왔어요'; }
+  try { lobby = await openLobby(renderRooms); setTimeout(() => { if (!lobby?.rooms().length && !netBlock) $('lobbyStatus').textContent = ''; }, 6000); } catch (e) { console.warn(e); $('lobbyStatus').textContent = '목록을 못 불러왔어요'; }
 }
 startLobby();
+
+// ================= 연결 확인: 온라인 대전이 안 이어지면 이유를 알려 주고 봇전으로 안내 =================
+// 신호 서버에 닿는지, 게임끼리 직접 잇는 길이 열려 있는지 본다 (net.js·netcheck.js). 문제가 없으면 아무것도 안 보인다.
+let joinFail = null; // 방에 못 들어갔을 때의 이유 (잠깐 로비에 남겨 둔다)
+let joinFailT = null;
+let peerFailAt = -1e9; // 들어오려던 사람이 못 이어진 때
+let netSig = '';
+function setJoinFail(pr) { joinFail = pr; clearTimeout(joinFailT); if (pr) joinFailT = setTimeout(() => { joinFail = null; renderNet(); }, 90000); }
+function renderNet() {
+  const g = netProblem();
+  const pr = joinFail ?? g;
+  const block = g?.level === 'block' && g.code !== 'p2pfail';
+  if (block !== netBlock) {
+    netBlock = block;
+    const empty = $('roomList').querySelector('.empty'); if (empty) empty.textContent = emptyRooms();
+    if (block) $('lobbyStatus').textContent = '연결 안 됨'; else if ($('lobbyStatus').textContent === '연결 안 됨') $('lobbyStatus').textContent = '';
+  }
+  const sig = pr ? `${pr.code}|${pr.why}` : '';
+  if (sig !== netSig) {
+    netSig = sig;
+    $('netNote').classList.toggle('hidden', !pr);
+    $('netNote').classList.toggle('warn', pr?.level === 'warn');
+    if (pr) { $('netTitle').textContent = pr.title; $('netWhy').textContent = pr.why; $('netTip').textContent = pr.tip; $('netDetail').textContent = pr.detail; }
+  }
+  // 대기실: 방장에게는 "친구가 못 찾는다", 들어오는 중인 사람에게는 "방을 못 찾고 있다"
+  let roomTxt = '';
+  if (ch && !M && !$('room').classList.contains('hidden')) {
+    const c = ch.problem();
+    if (c && (c.code === 'offline' || c.code === 'signal' || c.code === 'nortc')) {
+      roomTxt = info ? (amHost() ? `${c.title.replace(/^\S+ /, '⚠️ ')}. 지금은 친구가 이 방을 찾지 못해요. 연습 봇을 넣으면 혼자서도 시작할 수 있어요.` : '') : `⚠️ ${c.why}`;
+    } else if (info && performance.now() - peerFailAt < 40000) {
+      roomTxt = '⚠️ 들어오려던 사람이 연결되지 못했어요. 그 친구나 내 네트워크(학교 와이파이 등)가 게임끼리 직접 잇는 길을 막고 있을 수 있어요.';
+    }
+  }
+  $('roomNet').textContent = roomTxt; $('roomNet').classList.toggle('hidden', !roomTxt);
+}
+setInterval(renderNet, 1000);
+window.addEventListener('online', renderNet); window.addEventListener('offline', renderNet);
+checkNet().then(renderNet);
+$('netBot').addEventListener('click', () => $('soloBtn').click());
+$('netRetry').addEventListener('click', async () => {
+  const b = $('netRetry'); b.disabled = true; b.textContent = '확인하는 중…';
+  setJoinFail(null);
+  await Promise.all([checkNet(true), new Promise((r) => setTimeout(r, 1200))]);
+  b.disabled = false; b.textContent = '다시 확인'; renderNet();
+  if (!joinFail && !netProblem()) toast('✅ 지금은 연결에 문제가 없어 보여요');
+});
 $('createBtn').addEventListener('click', () => { sfx.unlock(); enterRoom(makeCode(), true, { pub: pubPick, max: Number($('maxSel').value) }); });
 $('joinBtn').addEventListener('click', () => { sfx.unlock(); const c = cleanCode($('codeInput').value); if (c.length !== 5) { $('lobbyMsg').textContent = '코드 5글자를 넣어 주세요.'; return; } enterRoom(c, false); });
 $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
@@ -164,16 +213,32 @@ async function enterRoom(code, create, opts = {}) {
   $('lobbyMsg').textContent = '';
   show('room'); $('roomTitle').textContent = '연결하는 중…'; $('roomSub').textContent = ''; $('roomCode').textContent = code; $('peopleList').textContent = ''; $('roomMsg').textContent = '';
   people.clear(); botN = 0; info = create ? { code, name: `${myName}의 방`, pub: opts.pub, max: opts.max, diff: 1 } : null;
-  try { ch = await openChannel(`room-${code}`, code); } catch (e) { console.warn(e); show('lobby'); $('lobbyMsg').textContent = '연결하지 못했어요. 잠시 후 다시 해 주세요.'; return; }
+  setJoinFail(null); peerFailAt = -1e9;
+  try { ch = await openChannel(`room-${code}`, code, { solo: Boolean(opts.solo) }); } catch (e) { console.warn(e); show('lobby'); $('lobbyMsg').textContent = netProblem() ? '연결하지 못했어요. 위 안내를 봐 주세요.' : '연결하지 못했어요. 잠시 후 다시 해 주세요.'; renderNet(); return; }
   me = ch.id; hostId = create ? me : '';
   ch.on(onMsg);
   ch.onJoin((p) => { ch.send({ t: 'hi', name: myName, look }, p); if (amHost() && info) sendRoom(p); });
   ch.onLeave(onLeave);
+  ch.onFail(() => { peerFailAt = performance.now(); renderNet(); });
   if (!create) {
     // 방장을 기다린다. 오래 아무도 없으면 없는 방
-    joinTimer = setTimeout(() => { if (!info) { leaveRoom(); $('lobbyMsg').textContent = '그 코드의 방을 찾지 못했어요. 코드를 확인해 주세요.'; } }, 15000);
+    let more = true;
+    const giveUp = () => {
+      if (info || !ch) return;
+      // 방의 누군가와 신호를 막 주고받기 시작했으면 이어질 때까지 한 번 더 기다려 준다
+      const s = ch.p2p();
+      if (more && s.tried > 0 && s.linked === 0 && s.wait < 10) { more = false; joinTimer = setTimeout(giveUp, 10000); return; }
+      const pr = ch.problem(0); // 이 방에서 왜 못 이어졌는지
+      leaveRoom();
+      if (pr?.level === 'block') {
+        setJoinFail(pr);
+        $('lobbyMsg').textContent = pr.code === 'p2pfail' ? '방은 찾았지만 연결이 막혀 들어가지 못했어요. 위 안내를 봐 주세요.' : '방을 찾을 수 없었어요. 위 안내를 봐 주세요.';
+        renderNet(); $('netNote').scrollIntoView({ block: 'nearest' });
+      } else $('lobbyMsg').textContent = `그 코드의 방을 찾지 못했어요. 코드를 확인해 주세요.${pr ? ' 코드가 맞다면 이 네트워크가 연결을 막고 있을 수 있어요.' : ''}`;
+    };
+    joinTimer = setTimeout(giveUp, 15000);
   }
-  renderRoom();
+  renderRoom(); renderNet();
 }
 function sendRoom(to = null) {
   ch.send({ t: 'room', info, bots: botN, playing: Boolean(M), match: M ? matchSnapshot() : null }, to);
@@ -199,7 +264,7 @@ $('startBtn').addEventListener('click', () => { if (amHost() && !M) hostStart();
 const diffClean = (v) => { const d = Number(v); return d === 0 || d === 2 ? d : 1; };
 for (const b of $('diffSeg').children) b.addEventListener('click', () => { if (!amHost() || !info || M) return; info.diff = diffClean(b.dataset.v); sendRoom(); renderRoom(); });
 // 혼자 연습: 봇 일곱과 바로 시작한다
-$('soloBtn').addEventListener('click', async () => { sfx.unlock(); await enterRoom(makeCode(), true, { pub: false, max: 8 }); if (!ch || !amHost() || M) return; botN = 7; renderRoom(); hostStart(); });
+$('soloBtn').addEventListener('click', async () => { sfx.unlock(); await enterRoom(makeCode(), true, { pub: false, max: 8, solo: true }); if (!ch || !amHost() || M) return; botN = 7; renderRoom(); hostStart(); });
 
 function renderRoom() {
   if (!ch) return;

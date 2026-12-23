@@ -33,6 +33,13 @@
         <li>☄️ <b>별똥 골렘</b> 섬 한가운데 분화구의 보스를 쓰러뜨리면 전설 무기가 나와요.</li>
       </ul></details>
       <label class="name-row">내 이름 <input id="nameInput" maxlength="10" autocomplete="off" spellcheck="false"></label>
+      <!-- 온라인 대전이 안 이어질 때만 보인다: 이유와 봇전 안내 -->
+      <div id="netNote" class="net-note hidden" role="status" aria-live="polite">
+        <b id="netTitle"></b>
+        <p id="netWhy"></p>
+        <p id="netTip" class="tip"></p>
+        <div class="net-actions"><button id="netBot" type="button">🤖 봇전 하기</button><button id="netRetry" type="button" class="ghost">다시 확인</button><small id="netDetail"></small></div>
+      </div>
       <div class="lobby-grid">
         <div class="box">
           <h2>🌍 공개 방 <small id="lobbyStatus">찾는 중…</small></h2>
@@ -68,6 +75,7 @@
       <ul id="peopleList" class="people"></ul>
       <div id="botRow" class="bot-row hidden">🤖 연습 봇 <button id="botMinus" type="button" class="ghost">−</button><b id="botCount">0</b><button id="botPlus" type="button" class="ghost">+</button>
         <span class="seg mini" id="diffSeg" title="봇 난이도"><button type="button" data-v="0">쉬움</button><button type="button" data-v="1" class="on">보통</button><button type="button" data-v="2">어려움</button></span></div>
+      <p id="roomNet" class="net-note small hidden" role="status"></p>
       <p id="roomMsg" class="msg"></p>
       <div class="room-actions">
         <button id="leaveBtn" type="button" class="ghost">나가기</button>

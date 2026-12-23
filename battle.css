@@ -345,3 +345,16 @@ body.is-touch .perk-card small { font-size: .66rem; }
   body.is-touch .toast { top: 170px; }
   body.is-touch .boss-bar { width: 70vw; }
 }
+
+/* 연결 확인: 온라인 대전이 안 이어질 때 이유와 봇전 안내 */
+.net-note { margin: 0 0 12px; padding: 11px 14px; border-radius: 14px; background: #fdecea; border: 2px solid #eeb4ae; text-align: left; font-size: .88rem; line-height: 1.45; }
+.net-note.warn { background: #fff3d6; border-color: #ecd08a; }
+.net-note b { display: block; font-size: .98rem; margin-bottom: 3px; }
+.net-note p { margin: 0; }
+.net-note .tip { margin-top: 3px; color: #7a6650; }
+.net-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px; }
+.net-actions #netBot { background: #6c8cff; box-shadow: 0 3px 0 #4460c8; }
+.net-actions .ghost { padding: 7px 12px; font-size: .84rem; background: #fff; }
+.net-actions small { flex: 1 1 12em; color: #a08f7a; font-size: .72rem; text-align: right; }
+.net-note.small { margin: 10px 0 0; padding: 8px 11px; font-size: .84rem; font-weight: 700; background: #fff3d6; border-color: #ecd08a; }
+@media (max-width: 520px) { .net-actions small { text-align: left; } }

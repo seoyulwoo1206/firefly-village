@@ -28,6 +28,10 @@ node --test --test-reporter=spec tests/smoke/03-dungeon.test.js   # 하나만
 - 바깥 서버(Back4App·Claude·PeerJS)로 가는 요청은 모두 막는다. 계정 저장은 `tests/lib/fake-cloud.js`의 가짜 서버로 본다.
 - 새 기능을 넣으면 여기에 테스트를 한 줄이라도 더하기. 파일 이름은 `NN-이름.test.js`.
 
+## tests/*.test.mjs : 브라우저 없이 도는 작은 테스트
+
+`keystore.test.mjs`(API 키를 어디에 두는지), `cloud-acl.test.mjs`(계정 "나만 보기" 다시 시도). 모듈 하나를 node에서 바로 불러 확인한다. `npm test`에 같이 돈다.
+
 ## tests/manual/ : 손으로 돌려 보는 것
 
 기능을 만들 때마다 쓰던 확인 스크립트를 모아 둔 곳. 숫자를 찍거나 사진을 남기는 식이라 합격·불합격이 없어서 PR에서는 돌지 않는다.

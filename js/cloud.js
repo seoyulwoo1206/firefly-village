@@ -6,6 +6,7 @@ import { cloudConfig } from './cloud-config.js';
 const API = 'https://parseapi.back4app.com';
 const TOKEN_KEY = 'fv_session';
 const USER_KEY = 'fv_user'; // 서버에 못 닿을 때 누구로 로그인했는지 기억해 두는 곳 (아이디·닉네임만)
+const ACL_KEY = 'fv_acl_todo'; // 아직 "나만 보기"로 못 바꾼 계정 아이디. 바뀔 때까지 다시 한다
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* 무시 */ } },
@@ -31,6 +32,10 @@ async function call(method, path, body, session, keepalive = false) {
   return data;
 }
 const parseSave = (raw) => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
+const ownAcl = (id) => ({ [id]: { read: true, write: true } }); // 나만 읽고 쓰기
+const openToAll = (acl) => Boolean(acl?.['*']?.read || acl?.['*']?.write);
+const LOCK_WAITS = [5000, 20000, 80000];
+let lockTimer = 0;
 
 export const cloud = {
   get enabled() { return Boolean(cloudConfig?.appId && cloudConfig?.jsKey); },
@@ -61,15 +66,36 @@ export const cloud = {
     this.user = { id: u.objectId, displayName: u.username, token };
     ls.set(USER_KEY, JSON.stringify({ id: this.user.id, displayName: this.user.displayName }));
     this.remote = parseSave(u.fvSave);
+    // 서버가 "누구나 읽기"라고 알려 주면(예전에 바꾸다 실패한 계정) 여기서 고친다
+    if (openToAll(u.ACL)) ls.set(ACL_KEY, this.user.id);
+    if (ls.get(ACL_KEY) === this.user.id) this.lock();
+  },
+
+  // 내 계정을 "나만 보기"로 바꾼다. 실패하면 표시를 남겨 두고 다시 한다:
+  // 연결 문제면 5초·20초·80초 뒤에, 그래도 안 되면 저장을 올릴 때와 다음에 들어올 때.
+  async lock(attempt = 0) {
+    const u = this.user;
+    clearTimeout(lockTimer);
+    if (!u || ls.get(ACL_KEY) !== u.id) return true;
+    try {
+      await call('PUT', `/users/${u.id}`, { ACL: ownAcl(u.id) }, u.token);
+      if (ls.get(ACL_KEY) === u.id) ls.set(ACL_KEY, null);
+      return true;
+    } catch (e) {
+      console.warn('acl', e);
+      if (e.network && attempt < LOCK_WAITS.length && this.user?.id === u.id) lockTimer = setTimeout(() => this.lock(attempt + 1), LOCK_WAITS[attempt]);
+      return false;
+    }
   },
 
   async signUp(nick, password) {
     const username = nick.trim();
     if (username.length < 2 || username.length > 10) throw new CloudError('닉네임은 2~10자로 해 주세요.');
     if (password.length < 8) throw new CloudError('비밀번호는 8자 이상으로 해 주세요.');
-    const u = await call('POST', '/users', { username, password });
-    // 내 정보는 나만 보이게
-    try { await call('PUT', `/users/${u.objectId}`, { ACL: { [u.objectId]: { read: true, write: true } } }, u.sessionToken); } catch (e) { console.warn('acl', e); }
+    // 내 정보는 나만 보이게: 빈 권한표를 같이 보내면 서버가 만들 때부터 "나만"으로 만든다.
+    // 그래도 한 번 더 확인해서 바꾸고(setUser → lock), 그게 실패하면 될 때까지 다시 한다.
+    const u = await call('POST', '/users', { username, password, ACL: {} });
+    ls.set(ACL_KEY, u.objectId);
     this.setUser({ ...u, username }, u.sessionToken);
   },
 
@@ -81,6 +107,7 @@ export const cloud = {
   async signOut() {
     if (this.user && !this.user.offline) { try { await call('POST', '/logout', {}, this.user.token); } catch { /* 이미 끊김 */ } }
     ls.set(TOKEN_KEY, null); ls.set(USER_KEY, null);
+    clearTimeout(lockTimer);
     this.user = null; this.remote = undefined;
   },
 
@@ -96,8 +123,23 @@ export const cloud = {
   // closing: 창을 닫는 중에도 끝까지 보내게 한다 (브라우저가 64KB까지만 허락해서 그보다 크면 평소대로)
   async save(data, closing = false) {
     if (!this.user) return;
+    const { id, token } = this.user;
     const body = { fvSave: JSON.stringify(data) };
-    await call('PUT', `/users/${this.user.id}`, body, this.user.token, closing && body.fvSave.length < 20000);
-    this.user.offline = false;
+    const keepalive = closing && body.fvSave.length < 20000;
+    let sent = false;
+    // "나만 보기"가 아직이면 저장과 한 요청으로 같이 바꾼다 (기록이 누구나 읽는 채로 올라가지 않게)
+    if (ls.get(ACL_KEY) === id) {
+      try {
+        await call('PUT', `/users/${id}`, { ...body, ACL: ownAcl(id) }, token, keepalive);
+        clearTimeout(lockTimer);
+        if (ls.get(ACL_KEY) === id) ls.set(ACL_KEY, null);
+        sent = true;
+      } catch (e) {
+        if (e.network) throw e;
+        console.warn('acl', e); // 권한표 때문에 저장까지 막히면 안 되니 저장만 다시 보낸다
+      }
+    }
+    if (!sent) await call('PUT', `/users/${id}`, body, token, keepalive);
+    if (this.user?.id === id) this.user.offline = false;
   },
 };

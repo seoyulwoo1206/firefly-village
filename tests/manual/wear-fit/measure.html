@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="64" height="64"></canvas>
+<script type="module">
+const THREE = await import('./game/vendor/three.mjs');
+const { makeHumanoid, animateHumanoid, applyWear } = await import('./game/js/models.js?v=5.26');
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c') });
+const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera();
+const g = makeHumanoid(); scene.add(g);
+await new Promise((r) => setTimeout(r, 1200));
+const u = g.userData; const sk = u.skin;
+if (q.get('nomotion')) sk.motion.on = false;
+for (let k = 0; k < 90; k++) animateHumanoid(g, 0, 1 / 60);
+await new Promise((r) => setTimeout(r, 300)); animateHumanoid(g, 0, 1 / 60);
+renderer.render(scene, cam);
+// 마스크 읽기
+const img = sk.meshes[0].material.userData.tint.uMask.value.image;
+const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+const md = cx.getImageData(0, 0, cv.width, cv.height).data;
+const maskAt = (uu, vv) => { const x = Math.min(cv.width - 1, Math.max(0, Math.floor((uu % 1 + 1) % 1 * cv.width))); const y = Math.min(cv.height - 1, Math.max(0, Math.floor((vv % 1 + 1) % 1 * cv.height))); const o = (y * cv.width + x) * 4; return [md[o], md[o + 1], md[o + 2]]; };
+const invHead = u.head.matrixWorld.clone().invert(); const invTorso = u.torso.matrixWorld.clone().invert();
+const out = { headS: u.head.scale.x, tk: sk.tk, headPos: u.head.position.toArray(), torsoPos: u.torso.position.toArray(), head: {}, torso: {}, bones: {} };
+const v = new THREE.Vector3(); const hv = new THREE.Vector3(); const tv = new THREE.Vector3();
+const add = (tbl, key, cls, p) => { const k = key.toFixed(2); const s = (tbl[k] ??= {}); const c = (s[cls] ??= { zf: -9, zb: 9, xm: 0, n: 0 }); c.zf = Math.max(c.zf, p.z); c.zb = Math.min(c.zb, p.z); c.xm = Math.max(c.xm, Math.abs(p.x)); c.n++; };
+for (const mesh of sk.meshes) {
+  const pos = mesh.geometry.attributes.position; const uv = mesh.geometry.attributes.uv; const si = mesh.geometry.attributes.skinIndex; const sw = mesh.geometry.attributes.skinWeight;
+  for (let i = 0; i < pos.count; i++) {
+    mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld);
+    const [r, gg, b] = maskAt(uv.getX(i), uv.getY(i));
+    const cls = b > 128 ? 'hair' : r > 128 ? 'shirt' : gg > 128 ? 'pants' : 'other';
+    let bi = 0; let bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bi = si.getComponent(i, k); } }
+    const bn = mesh.skeleton.bones[bi].name.replace(/^mixamorig\d*[:_]?/i, '');
+    hv.copy(v).applyMatrix4(invHead); tv.copy(v).applyMatrix4(invTorso);
+    if (/Head|Neck/.test(bn)) add(out.head, Math.round(hv.y / 0.04) * 0.04, cls === 'hair' ? 'hair' : 'skin', hv);
+    if (/Spine|Hips|Neck|Shoulder/.test(bn)) add(out.torso, Math.round(tv.y / 0.06) * 0.06, 'body', tv);
+    if (/Arm/.test(bn) && !/Fore/.test(bn)) add(out.torso, Math.round(tv.y / 0.06) * 0.06, 'arm', tv);
+  }
+  for (const b of mesh.skeleton.bones) { const n = b.name.replace(/^mixamorig\d*[:_]?/i, ''); if (/^(Hips|Spine|Spine1|Spine2|Neck|Head|HeadTop_End|LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightArm|RightHand|LeftUpLeg)$/.test(n)) { b.getWorldPosition(v); out.bones[n] = { w: v.toArray().map((x) => +x.toFixed(3)), t: tv.copy(v).applyMatrix4(invTorso).toArray().map((x) => +x.toFixed(3)), h: hv.copy(v).applyMatrix4(invHead).toArray().map((x) => +x.toFixed(3)) }; } }
+}
+const fmt = (tbl) => Object.keys(tbl).sort((a, b) => b - a).map((k) => k + ' ' + Object.entries(tbl[k]).map(([c, s]) => `${c}[n${s.n} zf ${s.zf.toFixed(3)} zb ${s.zb.toFixed(3)} xm ${s.xm.toFixed(3)}]`).join(' ')).join('\n');
+window.result = `headS ${out.headS} tk ${out.tk} headPos ${out.headPos} torsoPos ${out.torsoPos}\nBONES ${JSON.stringify(out.bones)}\nHEAD(local)\n${fmt(out.head)}\nTORSO(local)\n${fmt(out.torso)}`;
+window.done = true;
+</script>

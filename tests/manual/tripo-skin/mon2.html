@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#789">
+<canvas id="c" width="1500" height="620"></canvas>
+<script type="module">
+import * as THREE from './game/vendor/three.mjs';
+import { makeMonster, animateMonster } from './game/js/monsters.js';
+import { preloadMonsters } from './game/js/monskin.js?v=5.24';
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#5a6478');
+scene.add(new THREE.HemisphereLight('#ffffff', '#667788', 1.5));
+const sun = new THREE.DirectionalLight('#fff', 2.2); sun.position.set(4, 8, 6); sun.castShadow = true; sun.shadow.camera.left = -16; sun.shadow.camera.right = 16; sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -6; scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 30), new THREE.MeshStandardMaterial({ color: '#77806a' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(36, 1500 / 620, 0.1, 200);
+const az = +(q.get('az') || 0); const D = +(q.get('d') || 22);
+cam.position.set(Math.sin(az) * D, +(q.get('cy') || 5), Math.cos(az) * D); cam.lookAt(0, +(q.get('ly') || 1.4), 0);
+const specs = (q.get('s') || 'slime,spider,bat,golem,shroom,beetle,wisp').split(',');
+const gap = +(q.get('gap') || 3.6); const t = +(q.get('t') || 0.4); const moving = q.get('mv') === '1'; const state = q.get('st') || '';
+await preloadMonsters();
+const ms = specs.map((sp, i) => {
+  const m = makeMonster(sp); m.position.x = (i - (specs.length - 1) / 2) * gap; scene.add(m);
+  m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  m.userData.state = state; animateMonster(m, t + (q.get('same') ? 0 : i * 0.37), moving);
+  if (!q.get('clean')) { const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.1), new THREE.MeshBasicMaterial({ color: '#ff5a5a' })); bar.position.y = m.userData.barY; m.add(bar);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(m.userData.radius / m.userData.sc - 0.03, m.userData.radius / m.userData.sc, 40), new THREE.MeshBasicMaterial({ color: '#ffffff' })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02 - m.position.y / m.userData.sc; m.add(ring); }
+  return m;
+});
+await new Promise((r) => setTimeout(r, 300));
+renderer.render(scene, cam);
+window.ms = ms; window.done = true;
+</script>

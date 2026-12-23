@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#789">
+<canvas id="c"></canvas>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const V = q.get('v') || '5.25';
+const THREE = await import('./game/vendor/three.mjs');
+const { makeHumanoid, animateHumanoid, applyWear, drawSword } = await import('./game/js/models.js?v=' + V);
+const { skinHumanoid } = await import('./game/js/skin.js?v=' + V);
+const W = +(q.get('w') || 1800); const H = +(q.get('h') || 1000);
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fc4e8');
+scene.add(new THREE.HemisphereLight('#ffffff', '#778866', 1.6));
+const sun = new THREE.DirectionalLight('#fff', 2.2); sun.position.set(6, 10, 8); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshStandardMaterial({ color: '#a9c48f' })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const HATS = ['base', 'cap', 'chef', 'band', 'ribbon', 'beanie', 'straw', 'crown', 'ears', 'flower', 'phones', 'bolt'];
+const FACES = [null, 'glasses', 'shades', 'stache', 'goggles'];
+const NECKS = ['base', 'long', 'bow', 'sash', 'lei', 'lamp'];
+const BACKS = ['base', 'cape', 'wings', 'shell', 'satchel', 'bear'];
+const sets = q.get('sets') ? JSON.parse(q.get('sets')) : HATS.map((h, i) => [h, FACES[i % FACES.length], NECKS[i % NECKS.length], BACKS[i % BACKS.length]]);
+const per = +(q.get('per') || 6); const gap = +(q.get('gap') || 2.3); const rowGap = +(q.get('rg') || 3.6);
+const key = q.get('skin') || 'hero'; const pose = q.get('pose') || 'idle';
+const gs = []; const pend = [];
+sets.forEach(([hat, face, neck, back], i) => {
+  const g = makeHumanoid();
+  const w = {};
+  if (hat !== 'base') w.hat = hat ? { kind: hat, color: q.get('hc') || undefined } : 'none';
+  if (face) w.face = { kind: face };
+  if (neck !== 'base') w.neck = neck ? { kind: neck, color: q.get('nc') || undefined } : 'none';
+  if (back !== 'base') w.back = back ? { kind: back } : 'none';
+  if (q.get('hair')) w.hair = q.get('hair');
+  applyWear(g, { shirt: q.get('shirt') || '#4f8fd6', pants: q.get('pants') || '#3b3f58', hat: '#d9a74a', scarf: '#e0574f', band: '#8a4b2e' }, w);
+  if (key !== 'hero') pend.push(skinHumanoid(g, key));
+  const row = Math.floor(i / per); const col = i % per; const n = Math.min(per, sets.length - row * per);
+  g.position.set((col - (n - 1) / 2) * gap, -row * rowGap, 0); g.rotation.y = +(q.get('az') || 0);
+  if (q.get('drawn')) drawSword(g, true);
+  scene.add(g); gs.push(g);
+});
+floor.visible = false;
+await Promise.all(pend); await new Promise((r) => setTimeout(r, 900));
+const rows = Math.ceil(sets.length / per);
+const y0 = +(q.get('y0') || -0.3); const cam = new THREE.OrthographicCamera(-per * gap / 2, per * gap / 2, y0 + rowGap, y0 + rowGap - rows * rowGap, -50, 50);
+cam.position.set(0, +(q.get('cy') || 0), 20); cam.lookAt(0, 0, 0); cam.position.y = 0; cam.rotation.set(-(+(q.get('tilt') || 0)), 0, 0);
+const T = +(q.get('t') || 1.2);
+for (const g of gs) { for (let k = 0; k < T * 60; k++) animateHumanoid(g, pose === 'walk' ? 2.5 : pose === 'run' ? 9 : 0, 1 / 60); }
+// 동작 재생기는 performance.now()로 섞으니 조금 기다린다
+await new Promise((r) => setTimeout(r, 200));
+for (const g of gs) animateHumanoid(g, pose === 'walk' ? 2.5 : pose === 'run' ? 9 : 0, 1 / 60);
+renderer.render(scene, cam); window.gs = gs; window.THREE = THREE; window.done = true;
+</script>

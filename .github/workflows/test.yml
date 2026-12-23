@@ -1,0 +1,33 @@
+# PR을 올리거나 main에 합칠 때마다 게임을 헤드리스 크롬으로 실제로 켜서 확인한다.
+# 시작, 저장·불러오기, 던전 입장·나가기, 섬 이동, 대난투 봇전 (tests/smoke/)
+name: 자동 테스트
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: 게임 켜서 확인하기
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 헤드리스 크롬 받기
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: 테스트
+        run: npm test

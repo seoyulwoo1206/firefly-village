@@ -1,0 +1,7 @@
+[
+ ["g1-idle-front", "G.sim(0.5); view(0.5, 6);"],
+ ["g2-run-side", "G.keys && 0; G.P.vx = 0; for (let i=0;i<20;i++){ G.player.position.z += 0.25; } G.sim(0.1); view(1.6, 7);"],
+ ["g3-back", "G.sim(0.2); view(Math.PI, 6);"],
+ ["g4-attack", "G.attack && G.attack(); G.sim(0.15); view(0.9, 6);"],
+ ["g5-dress", "G.dressPlayer && G.dressPlayer(); G.sim(0.2); view(0.4, 5);"]
+]

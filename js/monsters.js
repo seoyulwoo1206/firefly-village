@@ -1,6 +1,6 @@
 // 실감 나는 몬스터: 노이즈로 울퉁불퉁한 몸, 절차적 피부 텍스처, 젖은 눈 반사, 관절 다리 애니메이션.
 import * as THREE from '../vendor/three.mjs';
-import { skinMonster, animateTripo } from './monskin.js?v=5.29';
+import { skinMonster, animateTripo } from './monskin.js?v=5.28';
 
 // ---------- 노이즈 ----------
 function hash(x, y, z) {

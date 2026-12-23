@@ -25,6 +25,7 @@ node --test --test-reporter=spec tests/smoke/03-dungeon.test.js   # 하나만
 - `tests/lib/game.js`의 `openGame()`·`openBattle()`이 서버와 크롬을 띄운다. 게임 안은 `window.__game`·`window.__battle` 훅으로 움직인다.
 - 화면 그리기 루프를 멈추고 `sim(초)`로만 시간을 돌려서 빠르고 결과가 늘 같다. 단, 화면 전환(`fadeTo`)과 대난투의 칼 닿는 순간·승자 확인은
   진짜 시간 타이머라서 `waitFor`로 기다려야 한다.
+- 루프를 멈춰 둔 탓에 Playwright의 `waitForFunction` 기본값(rAF마다 확인)은 한 번만 확인하고 멈춘다. `openPage()`가 0.1초마다 확인하도록 바꿔 두었으니, 페이지를 직접 만들 때는 `{ polling: 100 }`을 꼭 준다.
 - 바깥 서버(Back4App·Claude·PeerJS)로 가는 요청은 모두 막는다. 계정 저장은 `tests/lib/fake-cloud.js`의 가짜 서버로 본다.
 - 새 기능을 넣으면 여기에 테스트를 한 줄이라도 더하기. 파일 이름은 `NN-이름.test.js`.
 

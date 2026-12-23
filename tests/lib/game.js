@@ -31,6 +31,10 @@ async function openPage(o = {}) {
   if (!o.realRaf) await ctx.addInitScript(() => { window.requestAnimationFrame = () => 0; });
   if (o.storage) await ctx.addInitScript((kv) => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); } }, o.storage);
   const page = await ctx.newPage();
+  // 화면 그리기 루프(rAF)를 멈춰 두면 Playwright의 기본 기다리기(rAF마다 다시 확인)가 한 번만 확인하고 멈춘다.
+  // 그래서 waitForFunction은 늘 0.1초마다 다시 확인하게 한다.
+  const waitFn = page.waitForFunction.bind(page);
+  page.waitForFunction = (fn, arg, opts = {}) => waitFn(fn, arg, { polling: 100, ...opts });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
   page.on('console', (m) => { if (m.type() === 'error' && !NOISE.some((re) => re.test(m.text()))) errors.push('console: ' + m.text()); });

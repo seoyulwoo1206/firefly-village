@@ -2,9 +2,9 @@
 // 사용자가 자기 키를 넣으면 그 키로, 없으면 "모두의 Claude" 중계 서버(ai-config.js)로 부른다.
 // 둘 다 없거나 막히면 mock* 함수가 대신 답한다(체험 모드).
 import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.10';
-import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.26';
-import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.26';
-import { hail } from './names.js?v=5.26';
+import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.28';
+import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.28';
+import { hail } from './names.js?v=5.28';
 
 const WORLD = `"반딧불 시"는 바다 위 작은 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
 도시에는 시청, 도토리 은행, 모험가 길드, 부엉이 도서관, 우체국, 튼튼 체육관, 검바람 도장, 쿵쿵 대장간, 옷가게 "실과 바늘", 달그락 식당, 포리 빵집, 토토 상회가 있고, 남쪽엔 달맞이 공원과 연못, 서쪽엔 속삭임 숲과 새벽 농장, 동쪽엔 돌무지 언덕, 남쪽 끝엔 모래톱 해변과 등대가 있다.
@@ -46,7 +46,8 @@ ${GUIDE}
 - complete_quest: 항상 false로 둬(물건 건네기는 게임이 처리해).
 - gift: 플레이어가 물건을 달라고 하거나 특별한 순간이고 친밀도가 5 이상이면 작은 선물을 줄 수 있어(item은 위 목록 중 하나, qty 1~2). 친밀도가 낮으면 "더 친해지면 줄게"처럼 말하고 item "" qty 0.
 - guide_to: 플레이어를 어떤 곳으로 안내할 때 [안내할 수 있는 곳] 목록에 있는 이름을 글자 그대로 넣어. 안내하지 않으면 "".
-- [보물 소문]: 도시와 섬 곳곳에 옛 보물이 숨어 있고 플레이어는 그걸 찾아 "보물 도감"을 채우는 중이야. [보물 소문]에 문장이 있으면 그건 네가 얼마 전에 주워들은 소문이야. 플레이어가 보물·소문·숨겨진 것·재미있는 일을 물으면 그 소문을 네 말투로 알려 주고, 그 밖에는 서너 번에 한 번쯤만 지나가듯 흘려. 소문에 없는 장소는 지어내지 마. "없음"이면 보물 이야기는 먼저 꺼내지 마.`;
+- [보물 소문]: 도시와 섬 곳곳에 옛 보물이 숨어 있고 플레이어는 그걸 찾아 "보물 도감"을 채우는 중이야. [보물 소문]에 문장이 있으면 그건 네가 얼마 전에 주워들은 소문이야. 플레이어가 보물·소문·숨겨진 것·재미있는 일을 물으면 그 소문을 네 말투로 알려 주고, 그 밖에는 서너 번에 한 번쯤만 지나가듯 흘려. 소문에 없는 장소는 지어내지 마. "없음"이면 보물 이야기는 먼저 꺼내지 마.
+- [오늘의 행사]: 반딧불 시에는 날마다 낮 행사와 밤 행사가 하나씩 열려(📅 행사 달력에서 볼 수 있어). [오늘의 행사]에 적힌 것만 사실이야. 플레이어가 행사·축제·오늘 뭐 하는지·재미있는 일을 물으면 그 행사를 언제 어디서 하는지 네 말투로 알려 주고, 그 밖에는 가끔만 지나가듯 꺼내. "없음"이면 행사 이야기는 하지 마.`;
 
 const BLUEPRINT_SYSTEM = `${WORLD}
 
@@ -176,12 +177,13 @@ const INTENT_TEXT = { quest: '부탁 받기', where: '길 묻기', tip: '조언 
 // intent: 플레이어가 누른 빠른 질문(없으면 그냥 대화). places: 안내할 수 있는 곳 이름들
 export async function npcTalk({ apiKey, model, shared = null, npc, player, message, intent = '', places = [], ctx = { lv: 1, sea: false, night: false } }) {
   if (!apiKey && !shared) return mockNpc(npc, player, message, intent, places, ctx);
-  const { treasure, ...me } = player; // 보물 소문은 따로 떼어 알려 준다
+  const { treasure, events, ...me } = player; // 보물 소문·오늘의 행사는 따로 떼어 알려 준다
   const userText = [
     '[이웃 정보]', `${npc.name} (${npc.job ?? '주민'}): ${npc.persona}`, `친밀도 ${npc.friendship}/10`,
     '', '[현재 부탁]', npc.quest ? `${npc.quest.text} (보상 ${npc.quest.reward_coins} 별조각, ${npc.quest.ready ? '플레이어가 다 해 왔다' : '아직 하는 중'})` : '없음',
     '', '[플레이어 상황]', JSON.stringify(treasure ? { ...me, treasures_found: treasure.found } : me),
     '', '[보물 소문]', treasure?.rumor || '없음',
+    '', '[오늘의 행사]', events?.today || '없음',
     '', '[최근에 플레이어가 받은 부탁 종류] (이번에 부탁을 준다면 여기 없는 종류로)', (ctx.avoid ?? []).join(', ') || '없음',
     '', '[안내할 수 있는 곳]', places.join(', '),
     '', '[최근 대화]', npc.history.length ? npc.history.slice(-8).join('\n') : '(처음 만남)',
@@ -335,6 +337,8 @@ function mockNpc(npc, player, message, intent = '', places = [], ctx = { lv: 1, 
     if (rumor) return out(`${pick(['보물? 소문 하나 들었지.', '아, 그 얘기! 나도 들은 게 있어.', '쉿, 너한테만 알려 줄게.'])} ${rumor}`, { friendship_delta: 1, choices: ['고마워요, 가 볼게요!', '조언 좀 해 줘요', '또 올게요!'] });
     if (player.treasure) return out('보물은 네가 다 찾았다며? 정말 대단해!', { choices: ['헤헤, 고마워요', '조언 좀 해 줘요', '또 올게요!'] });
   }
+  // 오늘의 행사를 묻는다
+  if (!intent && /행사|축제|이벤트|달력/.test(message) && player.events?.today) return out(`${pick(['오늘? 마침 좋은 날이야.', '아, 오늘 행사 말이지!', '놓치면 아쉬울걸?'])} ${player.events.today.replace(/, 플레이어는 이미 해냄/g, '')} 열린대. 행사 달력을 한번 봐!`, { friendship_delta: 1, choices: ['고마워요, 가 볼게요!', '조언 좀 해 줘요', '또 올게요!'] });
   // 부탁을 받고 싶다
   if (intent === 'quest' || /부탁|도와|도울|도움|심부름|시킬|할 일|필요한 거/.test(message)) {
     if (q) return out(`아직 기다리고 있어! ${q.text ?? ''} ${how()}`, { guide_to: fetch ? go(src(q.item)?.go) : '' });

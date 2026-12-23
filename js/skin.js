@@ -3,7 +3,7 @@
 // 그래서 걷기·공격·구르기 같은 동작 코드와 모자·칼 같은 꾸미기는 하나도 고치지 않아도 된다.
 import * as THREE from '../vendor/three.mjs';
 import { GLTFLoader, cloneSkinned } from '../vendor/three-gltf.mjs';
-import { loadMotions, Motion } from './motion.js?v=5.26';
+import { loadMotions, Motion } from './motion.js?v=5.28';
 
 const HIDDEN_LAYER = 31;
 const cache = new Map();

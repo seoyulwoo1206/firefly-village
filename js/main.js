@@ -1,15 +1,15 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.26';
-import { makeMonster, animateMonster } from './monsters.js?v=5.26';
-import { preloadMonsters } from './monskin.js?v=5.26';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.28';
+import { makeMonster, animateMonster } from './monsters.js?v=5.28';
+import { preloadMonsters } from './monskin.js?v=5.28';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.26';
-import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.26';
-import { createResidents } from './residents.js?v=5.26';
-import { buildDungeon } from './dungeons.js?v=5.26';
+} from './world.js?v=5.28';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.28';
+import { createResidents } from './residents.js?v=5.28';
+import { buildDungeon } from './dungeons.js?v=5.28';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -17,25 +17,26 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.26';
+} from './data.js?v=5.28';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.26';
-import { sharedAI } from './ai-config.js?v=5.26';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.26';
-import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.26';
+import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.28';
+import { sharedAI } from './ai-config.js?v=5.28';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.28';
+import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.28';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js?v=5.26';
-import { cleanName, callName } from './names.js?v=5.26';
+import { cloud } from './cloud.js?v=5.28';
+import { cleanName, callName } from './names.js?v=5.28';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.26';
-import { createEggs } from './eggs.js?v=5.26';
-import { createPets } from './pets.js?v=5.26';
-import { createTreasure } from './treasure.js?v=5.26';
-import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.27'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.26';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.28';
+import { createEggs } from './eggs.js?v=5.28';
+import { createPets } from './pets.js?v=5.28';
+import { createTreasure } from './treasure.js?v=5.28';
+import { createEvents } from './events.js?v=5.28';
+import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.28'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.28';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -2200,6 +2201,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'j') toggleQuests();
   else if (k === 'k') pets.toggle();
   else if (k === 'g') treasure.toggle(); // 💎 보물 도감
+  else if (k === 'o') events.toggle(); // 📅 행사 달력
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? 1 : -1);
   else if (k === 'q') useSkill('dash');
   else if (k === 'r') useSkillSlot(0);
@@ -3223,7 +3225,7 @@ function abortVoyage() {
   player.userData.tool.visible = true; parcel.visible = Boolean(job);
 }
 // 섬 보물 상자: 하루에 한 번 다시 채워진다
-const ISLE_LOOT = { reef: { coins: 180, item: '진주', xp: 120 }, reef2: { coins: 260, item: '달빛 조각', xp: 160 }, sky: { coins: 400, item: '달빛 조각', xp: 260 }, shroom: { coins: 60, item: '방울버섯', xp: 40 }, dune: { coins: 130, item: '모래 장미', xp: 90 }, wind: { coins: 220, item: '바람꽃', xp: 150 }, pirate: { coins: 95, item: '해적 금화', xp: 65 }, ice: { coins: 170, item: '얼음꽃', xp: 115 }, volcano: { coins: 300, item: '용암 구슬', xp: 200 } }; // 어려운 섬일수록 보물이 크다
+const ISLE_LOOT = { reef: { coins: 180, item: '진주', xp: 120 }, reef2: { coins: 260, item: '달빛 조각', xp: 160 }, sky: { coins: 400, item: '달빛 조각', xp: 260 }, shroom: { coins: 60, item: '방울버섯', xp: 40 }, dune: { coins: 130, item: '모래 장미', xp: 90 }, wind: { coins: 220, item: '바람꽃', xp: 150 }, pirate: { coins: 95, item: '해적 금화', xp: 65 }, ice: { coins: 170, item: '얼음꽃', xp: 115 }, volcano: { coins: 300, item: '용암 구슬', xp: 200 }, candy: { coins: 45, item: '별사탕', xp: 30 }, moon: { coins: 140, item: '달떡', xp: 95 }, dino: { coins: 200, item: '호박 화석', xp: 135 } }; // 어려운 섬일수록 보물이 크다
 const chestOpen = (c) => save.isles.chest[c.id] === save.day;
 function openIsleChest(c) {
   if (chestOpen(c)) { if (elapsed - (c.openedAt ?? -9) < 2.5) return; sfx.fail(); toast('🎁 오늘은 이미 열었어요. 내일 다시 채워져요.'); return; } // 방금 연 상자를 연타해도 조용히
@@ -3465,6 +3467,7 @@ function nearestInteractable() {
       if (d < 2.6) consider(d + 0.3, { kind: 'bed', label: `🌙 ${b.bp.name}에서 자기` });
     }
     treasure.targets(x, z, consider); // 숨은 보물 (반쯤 묻힌 반짝임)
+    events.targets(x, z, consider); // 행사(상인·등불·무지개 단지)와 새 섬 명물
     if (crate) { const d = Math.hypot(crate.x - x, crate.z - z); if (d < 3.4) consider(d - 2, { kind: 'crate', label: '⭐ 별똥 상자 열기' }); }
     if (onVillaIsle(x, z)) for (const sp of villa.spots()) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < sp.r) consider(d - 1.3, { kind: 'villa', pos: sp, quiet: sp.id !== 'door' && villaDay(sp.id), run: () => villaUse(sp.id), label: villaLabel(sp) }); }
     { const d = Math.hypot(SCOPE.x - x, SCOPE.z - z); if (d < 2.8) consider(d - 1, { kind: 'scope', run: stargaze, label: isNightNow() ? '🔭 진짜 별자리 보기' : '🔭 망원경 (밤에 별이 보여요)' }); }
@@ -3566,7 +3569,7 @@ function hitNode(n) {
   const hitPos = new THREE.Vector3(n.x + ox(), n.y + 1.2, n.z);
   if (n.type === 'tree') { sfx.chop(); burst(hitPos, '#8b5a2b', 6, 3); burst(hitPos.clone().add(new THREE.Vector3(0, 2, 0)), '#5aad55', 6, 2); }
   else if (n.type === 'rock') { sfx.mine(); burst(hitPos, '#bbbbbb', 8, 4); }
-  else if (n.type === 'forage') { sfx.pickup(); burst(hitPos, { '모래 장미': '#ffb39a', 바람꽃: '#ff9ad0', '해적 금화': '#ffd23f', 얼음꽃: '#bff0ff', '용암 구슬': '#ff7a2a' }[n.item] ?? '#c79aff', 8, 3); }
+  else if (n.type === 'forage') { sfx.pickup(); burst(hitPos, { '모래 장미': '#ffb39a', 바람꽃: '#ff9ad0', '해적 금화': '#ffd23f', 얼음꽃: '#bff0ff', '용암 구슬': '#ff7a2a', 별사탕: '#ff9ec4', 달떡: '#fff3b8', '호박 화석': '#ffb13f' }[n.item] ?? '#c79aff', 8, 3); }
   else { sfx.crystal(); burst(hitPos, D?.T.node?.color ?? '#8fd8ff', 10, 4); }
   sparkFx(hitPos, n.type === 'tree' ? '#ffcf7a' : n.type === 'rock' ? '#ffffff' : '#8fd8ff');
   shake = 0.1;
@@ -3578,7 +3581,7 @@ function hitNode(n) {
     addItem('나무', 2 + Math.floor(Math.random() * 2));
     if (Math.random() < 0.18) addItem('고대 목재', 1);
   } else if (n.type === 'rock') addItem('돌', 2 + Math.floor(Math.random() * 2));
-  else addItem(n.item, 1);
+  else addItem(n.item, 1 + (n.type === 'forage' ? events.forageBonus(n.x, n.z) : 0)); // 오늘의 섬에서는 한 개 더
   sfx.pickup();
   gainXp(n.type === 'ore' ? 4 + Math.round(D.T.tier * 2) : 2);
   gainStat('str', 1, true);
@@ -4666,6 +4669,7 @@ function playerSummary() {
     today_story: save.story && !save.story.done ? save.story.title : null,
     pet: pets?.summary() ?? null,
     treasure: treasure.summary(dialogNpc), // 보물 도감 진행도와 이 이웃이 아는 소문
+    events: events.summary(), // 오늘 열리는 행사
   };
 }
 function mainQuestInfo() {
@@ -5537,7 +5541,7 @@ function renderVilla() {
 }
 
 // ================= 지도 =================
-const MAP_M = 320; const MAP_PX = 2048; const MAP_N = 1100; // 바다 건너 섬까지 보이게
+const MAP_M = 340; const MAP_PX = 2048; const MAP_N = 1100; // 바다 건너 섬까지 보이게
 const mapImg = document.createElement('canvas'); // 미니맵용 (땅 + 길·건물)
 const terrainImg = document.createElement('canvas'); // 땅 색만 (큰 지도는 길·건물을 그때그때 또렷하게 그린다)
 function buildMapImage() {
@@ -5819,8 +5823,9 @@ function drawBigMap() {
     if (!seen(x, z, 80)) return false;
     const px = size * k * grow;
     bm.font = `900 ${px}px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
-    const cx = X(x); const cy = Z(z) + dy * k * grow;
     const hw = bm.measureText(t).width / 2 + 3 * k; const hh = px * 0.62;
+    let cx = X(x); const cy = Z(z) + dy * k * grow;
+    if (cx > 0 && cx < W) cx = Math.min(W - hw - 2 * k, Math.max(hw + 2 * k, cx)); // 지도 끝에 있는 섬 이름이 잘리지 않게
     for (const b of boxes) if (Math.abs(b[0] - cx) < b[2] + hw && Math.abs(b[1] - cy) < b[3] + hh) return false;
     boxes.push([cx, cy, hw, hh]);
     bm.lineWidth = 3.5 * k; bm.strokeStyle = 'rgba(18,14,30,.85)';
@@ -6418,6 +6423,7 @@ function step(dt) {
   updateFx(dt);
   skills.update(dt, elapsed); // v5.27 새 기술 이펙트·버프
   treasure.update(dt, elapsed); // 숨은 보물 반짝임·도감 보상 꾸밈
+  events.update(dt, elapsed); // 오늘의 행사·도장 꾸밈
   torch.position.set(player.position.x, player.position.y + 3, player.position.z);
   sun.target.position.copy(player.position);
 
@@ -6472,7 +6478,7 @@ function step(dt) {
 const SHOP_KEYS = [0, 2, -3, 4, -1];
 let musicNext = 0;
 // 곡이 아직 없는 새 장소: [빌려 쓰는 곡, 조옮김(반음)]
-const MUSIC_LEND = { dun_root: ['dun_moss', -3], dun_cove: ['dun_sewer', 2], dun_crystal: ['dun_frost', 5], dun_glacier: ['dun_frost', -2], dun_magma: ['dun_ember', -4], isle_pirate: ['isle_dune', -2], isle_ice: ['isle_wind', 3], isle_volcano: ['isle_dune', -5] };
+const MUSIC_LEND = { dun_root: ['dun_moss', -3], dun_cove: ['dun_sewer', 2], dun_crystal: ['dun_frost', 5], dun_glacier: ['dun_frost', -2], dun_magma: ['dun_ember', -4], isle_pirate: ['isle_dune', -2], isle_ice: ['isle_wind', 3], isle_volcano: ['isle_dune', -5], isle_candy: ['isle_fun', 2], isle_moon: ['isle_wind', -4], isle_dino: ['isle_shroom', -3] };
 function musicTick() {
   const now = performance.now();
   if (now < musicNext) return;
@@ -6532,7 +6538,7 @@ const eggs = createEggs({
 pets = createPets({
   scene, village, save, player, P, heightAt, SEA_Y, PLACES, sfx, makeLabel, isTouch, ICON, EDIBLE, DUNGEON_X, PANELS, eggs,
   toast, banner, burst, floatText, ringFx, addCoins, addItem, persist, canAct, togglePanel, setPin,
-  isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city, quiet: quietNow,
+  isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city, quiet: quietNow, planeSpot,
   monsters: () => monsters, training: () => Boolean(run.train), maxHp,
   heal: (n) => { save.hp = Math.min(maxHp(), save.hp + n); },
   petHit: (m, k) => damageMonster(m, Math.max(1, Math.round(atkPower() * k)), null, false, 0, { power: 0.5 }),
@@ -6549,6 +6555,14 @@ const treasure = createTreasure({
   isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city,
 });
 PANELS.push('treasurePanel');
+// 날마다 열리는 행사 (js/events.js). 필요한 것만 넘겨준다
+const events = createEvents({
+  scene, village, save, player, P, heightAt, SEA_Y, HARBORS, ISLANDS, sfx, makeLabel, glowTex, isTouch, ICON, SELL,
+  toast, banner, burst, floatText, ringFx, addCoins, addItem, gainXp, persist, canAct, setPin, togglePanel, questEvent,
+  isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city, quiet: quietNow, planeSpot,
+  heal: (hp, en) => { save.hp = Math.min(maxHp(), save.hp + hp); save.energy = Math.min(maxEn(), save.energy + en); },
+});
+PANELS.push('eventPanel', 'eventShopPanel');
 // 기술 14가지와 ✨ 기술 창 (js/skills.js). 새 기술의 동작·이펙트, 끼운 세 칸 관리
 skills = createSkills({
   scene, player, P, save, sfx, isTouch, monsters, DUNGEON_X, PANELS, STATS,
@@ -6837,6 +6851,7 @@ window.__game = {
   errors: [], renderer,
 };
 window.__game.eggs = eggs;
+window.__game.events = events;
 window.__game.pets = pets;
 window.__game.skills = skills;
 loop();

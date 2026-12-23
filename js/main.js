@@ -4148,7 +4148,8 @@ function faceTarget() {
 }
 function attack() {
   if (!canAct() || P.ride) return;
-  if (currentTarget?.kind === 'node') { if (P.attackCd <= 0) hitNode(currentTarget.node); return; }
+  // v5.32: 던전에서 적이 바로 옆에 있으면 광석 옆이라도 캐지 않고 적을 친다 (광석은 E로도 캘 수 있다)
+  if (currentTarget?.kind === 'node' && !(P.area === 'dungeon' && nearestMonster(3))) { if (P.attackCd <= 0) hitNode(currentTarget.node); return; }
   if (P.attackCd > 0) { if (P.area === 'dungeon' && P.attackCd < 0.22) P.buffer = 0.25; return; } // 미리 눌러 두면 바로 이어진다
   P.work = null;
   const col = SWORD_FX[save.tools.sword];

@@ -111,7 +111,8 @@ test('처음 온 사람: 바로 시작해서 첫 전투까지', async (t) => {
   await t.test('전투 기술은 하나를 해 보면 다음 것을 알려 준다 (공격 → 구르기 → 모아 베기 → 내려찍기 → 찌르기)', async () => {
     const seen = [];
     const show = async () => { await G(() => window.__game.sim(3)); seen.push(await coachText(page)); };
-    await G(() => { const g2 = window.__game; for (const m of g2.monsters) m.position.z -= 60; g2.sim(1.5); }); // 안내만 보려고 슬라임은 잠깐 멀리
+    // 안내만 보려고 슬라임은 잠깐 멀리. 광석 옆에서는 클릭이 캐기라서 광석도 잠깐 치워 둔다
+    await G(() => { const g2 = window.__game; for (const m of g2.monsters) m.position.z -= 60; window.__ores = g2.nodes.filter((n) => n.alive && n.area === 'dungeon'); for (const n of window.__ores) { n.alive = false; n.respawn = Infinity; } g2.sim(1.5); });
     await show();
     // 아직 안 알려 준 것을 먼저 눌러 봐도 안내를 건너뛰지 않는다
     await G(() => { window.__game.useSkill('dash'); window.__game.sim(1); });
@@ -124,6 +125,26 @@ test('처음 온 사람: 바로 시작해서 첫 전투까지', async (t) => {
     assert.match(seen[0], /공격/); assert.match(seen[1], /구르기/); assert.match(seen[2], /크게 베기/); assert.match(seen[3], /내려찍기/); assert.match(seen[4], /찌르기/);
     assert.equal(seen[5], '');
     assert.deepEqual(await G(() => window.__game.save.tips), ['move', 'talk', 'atk', 'roll', 'hold', 'plunge', 'stab']);
+  });
+
+  await t.test('슬라임이 바로 옆에 있으면 광석 옆에서도 클릭은 캐기가 아니라 공격', async (st) => {
+    const r = await G(() => {
+      const g2 = window.__game;
+      for (const n of window.__ores) n.alive = true;
+      const n = window.__ores[0]; if (!n) return null;
+      const m = g2.monsters[0];
+      g2.player.position.set(n.x + g2.dunX, 0, n.z + n.col.r + 1.2);
+      g2.sim(0.05);
+      const prompt = document.getElementById('promptText').textContent;
+      m.position.set(n.x + 1.5, m.position.y, n.z + n.col.r + 1.2);
+      const hp0 = m.userData.hp; const ore0 = n.hp;
+      g2.P.attackCd = 0; g2.attack(); g2.sim(0.5);
+      return { prompt, hp0, hp: m.userData.hp, ore0, ore: n.hp };
+    });
+    if (!r) { st.skip('이번 동굴 모양에는 광석이 없어요'); return; }
+    assert.match(r.prompt, /캐기/, '광석 바로 옆에 서 있어야 해요');
+    assert.ok(r.hp < r.hp0, `슬라임이 맞아야 해요 (${r.hp0} → ${r.hp})`);
+    assert.equal(r.ore, r.ore0, '광석은 안 캐져야 해요');
   });
 
   await t.test('슬라임 3마리를 잡으면 전투 미션이 끝나고, 나오면 가입 권유가 한 번 뜬다', async () => {

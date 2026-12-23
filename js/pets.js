@@ -813,7 +813,7 @@ export function createPets(A) {
     followStep(dt, t);
     boltStep(dt);
     if (P.area === 'city') { yardStep(dt, t); homeStep(dt, t); shelter.glass.emissiveIntensity = A.isNight() ? 1.6 : 0; }
-    if (introT > 0 && !state().intro && !state().list.length) { introT -= dt; if (introT <= 0) { if (P.area === 'city' && A.quiet() && A.canAct()) { state().intro = 1; A.toast('🐾 달맞이 공원에 꼬리별 쉼터가 생겼어요! 동물 친구를 만나 보세요.'); A.persist(); } else introT = 5; } }
+    if (introT > 0 && A.selfIntro !== false && !state().intro && !state().list.length) { introT -= dt; if (introT <= 0) { if (P.area === 'city' && A.quiet() && A.canAct()) { state().intro = 1; A.toast('🐾 달맞이 공원에 꼬리별 쉼터가 생겼어요! 동물 친구를 만나 보세요.'); A.persist(); } else introT = 5; } }
     if (isOpen() && ui.shop !== atShelter()) { ui.shop = atShelter(); render(); }
   }
   function drawMap(g) { // 지도에 쉼터 지붕과 마당

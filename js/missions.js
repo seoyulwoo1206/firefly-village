@@ -55,7 +55,7 @@ export const OBJ = [
   O('fish', 'fish', 1, [2, 4], 8, (n) => `🎣 물고기 ${n}마리 낚기`, { find: '연못 낚시터' }),
   // 밤
   O('gather:반딧불 병', 'night', 1, [3, 6], 6, (n) => `🫙 밤에 반딧불 ${n}마리 잡기`, { spot: 'park' }, { night: true }),
-  O('star', 'night', 1, [1, 1], 30, () => '🔭 밤에 망원경으로 별자리 보기', { spot: 'scope' }, { night: true }),
+  O('star', 'night', 1, [1, 1], 30, () => '🔭 밤에 망원경으로 별자리 보기', { spot: 'scope' }, { night: true, need: 'stars' }),
   // 생활
   O('job', 'life', 1, [1, 2], 12, (n) => `📦 알바 ${n}번 하기`, { place: 'post' }),
   O('job:cook', 'life', 1, [1, 2], 13, (n) => `🍳 식당 주방 알바 ${n}번`, { place: 'restaurant' }),
@@ -89,7 +89,8 @@ export const OBJ = [
 export const OBJ_BY_KEY = Object.fromEntries(OBJ.map((o) => [o.key, o]));
 
 // ctx = { lv, sea } : 지금 플레이어가 할 수 있는 목표만
-const can = (o, ctx) => o.lv <= ctx.lv && (!o.sea || ctx.sea);
+// need: 아직 소개하지 않은 재미(별자리 등)는 ctx[need]가 false인 동안 시키지 않는다 (v5.30 장별 소개)
+const can = (o, ctx) => o.lv <= ctx.lv && (!o.sea || ctx.sea) && (!o.need || ctx[o.need] !== false);
 export const canDo = can;
 const pickOne = (a, rng) => a[Math.floor(rng() * a.length)];
 const between = ([a, b], rng, step = 1) => Math.round((a + Math.floor(rng() * (b - a + 1))) / step) * step || a;

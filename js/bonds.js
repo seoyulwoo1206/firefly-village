@@ -4,8 +4,8 @@
 //   ♥♥♥ 친한 친구(5점)      ⭐ 특별 부탁(보상 2배 + 특산 선물) · 15% 할인
 //   ♥♥♥♥ 단짝(7점)          그 주민만 주는 전용 꾸미기(옷장) · 20% 할인
 //   ♥♥♥♥♥ 둘도 없는 사이(9점) 우정 증표(늘 켜져 있는 능력) · 25% 할인
-import { RESIDENTS, WEARS, ICON, SELL } from './data.js?v=5.30';
-import { OBJ_BY_KEY, canDo, npcQuestText } from './missions.js?v=5.30';
+import { RESIDENTS, WEARS, ICON, SELL } from './data.js?v=5.31';
+import { OBJ_BY_KEY, canDo, npcQuestText } from './missions.js?v=5.31';
 
 export const heartsOf = (f) => Math.min(5, Math.ceil(Math.max(0, f) / 2));
 // 0: 아는 사이 · 1: 친구 · 2: 친한 친구 · 3: 단짝 · 4: 둘도 없는 사이

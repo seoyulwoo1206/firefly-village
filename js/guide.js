@@ -3,12 +3,12 @@
 // 행사(events.js EVENTS)·펫(pets.js PET_KINDS)·기술(skills.js SKILLS)을 늘리면 여기는 고치지 않아도 안내에 들어간다.
 // 플레이어 레벨에 맞는 곳만 자세히 적고, 아직 먼 곳은 이름과 레벨만 적어서 길이를 줄인다.
 // Claude에게 주는 글(guideText·worldText·eventsText)과 체험 모드 주민의 답(guideAnswer)이 같은 사실을 쓴다.
-import { DUNGEONS, MON_BASE, MON_VAR, ITEM_SOURCE, GOODS, MEALS, STATS, MAP_LABELS, zoneAt } from './data.js?v=5.30';
-import { GATES, ISLANDS, HARBORS, SKY, REEF, landOf, islandById } from './world.js?v=5.30';
-import { PLACES } from './city.js?v=5.30';
-import { EVENTS, eventsOn } from './events.js?v=5.30';
-import { PET_KINDS, PET_SHELTER } from './pets.js?v=5.30';
-import { SKILLS, SCHOOLS, LEARNABLE, SLOT_KEYS } from './skills.js?v=5.30';
+import { DUNGEONS, MON_BASE, MON_VAR, ITEM_SOURCE, GOODS, MEALS, STATS, MAP_LABELS, zoneAt } from './data.js?v=5.31';
+import { GATES, ISLANDS, HARBORS, SKY, REEF, landOf, islandById } from './world.js?v=5.31';
+import { PLACES } from './city.js?v=5.31';
+import { EVENTS, eventsOn } from './events.js?v=5.31';
+import { PET_KINDS, PET_SHELTER } from './pets.js?v=5.31';
+import { SKILLS, SCHOOLS, LEARNABLE, SLOT_KEYS } from './skills.js?v=5.31';
 
 export const AHEAD = 2; // 내 레벨보다 이만큼 높은 곳까지 자세히 알려 준다
 export const BEHIND = 5; // 내 레벨보다 이만큼 낮은 곳까지 자세히 알려 준다 (더 낮은 곳은 어디 있는지만)

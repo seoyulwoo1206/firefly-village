@@ -1,15 +1,15 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.30';
-import { makeMonster, animateMonster } from './monsters.js?v=5.30';
-import { preloadMonsters } from './monskin.js?v=5.30';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.31';
+import { makeMonster, animateMonster } from './monsters.js?v=5.31';
+import { preloadMonsters } from './monskin.js?v=5.31';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.30';
-import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.30';
-import { createResidents } from './residents.js?v=5.30';
-import { buildDungeon } from './dungeons.js?v=5.30';
+} from './world.js?v=5.31';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.31';
+import { createResidents } from './residents.js?v=5.31';
+import { buildDungeon } from './dungeons.js?v=5.31';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -17,27 +17,28 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.30';
+} from './data.js?v=5.31';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.30';
-import { sharedAI } from './ai-config.js?v=5.30';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.30';
-import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.30';
+import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.31';
+import { sharedAI } from './ai-config.js?v=5.31';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.31';
+import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.31';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js?v=5.30';
-import { keyStore } from './keystore.js?v=5.30';
-import { cleanName, callName } from './names.js?v=5.30';
+import { cloud } from './cloud.js?v=5.31';
+import { keyStore } from './keystore.js?v=5.31';
+import { cleanName, callName } from './names.js?v=5.31';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.30';
-import { createEggs } from './eggs.js?v=5.30';
-import { createPets } from './pets.js?v=5.30';
-import { createTreasure } from './treasure.js?v=5.30';
-import { createEvents } from './events.js?v=5.30';
-import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.30'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.30';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.31';
+import { createEggs } from './eggs.js?v=5.31';
+import { createPets } from './pets.js?v=5.31';
+import { createTreasure } from './treasure.js?v=5.31';
+import { createEvents } from './events.js?v=5.31';
+import { CHAPTERS, FINALE, INTROS, ROLE_ICON, ROLE_NAME, CH_BOSS_OF, DUNE_TREASURES, buildQuestLine, chapterOf, fliesBack } from './chapters.js?v=5.31';
+import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.31'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.31';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
@@ -744,7 +745,7 @@ function toast(msg) {
   setTimeout(() => e.remove(), 3300);
   while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
 }
-function banner(title, sub = '', kind = '') {
+function banner(title, sub = '', kind = '', ms = 2600) {
   const b = $('banner');
   b.classList.add('hidden'); void b.offsetWidth;
   b.className = `banner hidden${kind ? ` b-${kind}` : ''}`;
@@ -758,7 +759,7 @@ function banner(title, sub = '', kind = '') {
   const d = hits($('dialog')); const qr = d ? null : hits($('quests'));
   if (d && d.top - bh - 6 >= 4) b.style.top = `${Math.round(d.top - bh - 6)}px`;
   else if (qr && qr.bottom + 8 + bh < innerHeight * 0.72) b.style.top = `${Math.round(qr.bottom + 8)}px`;
-  clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.add('hidden'), 2600);
+  clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.add('hidden'), ms);
 }
 let lastPop = null;
 function addItem(name, qty, quiet = false) {
@@ -1122,11 +1123,25 @@ function renderStats() {
 }
 
 // ================= 퀘스트 =================
-const BOSS_OF = { golem: 'moss', 'slime:king': 'sewer', 'golem:magma': 'ember', 'spider:queen': 'frost', 'wisp:keeper': 'light', 'beetle:stag': 'root', 'golem:crystal': 'crystal' };
-// 미션은 앞에서부터 아직 안 끝낸 3개 중에 골라서 한다 (고른 미션이 길 안내를 받는다)
+const BOSS_OF = { golem: 'moss', 'slime:king': 'sewer', 'golem:magma': 'ember', 'spider:queen': 'frost', 'wisp:keeper': 'light', 'beetle:stag': 'root', 'golem:crystal': 'crystal', ...CH_BOSS_OF };
+// v5.30 미션은 레벨 구간 네 개(장)로 나뉜다 (js/chapters.js). 필수 줄(QLINE.MAIN)은 지금 장에서 아직 안 끝낸 앞의 3개 중에 골라서 하고,
+// 예전 미션 가운데 필수에서 빠진 것은 선택 미션(QLINE.SIDE)으로 남는다. 고른 미션이 길 안내를 받는다.
 const OPEN_N = 3;
-function openQuests() { const list = QUESTS.filter((q) => !save.quest.done.includes(q.id)).slice(0, OPEN_N); const sq = storyQuest(); if (sq) list.push(sq); return list; }
-function currentQuest() { const open = openQuests(); return open.find((q) => q.id === save.quest.pick) ?? open[0] ?? null; }
+const QLINE = buildQuestLine(QUESTS, 450); // 4장 "전투력 올리기" 목표. 구름 신전 권장(875)은 높아서, 가장 좋은 검·갑옷에 능력치 8쯤이면 닿는 값으로
+for (const q of QLINE.SIDE) if (typeof q.obj === 'string') q.obj = OBJ_BY_KEY[q.obj];
+const qx = { treasure: null, events: null }; // 미션 진행도를 읽어 올 곳 (세상을 다 지은 뒤에 채운다)
+// 예전부터 하던 사람이 이미 지나온 장(보스와 칭호를 끝낸 장)에 남은 새 미션은 save.quest.late에 적어 두고 선택 미션처럼 보여 준다 (장은 넘어간 것으로 친다)
+const isLate = (q) => Boolean(save.quest.late?.includes(q.id));
+const passed = () => (save.quest.late?.length ? [...save.quest.done, ...save.quest.late] : save.quest.done);
+const curChapter = () => chapterOf(QLINE.MAIN, passed());
+const mainOpen = () => { const ch = curChapter(); const ps = passed(); return ch ? QLINE.MAIN.filter((q) => q.ch === ch && !ps.includes(q.id)).slice(0, OPEN_N) : []; };
+const sideOpen = () => { const ch = curChapter() ?? 99; return [...QLINE.MAIN.filter((q) => isLate(q) && !save.quest.done.includes(q.id)), ...QLINE.SIDE.filter((q) => q.ch <= ch && !save.quest.done.includes(q.id))]; };
+function openQuests() { const list = mainOpen(); const sq = storyQuest(); if (sq) list.push(sq); return list; }
+// 진행도를 세고 완료를 확인하는 미션: 열린 필수 + 선택 + 오늘의 이야기
+function activeQuests() { return [...openQuests(), ...sideOpen()]; }
+function currentQuest() { const open = openQuests(); return open.find((q) => q.id === save.quest.pick) ?? sideOpen().find((q) => q.id === save.quest.pick) ?? open[0] ?? null; }
+// 네 가지 새 재미(행사·펫·보물·별자리)를 이미 소개했는지. 소개 미션이 열리거나, 이미 써 본 사람이면 true
+const introduced = (k) => Boolean(save.intro?.[k]);
 function pickQuest(id) { save.quest.pick = id; sfx.pickup(); renderQuests(); const q = currentQuest(); if (q) questIntro(q); persist(); }
 function questProgress(q) {
   if (q.story) return save.quest.progs.story ?? 0;
@@ -1142,18 +1157,30 @@ function questProgress(q) {
   if (q.type === 'learn') return save.skills.length;
   if (q.type === 'outfit') return save.outfits.length - 1 + save.closet.filter((id) => !WEAR_BY_ID[id]?.earn).length;
   if (q.type === 'kill' && BOSS_OF[q.target] && save.dun[BOSS_OF[q.target]]?.cleared) return q.need;
+  // v5.30 장 미션: 저장된 값에서 바로 읽는다 (이미 해 둔 사람은 자동으로 끝난다)
+  if (q.type === 'pet') return save.pets?.list?.length ?? 0;
+  if (q.type === 'treasure') return qx.treasure?.count() ?? 0;
+  if (q.type === 'treasureAt') return DUNE_TREASURES.filter((id) => save.treasure?.found?.[id]).length;
+  if (q.type === 'constel') return save.constel?.length ?? 0;
+  if (q.type === 'gear') return save.tools.sword + save.tools.armor;
+  if (q.type === 'loadout') return (save.loadout ?? []).filter(Boolean).length;
+  if (q.type === 'power') return basePower();
+  if (q.type === 'isleSeen') return save.isles.seen.includes(q.target) ? q.need : 0;
+  if (q.type === 'chestAt') return save.isles.chest[q.target] ? q.need : 0;
+  if (q.type === 'event') return Math.max(save.quest.progs[q.id] ?? 0, qx.events?.total() ? 1 : 0);
+  if (q.type === 'ride') return Math.max(save.quest.progs[q.id] ?? 0, save.isles.rideDay ? 1 : 0);
   return save.quest.progs[q.id] ?? 0;
 }
 const evMatch = (want, type, target) => want == null || want === target || (type === 'kill' && typeof target === 'string' && !want.includes(':') && target.split(':')[0] === want);
 function questEvent(type, target = null, qty = 1) {
   bountyEvent(type, target, qty);
   npcTaskEvent(type, target, qty);
-  for (const q of openQuests()) if (q.type === type && evMatch(q.target ?? null, type, target)) save.quest.progs[q.id] = (save.quest.progs[q.id] ?? 0) + qty;
+  for (const q of activeQuests()) if (q.type === type && evMatch(q.target ?? null, type, target)) save.quest.progs[q.id] = (save.quest.progs[q.id] ?? 0) + qty;
   checkQuestDone();
 }
 let questLock = false;
 function checkQuestDone() {
-  const q = openQuests().find((o) => questProgress(o) >= o.need);
+  const q = activeQuests().find((o) => questProgress(o) >= o.need);
   if (q?.story && !questLock) { advanceStory(); renderQuests(); return; }
   if (q && !questLock) {
     questLock = true;
@@ -1164,14 +1191,19 @@ function checkQuestDone() {
     sfx.quest();
     banner(save.name ? `✅ ${sir()}미션 완료!` : `✅ 미션 완료! ${q.title}`, `${save.name ? `${q.title} · ` : ''}✨+${r.coins ?? 0}${r.xp ? ` · ⭐+${r.xp}` : ''}${Object.keys(r.items ?? {}).map((k) => ` · ${ICON[k] ?? ''}${k}`).join('')}`, 'win');
     burst(above(1.5), '#9be89a', 22, 6);
+    const ch0 = curChapter();
     save.quest.done.push(q.id); delete save.quest.progs[q.id];
     save.quest.idx = save.quest.done.length;
     if (wasPick) save.quest.pick = null;
     questLock = false;
     if (r.xp) setTimeout(() => gainXp(r.xp), 900);
+    // 장의 보스를 잡으면 길잡이 반딧불 한 마리가 돌아온다. 장이 끝나면 다음 장(또는 마지막 장면)
+    const C = q.side ? null : CHAPTERS[q.ch - 1];
+    if (C && q.role === 'boss') { storySay(`🔆 ${C.fly}가 돌아왔어요! (${fliesBack(QLINE.MAIN, save.quest.done)}/${CHAPTERS.length})`, C.back, 'win'); refreshFlies(true); }
+    const ch1 = curChapter();
+    if (!q.side && ch1 !== ch0) { if (ch1) chapterCheck(); else storySay(FINALE.title, FINALE.sub, 'win'); }
     const next = currentQuest();
-    if (next && wasPick) setTimeout(() => questIntro(next), 2800);
-    else if (!next) setTimeout(() => banner('모든 미션 완료! 🎉', save.name ? `${callName(save.name)}은 이제 반딧불 시의 영웅이에요` : '이제 반딧불 시의 영웅이에요'), 2700);
+    if (next && wasPick && ch1 === ch0 && !(C && q.role === 'boss')) setTimeout(() => questIntro(next), 2800);
     persist();
     setTimeout(checkQuestDone, 1500); // 이미 조건을 채운 다른 미션
   }
@@ -1217,6 +1249,12 @@ function questTarget(q = currentQuest()) {
   if (!q || !residents) return null;
   if (q.obj) return objWhere(q.obj);
   const { x, z } = lp();
+  if (q.isle) { const t = isleWhere(q, x, z); if (t) return t; }
+  if (q.type === 'pet' && pets) return { x: pets.SH.x, z: pets.SH.z + 3, name: '꼬리별 쉼터', emoji: '🐾' };
+  if (q.type === 'constel') { const sp = SPOT_BY_ID.scope; return { x: sp.x, z: sp.z, name: sp.name, emoji: sp.emoji }; }
+  if (q.type === 'loadout') { const p = PLACES.dojo; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
+  if (q.type === 'treasure' && qx.treasure) { const t = nearestTreasure((u) => u.set === 'city') ?? nearestTreasure(); if (t) return t; }
+  if (q.type === 'event' && qx.events) { const t = eventWhere(); if (t) return t; }
   if (q.goal?.startsWith('gate:')) return gateWhere(q.goal.slice(5));
   if (q.goal && PLACES[q.goal]) { const p = PLACES[q.goal]; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
   if (q.type === 'meet' || q.type === 'friends') return nearestNpc((n) => (q.type === 'meet' && save.met.includes(n.id)) || (q.type === 'friends' && save.npcs[n.id].friendship >= 4));
@@ -1228,6 +1266,111 @@ function questTarget(q = currentQuest()) {
   if (q.type === 'learn') { const p = PLACES.dojo; return { x: p.x, z: p.z, name: p.name, emoji: p.emoji }; }
   return null;
 }
+// v5.30 장 미션의 "어디": 그 섬에 있지 않으면 가까운 항구부터, 섬에 닿으면 할 일이 있는 자리
+function isleWhere(q, x, z) {
+  if (q.isle === 'sky') return { x: SKY.x, z: SKY.z, name: `비행기로 ${SKY.name}`, emoji: SKY.emoji };
+  const I = islandById(q.isle); if (!I) return null;
+  if (landOf(x, z) !== q.isle) return { x: I.land.x, z: I.land.z, name: `배 타고 ${I.name}`, emoji: I.emoji }; // 길 안내가 가까운 항구부터 이어 준다
+  if (q.type === 'ride' && isles?.rides?.length) { const R = [...isles.rides].sort((u, v) => Math.hypot(u.board.x - x, u.board.z - z) - Math.hypot(v.board.x - x, v.board.z - z))[0]; return { x: R.board.x, z: R.board.z, name: R.name, emoji: R.emoji }; }
+  if (q.type === 'chestAt') { const c = isles?.chests?.find((k) => k.id === q.target); if (c) return { x: c.x, z: c.z, name: '섬 보물 상자', emoji: '🎁' }; }
+  if (q.type === 'treasureAt') return nearestTreasure((u) => DUNE_TREASURES.includes(u.id));
+  return null;
+}
+// 아직 못 찾은 보물 가운데 가장 가까운 것의 "근처" (정확한 자리는 안 알려 준다)
+function nearestTreasure(ok = () => true) {
+  const T = qx.treasure; if (!T) return null;
+  const { x, z } = lp(); let best = null; let bd = Infinity;
+  for (const u of T.list) { if (T.has(u.id) || u.sea || u.y === 'sky' || !ok(u)) continue; const d = Math.hypot(u.x - x, u.z - z); if (d < bd) { bd = d; best = u; } }
+  return best ? { ...T.pinSpot(best), name: '보물 단서', emoji: '💎' } : null;
+}
+// 오늘 아직 안 한 행사가 열리는 곳 (지금 열려 있는 것부터)
+function eventWhere() {
+  const E = qx.events; const st = E.state();
+  const list = E.today().filter((e) => !st.done[e.id]); if (!list.length) return null;
+  const e = list.find((k) => E.run[k.id]) ?? list[0];
+  let w = null; try { w = E.H[e.id]?.where?.(E.run[e.id]); } catch { w = null; }
+  return w && Number.isFinite(w.x) ? { x: w.x, z: w.z, name: `${e.name}${E.run[e.id] ? '' : ` (${e.from}시부터)`}`, emoji: e.icon } : null;
+}
+// ---------- 이야기 알림: 다른 알림이 지나간 뒤에 하나씩, 읽을 만큼 길게 ----------
+const storyQ = []; let storyQT = 0;
+function storySay(title, sub = '', kind = 'quest') { storyQ.push([title, sub, kind]); storyQT = Math.max(storyQT, 2.9); }
+function storyStep(dt) {
+  if (!storyQ.length) return;
+  storyQT -= dt; if (storyQT > 0 || !quietNow() || P.area !== 'city' && storyQ[0][2] !== 'win') return;
+  const [title, sub, kind] = storyQ.shift(); storyQT = 5.6;
+  sfx.quest(); banner(title, sub, kind, 5200);
+}
+// 장이 열릴 때 한 번: 루미가 이번 장의 이야기를 들려준다 (1장은 첫 미션을 끝낸 뒤에)
+function chapterCheck() {
+  const ch = curChapter(); if (!ch) return;
+  save.chap ??= { seen: {} }; save.chap.seen ??= {};
+  if (save.chap.seen[ch] || (ch === 1 && !save.quest.done.length)) return;
+  save.chap.seen[ch] = save.day;
+  const C = CHAPTERS[ch - 1];
+  storySay(`🔆 ${ch}장 · ${C.name}`, C.intro, 'quest');
+  persist();
+}
+// 네 가지 새 재미는 그 장의 소개 미션이 열릴 때 한 번만 소개한다. 이미 써 본 사람에게는 소개 없이 켜 둔다
+function introCheck() {
+  const I = (save.intro ??= {}); let changed = false;
+  const legacy = { pet: (save.pets?.list?.length ?? 0) > 0, event: (qx.events?.total() ?? 0) > 0, treasure: (qx.treasure?.count() ?? 0) > 0, stars: (save.constel?.length ?? 0) > 0 };
+  for (const [k, on] of Object.entries(legacy)) if (on && !I[k]) { I[k] = save.day; changed = true; }
+  for (const q of mainOpen()) {
+    if (!q.intro || I[q.intro]) continue;
+    I[q.intro] = save.day; changed = true;
+    const T = INTROS[q.intro]; storySay(`${T.icon} ${T.title}`, T.sub(isTouch), 'quest');
+  }
+  if (changed) { updateIntroUi(); persist(); }
+}
+function updateIntroUi() {
+  for (const k of ['pet', 'event', 'treasure']) document.body.classList.toggle(`noi-${k}`, !introduced(k));
+}
+// 저장된 값으로 끝나는 미션(펫 입양·보물·칭호 등)이 있어서, 조금씩 쉬어 가며 다시 확인한다
+let qPollT = 2; let qSig = '';
+function pollQuests(dt) {
+  qPollT -= dt; if (qPollT > 0 || !residents) return; qPollT = 1.2;
+  chapterCheck(); introCheck();
+  if (!questLock && activeQuests().some((o) => !o.story && questProgress(o) >= o.need)) { checkQuestDone(); qPollT = 3; return; }
+  const cq = currentQuest(); const sig = `${cq?.id}:${cq ? questProgress(cq) : ''}:${sideOpen().length}`;
+  if (sig !== qSig) { qSig = sig; renderQuests(); }
+}
+// 미션 줄이 바뀐 뒤 처음 켰을 때 한 번: 이미 해 둔 일로 끝나는 미션을 조용히 넘기고 보상은 묶어서 한 번에 준다
+function settleQuests() {
+  save.chap ??= { seen: {} }; save.chap.seen ??= {}; save.intro ??= {};
+  if (save.questV === 2) { updateIntroUi(); refreshFlies(); return; }
+  save.questV = 2;
+  const fresh = !save.quest.done.length && save.level === 1;
+  if (!fresh) {
+    const sum = { coins: 0, xp: 0, items: {}, n: 0 };
+    const finish = (q) => {
+      save.quest.done.push(q.id); delete save.quest.progs[q.id]; sum.n += 1;
+      sum.coins += q.reward.coins ?? 0; sum.xp += q.reward.xp ?? 0;
+      for (const [k, v] of Object.entries(q.reward.items ?? {})) sum.items[k] = (sum.items[k] ?? 0) + v;
+      if (q.intro) save.intro[q.intro] ??= save.day;
+    };
+    for (let i = 0; i < 120; i++) {
+      const q = [...mainOpen(), ...sideOpen()].find((o) => questProgress(o) >= o.need);
+      if (q) { finish(q); continue; }
+      // 이 장의 보스와 칭호를 이미 끝낸 사람은 다음 장으로. 남은 새 미션은 선택 미션으로 돌린다
+      const ch = curChapter(); if (!ch) break;
+      const inCh = QLINE.MAIN.filter((o) => o.ch === ch); const ends = inCh.filter((o) => o.role === 'boss' || o.role === 'end');
+      if (!ends.length || !ends.every((o) => save.quest.done.includes(o.id) || questProgress(o) >= o.need)) break;
+      for (const o of ends) if (!save.quest.done.includes(o.id)) finish(o);
+      save.quest.late ??= [];
+      for (const o of inCh) if (!save.quest.done.includes(o.id)) { save.quest.late.push(o.id); if (o.intro) save.intro[o.intro] ??= save.day; }
+    }
+    const ch = curChapter() ?? CHAPTERS.length + 1;
+    for (let n = 1; n < ch; n++) save.chap.seen[n] ??= save.day;
+    save.quest.idx = save.quest.done.length;
+    if (!activeQuests().some((o) => o.id === save.quest.pick)) save.quest.pick = null;
+    if (sum.n) {
+      save.coins += sum.coins; for (const [k, v] of Object.entries(sum.items)) addItem(k, v, true);
+      storySay('🔆 미션이 네 구간으로 새로 짜였어요', `이미 해 둔 일 ${sum.n}개 완료 · ✨+${sum.coins} · ⭐+${sum.xp} · 끝낸 기록은 그대로예요`, 'win');
+      if (sum.xp) setTimeout(() => gainXp(sum.xp), 3400);
+    } else storySay('🔆 미션이 네 구간으로 새로 짜였어요', '끝낸 기록은 그대로예요. 미션 창에서 지금 구간을 확인해요.', 'quest');
+  }
+  updateIntroUi(); refreshFlies(); persist();
+}
 // 새 미션을 시작할 때: 무엇을, 어디서 하는지 크게 알려 준다
 function questIntro(q) {
   const t = questTarget(q);
@@ -1236,7 +1379,7 @@ function questIntro(q) {
 
 // ================= v5.3 오늘의 이야기: 세 걸음짜리 작은 이야기 =================
 // 키가 있으면 Claude가 그날 이야기를 새로 쓰고, 없으면 이야기책(js/missions.js)에서 꺼낸다.
-const storyCtx = () => ({ lv: save.level, sea: save.isles.seen.length > 0, night: isNightNow() });
+const storyCtx = () => ({ lv: save.level, sea: save.isles.seen.length > 0, night: isNightNow(), stars: introduced('stars') });
 function storyQuest() {
   const st = save.story; if (!st || st.done || !Array.isArray(st.steps)) return null;
   const sp = st.steps[st.step]; const o = OBJ_BY_KEY[sp?.key]; if (!o) return null;
@@ -1264,7 +1407,7 @@ function advanceStory() {
   persist();
   setTimeout(checkQuestDone, 1500);
 }
-let guildOpen = false;
+let guildOpen = false; let sideListOpen = false;
 let storyBusy = false;
 function ensureStory(announce = true) {
   const st = save.story;
@@ -1451,7 +1594,8 @@ let bugNight = -1; let bugTotal = 0;
 function clearBugs() { for (const b of bugs) village.remove(b); bugs.length = 0; }
 function spawnBugs() {
   clearBugs();
-  for (let i = 0, tries = 0; i < 16 && tries < 300; tries++) {
+  const want = 10 + 3 * fliesBack(QLINE.MAIN, save.quest.done); // 길잡이 반딧불이 돌아올수록 밤의 반딧불이 늘어난다 (10 → 22)
+  for (let i = 0, tries = 0; i < want && tries < 400; tries++) {
     const [cx, cz, r] = BUG_SPOTS[i % BUG_SPOTS.length];
     const a = Math.random() * Math.PI * 2; const d = Math.sqrt(Math.random()) * r;
     const x = cx + Math.cos(a) * d; const z = cz + Math.sin(a) * d;
@@ -1461,6 +1605,24 @@ function spawnBugs() {
     sp.position.set(x, h + 1.3, z); village.add(sp); bugs.push(sp); i++;
   }
   bugTotal = bugs.length;
+}
+// v5.30 돌아온 길잡이 반딧불: 밤이면 광장 분수 위를 맴돈다 (장의 보스를 잡을 때마다 한 마리)
+const guideFlies = [];
+const flyMat = new THREE.SpriteMaterial({ map: glowTex, color: '#ffc94a', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+function refreshFlies(respawn = false) {
+  const n = fliesBack(QLINE.MAIN, save.quest.done);
+  while (guideFlies.length < n) { const sp = new THREE.Sprite(flyMat); sp.scale.setScalar(1.1); sp.visible = false; village.add(sp); guideFlies.push(sp); }
+  if (respawn && isNightNow() && bugNight >= 0) spawnBugs();
+}
+function updateFlies(t) {
+  const on = isNightNow() && P.area === 'city';
+  const y0 = guideFlies.length && on ? heightAt(0, 4) + 3.4 : 0;
+  guideFlies.forEach((sp, i) => {
+    sp.visible = on; if (!on) return;
+    const a = t * 0.45 + (i / guideFlies.length) * Math.PI * 2;
+    sp.position.set(Math.cos(a) * 3.6, y0 + Math.sin(t * 1.2 + i * 1.7) * 0.55, 4 + Math.sin(a) * 3.6);
+    sp.scale.setScalar(1.05 + Math.sin(t * 3.1 + i) * 0.2);
+  });
 }
 // 달맞이 공원 망원경: 밤에 별자리 잇기 → 지혜·경험치, 가끔 달빛 조각
 const SCOPE = { x: 25.5, z: 36.5 };
@@ -1507,7 +1669,7 @@ function nightRow() {
     box.appendChild(b);
   };
   go(`🫙 반딧불 잡기 ${bugTotal - bugs.length}/${bugTotal}`, 14, 40, '🫙', '반딧불 숲', bugs.length === 0);
-  go(save.stars === night ? '🔭 별 보기 ✓' : '🔭 별 보기', SCOPE.x, SCOPE.z, '🔭', '달맞이 공원 망원경', save.stars === night);
+  if (introduced('stars')) go(save.stars === night ? '🔭 별 보기 ✓' : '🔭 별 보기', SCOPE.x, SCOPE.z, '🔭', '달맞이 공원 망원경', save.stars === night);
   go('🍢 야시장', PLACES.skewer.x, PLACES.skewer.z, '🍢', '꽥꽥 꼬치 야시장');
   go('🎣 밤낚시', POND.x, POND.z - POND.r - 1.5, '🎣', '연못 낚시터');
   return box;
@@ -1516,12 +1678,13 @@ let wasNight = null;
 function updateNight(dt, t) {
   const night = isNightNow();
   if (night !== wasNight) {
-    if (night && wasNight === false && save.nightTip !== save.day) { save.nightTip = save.day; banner('🌙 밤이 됐어요', '반딧불 잡기 · 🔭 별 보기 · 🍢 야시장 · 밤낚시 · 24시 상회·길드·체육관', 'quest'); }
+    if (night && wasNight === false && save.nightTip !== save.day) { save.nightTip = save.day; banner('🌙 밤이 됐어요', `반딧불 잡기${introduced('stars') ? ' · 🔭 별 보기' : ''} · 🍢 야시장 · 밤낚시 · 24시 상회·길드·체육관`, 'quest'); }
     wasNight = night; renderQuests();
   }
   const key = hourNow() < 5 ? save.day - 1 : save.day;
   if (night && bugNight !== key) { bugNight = key; spawnBugs(); renderQuests(); }
   if (!night && bugs.length) clearBugs();
+  updateFlies(t);
   const px = player.position.x; const pz = player.position.z;
   for (let i = bugs.length - 1; i >= 0; i--) {
     const b = bugs[i]; const u = b.userData;
@@ -1571,7 +1734,9 @@ function renderQuests() {
   if (q) {
     const prog = questProgress(q);
     const bar = el('div', 'q-prog'); const fill = el('div'); fill.style.width = `${Math.min(1, prog / q.need) * 100}%`; bar.appendChild(fill);
-    const tl = el('b', 'q-title2', q.story ? `📖 ${q.desc} ` : `🎯 ${q.title} `); tl.appendChild(el('small', 'q-num', `${Math.min(prog, q.need)}/${q.need}`));
+    const ch = curChapter(); const C = ch ? CHAPTERS[ch - 1] : null;
+    if (!q.story) main.appendChild(el('div', 'q-chap', q.side || isLate(q) ? `🧩 선택 미션 · 안 해도 이야기는 이어져요` : `🔆 ${q.ch}장 ${C.name} · ${q.role ? ROLE_NAME[q.role] : `돌아온 반딧불 ${fliesBack(QLINE.MAIN, save.quest.done)}/${CHAPTERS.length}`}`));
+    const tl = el('b', 'q-title2', q.story ? `📖 ${q.desc} ` : `${q.side || isLate(q) ? '🧩' : ROLE_ICON[q.role] ?? '🎯'} ${q.title} `); tl.appendChild(el('small', 'q-num', `${Math.min(prog, q.need)}/${q.need}`));
     main.append(tl, bar, el('div', 'q-how', q.story ? `오늘의 이야기 「${q.title}」 ${q.stepNo}/${q.stepN}${save.story.by === 'claude' ? ' · ✍️ Claude' : ''}` : q.desc));
     const t = questTarget(q);
     if (t) {
@@ -1602,8 +1767,9 @@ function renderQuests() {
       }
       main.appendChild(box);
     }
-    setText('qStep', q.story ? '📖' : `${save.quest.done.length + 1}/${QUESTS.length}`);
-  } else { main.appendChild(el('b', null, storyBusy ? '📖 Claude가 오늘의 이야기를 쓰는 중…' : '오늘 미션은 다 했어요! 🌙')); setText('qStep', ''); }
+    const inCh = ch ? QLINE.MAIN.filter((o) => o.ch === ch) : [];
+    setText('qStep', q.story ? '📖' : q.side || isLate(q) ? '선택' : `${q.ch}장 ${inCh.filter((o) => passed().includes(o.id)).length + 1}/${inCh.length}`);
+  } else { main.appendChild(el('b', null, storyBusy ? '📖 Claude가 오늘의 이야기를 쓰는 중…' : curChapter() ? '오늘 미션은 다 했어요! 🌙' : '🔆 반딧불이 모두 돌아왔어요! 오늘 미션도 끝 🌙')); setText('qStep', ''); }
   if (q && storyBusy) main.appendChild(el('div', 'q-how', '📖 Claude가 오늘의 이야기를 쓰는 중…'));
   else if (q && save.story?.done) main.appendChild(el('div', 'q-how', '📖 오늘의 이야기는 끝! 내일 아침에 새 이야기가 와요'));
   if (isNightNow()) main.appendChild(nightRow());
@@ -1611,6 +1777,22 @@ function renderQuests() {
   const todo = residents.list.filter((n) => save.npcs[n.id].quest);
   const nReady = todo.filter((n) => npcQuestReady(save.npcs[n.id].quest)).length;
   setText('qBadge', todo.length ? `${nReady ? '✅' : '📋'}${todo.length}` : '');
+  // v5.30 선택 미션: 한 줄로 접어 두고, 펴서 누르면 그 미션을 따라간다
+  const sides = sideOpen();
+  if (sides.length) {
+    const head = el('button', 'q-todo q-guild q-sidehead'); head.type = 'button';
+    head.append(el('b', null, `🧩 선택 미션 ${sides.length}개`), el('small', null, sideListOpen ? '눌러서 접기' : '눌러서 펴기 · 하고 싶은 것만'));
+    head.addEventListener('click', () => { sideListOpen = !sideListOpen; renderQuests(); });
+    side.appendChild(head);
+    if (sideListOpen) for (const o of sides) {
+      const row = el('button', `q-todo q-bounty${q && o.id === q.id ? ' ready' : ''}`); row.type = 'button';
+      const op = questProgress(o);
+      row.append(el('span', null, `${q && o.id === q.id ? '▶ ' : ''}${o.title}`), el('small', null, `${op ? `${Math.min(op, o.need)}/${o.need} · ` : ''}✨${o.reward.coins ?? 0}${o.reward.xp ? ` ⭐${o.reward.xp}` : ''}`));
+      row.title = o.desc;
+      row.addEventListener('click', () => pickQuest(q && o.id === q.id ? null : o.id));
+      side.appendChild(row);
+    }
+  }
   // 오늘의 길드 의뢰: 한 줄로 접어 두고, 누르면 펴진다
   if (save.registered && save.bounty.day === save.day && save.bounty.list.length) {
     const bl = save.bounty.list; const got = bl.filter((b) => b.done).length; const ok = bl.filter((b) => !b.done && b.prog >= b.need).length;
@@ -1651,7 +1833,7 @@ function ensureBounties() {
   if (save.bounty.day === save.day && save.bounty.list.length) return;
   // v5.3: 목표 60여 가지에서 종류가 겹치지 않게 4개. 어제 나온 건 오늘 안 나온다 (js/missions.js)
   const prev = (save.bounty.list ?? []).map((b) => b.key ?? `${b.type}${b.target ? `:${b.target}` : ''}`);
-  save.bounty = { day: save.day, list: rollBounties(seeded(save.day * 7919 + 13), { lv: save.level, sea: save.isles.seen.length > 0 }, prev) };
+  save.bounty = { day: save.day, list: rollBounties(seeded(save.day * 7919 + 13), { lv: save.level, sea: save.isles.seen.length > 0, stars: introduced('stars') }, prev) };
 }
 function bountyEvent(type, target, qty) {
   if (save.bounty.day !== save.day) return;
@@ -4668,8 +4850,8 @@ function playerSummary() {
     neighbor_requests: residents.list.filter((n) => save.npcs[n.id].quest).map((n) => `${n.name}: ${npcQuestText(save.npcs[n.id].quest)}`),
     today_story: save.story && !save.story.done ? save.story.title : null,
     pet: pets?.summary() ?? null,
-    treasure: treasure.summary(dialogNpc), // 보물 도감 진행도와 이 이웃이 아는 소문
-    events: events.summary(), // 오늘 열리는 행사
+    treasure: introduced('treasure') ? treasure.summary(dialogNpc) : null, // 보물 도감 진행도와 이 이웃이 아는 소문
+    events: introduced('event') ? events.summary() : null, // 오늘 열리는 행사
   };
 }
 function mainQuestInfo() {
@@ -6113,6 +6295,7 @@ let camK = 1;
 
 function step(dt) {
   elapsed += dt;
+  storyStep(dt); pollQuests(dt);
   P.attackCd = Math.max(0, P.attackCd - dt);
   P.hurtCd = Math.max(0, P.hurtCd - dt);
   P.counter = Math.max(0, (P.counter ?? 0) - dt);
@@ -6536,6 +6719,7 @@ const eggs = createEggs({
 });
 // 펫 키우기 (js/pets.js). 달맞이 공원의 꼬리별 쉼터, 따라다니는 펫, 🐾 펫 창
 pets = createPets({
+  selfIntro: false, // v5.30 펫 소개는 2장 미션이 한다
   scene, village, save, player, P, heightAt, SEA_Y, PLACES, sfx, makeLabel, isTouch, ICON, EDIBLE, DUNGEON_X, PANELS, eggs,
   toast, banner, burst, floatText, ringFx, addCoins, addItem, persist, canAct, togglePanel, setPin,
   isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city, quiet: quietNow, planeSpot,
@@ -6553,6 +6737,7 @@ const treasure = createTreasure({
   scene, village, save, player, P, heightAt, SEA_Y, SKY, sfx, makeLabel, isTouch,
   toast, banner, burst, ringFx, addCoins, addItem, gainXp, persist, canAct, setPin, togglePanel,
   isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city,
+  introduced: () => introduced('treasure'),
 });
 PANELS.push('treasurePanel');
 // 날마다 열리는 행사 (js/events.js). 필요한 것만 넘겨준다
@@ -6561,7 +6746,9 @@ const events = createEvents({
   toast, banner, burst, floatText, ringFx, addCoins, addItem, gainXp, persist, canAct, setPin, togglePanel, questEvent,
   isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city, quiet: quietNow, planeSpot,
   heal: (hp, en) => { save.hp = Math.min(maxHp(), save.hp + hp); save.energy = Math.min(maxEn(), save.energy + en); },
+  introduced: () => introduced('event'),
 });
+qx.treasure = treasure; qx.events = events;
 PANELS.push('eventPanel', 'eventShopPanel');
 // 기술 14가지와 ✨ 기술 창 (js/skills.js). 새 기술의 동작·이펙트, 끼운 세 칸 관리
 skills = createSkills({
@@ -6602,6 +6789,7 @@ refreshAura();
 updateSkillBar();
 renderBadge();
 renderHotbar();
+settleQuests(); // v5.30 미션 줄이 바뀐 뒤 첫 실행: 이미 해 둔 일은 묶어서 넘긴다
 renderQuests();
 updateHud();
 checkQuestDone();
@@ -6841,6 +7029,7 @@ if (store.get(Q_KEY)) toggleQuests(true);
 else 
 // 테스트용
 window.__game = {
+  QLINE, CHAPTERS, curChapter, mainOpen, sideOpen, introduced, settleQuests, questProgress, storyQ, guideFlies, pickQuest, questTarget,
   music, scene, camera, bloom, save, player, P, cam, teleport, monsters, residents, placed, nodes, gainXp, gainStat, questEvent, attack, interact, useSkill, enterDungeon, leaveDungeon, openPlace, togglePanel, city,
   get D() { return D; }, get bugs() { return bugs; }, stargaze, starView, starDome, setSkyDate, skyAt, pickQuest, basePower, get job() { return job; }, get isles() { return isles; }, get villa() { return villa; }, villaUse, villaBuild, villaBuyDeco, villaPaint, previewBuilding, previewVillaLevel, previewVillaDeco, closePreview, pv, startGhost, placeGhost, cancelGhost, rotateGhost, startPick, pickBuilding, groundUnder, moveGhostTo, removeGhostBuilding, get ghost() { return ghost; }, get editPick() { return editPick; }, thumbs, get voyage() { return voyage; }, startVoyage, openFerry, startSail, sail, seaRace, startPlane, plane, planeZones, planeSpot, planeZoneNear, BOOST, boostable, HARBORS, nearestHarbor, startDive, endDive, get dive() { return dive; }, startAutoLand, cancelAutoLand, SKY, REEF, dive, startDive, endDive, startFunRide, endFunRide, get rideSt() { return rideSt; }, ALL_DOCKS, ISLANDS, get dialogNpc() { return dialogNpc; }, openDialog, say, handIn, renderQuests, get pin() { return pin; }, run, colliders, PLACES, GATE_SPOT, car, pk, jump, startRide, endRide, setPin, addItem, renderHotbar, finderList, itemInfo, toggleCamLock, get camLock() { return camLock; }, get parkour() { return parkour; }, setParkourLevel, finishParkour, keys,
   ensureStory, storyQuest, objWhere, npcQuestReady, syncLost, lostMeshes, layoutHud, verifyKey, ensureBounties, acceptOffer, deliverTo, guideTodo, get pendingOffer() { return pendingOffer; }, OBJ_BY_KEY,

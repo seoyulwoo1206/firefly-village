@@ -1,6 +1,6 @@
 // 둥글둥글한 3D 모델 공장: 아바타, 이웃 동물, 나무, 바위, 수정, 이름표.
 import * as THREE from '../vendor/three.mjs';
-import { skinHumanoid } from './skin.js?v=5.30';
+import { skinHumanoid } from './skin.js?v=5.31';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {

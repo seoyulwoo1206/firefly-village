@@ -32,7 +32,7 @@ node tools/talk-eval/cli.mjs --before /tmp/before  # 수정 전 코드를 직접
 
 ## 진짜 Claude로 재기 (돈이 조금 들어요)
 
-- **브라우저**: 게임을 여는 주소 뒤에 `tools/talk-eval/`을 붙여 열어요. 게임 설정(⚙️)에 넣어 둔 키를 그대로 써요. 화면은 키를 묻지도 보여 주지도 않아요.
+- **브라우저**: 게임 설정(⚙️)에서 키를 넣은 **그 탭**의 주소 뒤에 `tools/talk-eval/`을 붙여 열어요. 키는 기본으로 그 탭에만 있어서(`js/keystore.js`) 새 탭에서는 안 보여요. 화면은 키를 묻지도 보여 주지도 않아요.
 - **터미널**: `ant auth login   # 또는 ANTHROPIC_API_KEY 환경 변수` 뒤에 `node tools/talk-eval/cli.mjs --live --model claude-haiku-5-5 --before /tmp/before`
 
 키는 파일, 채팅, 커밋에 적지 마세요.

@@ -3,7 +3,7 @@
 // 변종(불·얼음·그림자…)은 같은 모델에 색만 돌려서 쓴다. 파일을 못 받으면 예전 모습 그대로 나온다.
 import * as THREE from '../vendor/three.mjs';
 import { cloneSkinned } from '../vendor/three-gltf.mjs';
-import { loadModel, skinsOff } from './skin.js?v=5.28';
+import { loadModel, skinsOff } from './skin.js?v=5.30';
 
 const asset = (f) => new URL(`../assets/chars/${f}`, import.meta.url).href;
 const HIDDEN_LAYER = 31;

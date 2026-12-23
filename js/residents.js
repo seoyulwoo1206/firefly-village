@@ -1,11 +1,11 @@
 // 주민: 하루 일과에 따라 출근하고, 밥 먹고, 산책하고, 집에 간다.
 import * as THREE from '../vendor/three.mjs';
-import { makeCritter, animateCritter, makeLabel, SPECIES } from './models.js?v=5.30';
+import { makeCritter, animateCritter, makeLabel, SPECIES } from './models.js?v=5.31';
 import { compact } from './merge.js';
-import { folkOn, makeFolk, animateFolk } from './folk.js?v=5.30';
-import { heightAt } from './world.js?v=5.30';
-import { PLACES, SPOTS, findPath, ringPoint } from './city.js?v=5.30';
-import { RESIDENTS, LOOPS } from './data.js?v=5.30';
+import { folkOn, makeFolk, animateFolk } from './folk.js?v=5.31';
+import { heightAt } from './world.js?v=5.31';
+import { PLACES, SPOTS, findPath, ringPoint } from './city.js?v=5.31';
+import { RESIDENTS, LOOPS } from './data.js?v=5.31';
 
 const IDLE_BUBBLES = { sit: ['☕', '😊', '💬', '🎵', '😌'], work: ['💦', '🔨', '💪'], wave: ['👋', '😊', '어서 와요!'], exercise: ['💪', '하나! 둘!', '🔥'], sweep: ['🧹', '🎵'], idle: ['💬', '😊', '🎵', '🤔', '✨'] };
 

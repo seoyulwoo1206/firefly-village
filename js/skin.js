@@ -3,7 +3,7 @@
 // 그래서 걷기·공격·구르기 같은 동작 코드와 모자·칼 같은 꾸미기는 하나도 고치지 않아도 된다.
 import * as THREE from '../vendor/three.mjs';
 import { GLTFLoader, cloneSkinned } from '../vendor/three-gltf.mjs';
-import { loadMotions, Motion } from './motion.js?v=5.25';
+import { loadMotions, Motion } from './motion.js?v=5.26';
 
 const HIDDEN_LAYER = 31;
 const cache = new Map();
@@ -82,9 +82,10 @@ function tintMaterial(base, mask, ref) {
 // 게임에서 쓰는 모델 목록. tint: 염색 마스크와 부위별 기준 밝기(tools/tripo/mask.mjs가 알려 준 값)
 const asset = (f) => new URL(`../assets/chars/${f}`, import.meta.url).href;
 export const SKINS = {
-  hero: { url: asset('hero.glb?v=1'), mask: asset('hero.mask.png?v=1'), ref: [0.1981, 0.0219, 0.0366], keepParts: ['hat0', 'scarf0'], gripTwist: -1.1 },
+  // hat0: 세트 모자를 새 머리에 맞춰 놓는 자리 [x, y, z, 기울기, 크기 x, y, z]
+  hero: { url: asset('hero.glb?v=1'), mask: asset('hero.mask.png?v=2'), ref: [0.1966, 0.0211, 0.0347], keepParts: ['hat0', 'scarf0'], gripTwist: -1.1, backDepth: 0.2, hat0: [0, 0.09, -0.025, -0.1, 1.05, 1, 1.02] },
   // 주민용: 같은 몸을 더 가볍게 줄인 것 (여러 명이 한 화면에 나온다)
-  folk: { url: asset('folk.glb?v=1'), mask: asset('hero.mask.png?v=1'), ref: [0.1981, 0.0219, 0.0366], keepParts: [], cull: true, gripTwist: -1.1 },
+  folk: { url: asset('folk.glb?v=1'), mask: asset('hero.mask.png?v=2'), ref: [0.1966, 0.0211, 0.0347], keepParts: [], cull: true, gripTwist: -1.1, backDepth: 0.2 },
 };
 // 예전 모습으로 보고 싶을 때: 주소에 ?classic=1 또는 localStorage fv_classic=1
 export const skinsOff = (() => { try { return new URLSearchParams(location.search).has('classic') || localStorage.getItem('fv_classic') === '1'; } catch { return false; } })();
@@ -96,7 +97,8 @@ export function skinHumanoid(g, key = 'hero', extra = {}) {
   g.userData.skinKey = key;
   // 모델과 염색 마스크를 둘 다 받은 뒤에 입힌다 (잠깐 기본 색으로 보이지 않게)
   return Promise.all([loadModel(def.url), def.mask ? loadMask(def.mask).userData.ready : null, loadMotions()]).then(([src, , motions]) => {
-    if (!src || g.userData.skinKey !== key) return null;
+    if (!src) { if (g.userData.skinKey === key) { g.userData.skinKey = null; g.userData.rewear?.(); } return null; } // 모델을 못 받았으면 꾸미기도 예전 몸 치수로 다시 입힌다
+    if (g.userData.skinKey !== key) return null;
     const sk = attachSkin(g, src, { motions, ...def, ...extra });
     if (sk && g.userData.look) sk.applyLook(g.userData.look);
     return sk;
@@ -181,6 +183,7 @@ export function attachSkin(g, src, opts = {}) {
   const tk = Math.min(1.2, Math.max(0.45, (pHead.y - pSpine.y) / 0.9)) * (opts.torsoScale ?? 1); // 몸통 길이 비율 (원래 아바타의 목 높이 0.9)
   if (u.backSlot) { save(u.backSlot); u.backSlot.position.set(0.05 * tk, 0.38 * tk, -(opts.backDepth ?? 0.3 * tk)); }
   keep.scaled = [];
+  if (opts.hat0 && u.hatG) { const h = u.hatG; const f = opts.hat0; keep.hat = [h, h.position.clone(), h.rotation.x, h.scale.clone()]; h.position.set(f[0], f[1], f[2]); h.rotation.x = f[3]; h.scale.set(f[4], f[5], f[6]); }
   for (const c of u.torso.children) if (c.isMesh && c.userData.part && keepParts.includes(c.userData.part)) { save(c); keep.scaled.push([c, c.scale.clone()]); c.position.multiplyScalar(tk); c.scale.multiplyScalar(tk); }
 
   // ---- 뼈마다 "관절이 0일 때의 방향"을 정한다: 팔다리는 아래로 늘어뜨린 자세가 기준 ----
@@ -291,9 +294,6 @@ export function attachSkin(g, src, opts = {}) {
       U.uOn.value.set(look.shirt ? 1 : 0, look.pants ? 1 : 0, look.hair ? 1 : 0);
     }
   };
-  // 목에 거는 꾸미기(목도리·나비넥타이…)는 새 몸통 길이에 맞춰 줄인다. 꾸미기를 갈아입을 때마다 다시 부른다
-  const fitWear = () => { const n = u.wearG?.neck; if (n && !n.userData.fit) { n.userData.fit = true; n.userData.fit0 = n.scale.clone(); const w = opts.neckWide ?? 1.3; n.scale.set(n.scale.x * w, n.scale.y * tk, n.scale.z * w); n.position.y += opts.neckUp ?? 0; } };
-  fitWear();
   u.body.add(root);
 
   // ---- 인형 관절이 뼈를 따라다니게 한다: 모자는 머리뼈, 칼은 손뼈, 등짐·목도리는 가슴뼈에 붙어 움직인다 ----
@@ -330,7 +330,7 @@ export function attachSkin(g, src, opts = {}) {
     root.updateMatrixWorld(true);
     for (const o of meshes) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.4; o.frustumCulled = true; }
   }
-  u.skin = { root, model, meshes, bones: B, hidden, keep, opts, applyLook, fitWear, tk, followers, motion, drive };
+  u.skin = { root, model, meshes, bones: B, hidden, keep, opts, applyLook, tk, followers, motion, drive };
   return u.skin;
 }
 
@@ -342,7 +342,7 @@ export function detachSkin(g) {
   for (const o of sk.hidden) o.layers.set(0);
   for (const [o, p] of sk.keep.list) o.position.copy(p);
   for (const [o, sc] of sk.keep.scaled ?? []) o.scale.copy(sc);
-  const n = u.wearG?.neck; if (n?.userData.fit) { n.userData.fit = false; n.scale.copy(n.userData.fit0); n.position.y -= sk.opts.neckUp ?? 0; }
+  if (sk.keep.hat) { const [h, p, rx, sc] = sk.keep.hat; h.position.copy(p); h.rotation.x = rx; h.scale.copy(sc); }
   for (const o of sk.meshes) if (o.material.userData.tint) o.material.dispose();
   u.head.scale.setScalar(sk.keep.headS);
   u.skin = null;

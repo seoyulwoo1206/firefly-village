@@ -1,8 +1,8 @@
 // 별똥섬의 야생 몬스터: 풀숲의 슬라임 무리, 멀리서 쏘는 도깨비불, 길목을 지키는 바위 골렘, 분화구의 별똥 골렘(보스).
 // 자리는 씨앗으로 정해져서 모든 사람 화면에서 같고, 움직임과 체력은 방장이 정한다 (game.js).
 import * as THREE from '../../vendor/three.mjs';
-import { makeMonster, animateMonster } from '../monsters.js?v=5.25';
-import { preloadMonsters } from '../monskin.js?v=5.25';
+import { makeMonster, animateMonster } from '../monsters.js?v=5.26';
+import { preloadMonsters } from '../monskin.js?v=5.26';
 preloadMonsters(['slime', 'wisp', 'golem']); // 판이 시작되기 전에 모델을 받아 둔다
 import { rngOf, blocked, ISLE_R } from './map.js?v=5';
 

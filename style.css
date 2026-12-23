@@ -1086,3 +1086,17 @@ body.panel-open .boost-bar, body.modal-open .boost-bar { display: none; }
   .bond-card { margin-bottom: 8px; }
 }
 @media (max-height: 500px) { .bond-tip { display: none; } }
+
+/* ---- v5.27: 기술 칸 세 개 (끼운 기술이 R·T·V, 폰은 오른쪽 작은 단추 세 개에 놓인다) ---- */
+.skill b { font-weight: 400; pointer-events: none; }
+.skill.locked b { opacity: .7; }
+.tbtns { grid-template-areas: ". sk3 . ." "bolt spin cam use" "dash run atk jump"; }
+#tSk3 { grid-area: sk3; }
+body.skills-off #tSk3 { opacity: .3; filter: grayscale(1); }
+/* 폰 기술 단추: 쿨타임 동안 아래에서부터 어둡게 찼다가 빠진다 */
+#tSpin, #tBolt, #tSk3 { background-image: linear-gradient(to top, rgba(0,0,0,.62) calc(var(--cd, 0) * 100%), transparent 0); }
+/* 가게의 기술 줄: 설명이 길어도 값이 창 밖으로 밀려나지 않게 줄을 바꾼다 */
+.shop-item.skill-row > span:first-child { flex: 1; min-width: 0; }
+.shop-item.skill-row .txt { min-width: 0; text-align: left; }
+.shop-item.skill-row .meta { white-space: normal; max-width: none; }
+.shop-item.skill-row .price { flex: none; margin-left: 8px; }

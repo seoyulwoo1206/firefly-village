@@ -403,11 +403,210 @@ const BACKS = {
   },
 };
 const WEAR_MAKERS = { hat: HATS, face: FACES, neck: NECKS, back: BACKS };
+
+// ================= 새 몸(Tripo 모델)에 맞춘 꾸미기 =================
+// 새 몸은 머리카락이 풍성한 큰 머리에 몸통이 작아서, 예전 인형 치수로 만든 꾸미기는 머리 위에 뜨거나 몸에서 떨어져 보인다.
+// 그래서 새 몸을 입은 아바타에게는 아래 치수로 다시 만든 것을 준다 (없는 종류는 예전 것을 FIT 값만큼 옮기고 줄여서 쓴다).
+//   머리 그룹 좌표: 머리카락 덩어리는 x ±0.335, 위 0.28, 앞 0.23, 뒤 -0.31 / 눈 y -0.12 · z 0.2 / 입 y -0.225 / 귀 x ±0.3 · y -0.17
+//   몸통 그룹 좌표: 목 y 0.56 / 어깨 y 0.52 · x ±0.25 / 가슴 앞 z 0.2~0.25, 등 z -0.17 / 허리띠 y 0
+const HC = -0.035; // 머리카락 덩어리의 앞뒤 가운데
+const ellRing = (rx, rz, tube, color, opts) => { const r = (rx + rz) / 2; const t = m(new THREE.TorusGeometry(r, tube, 8, 32), mat(color, opts)); t.rotation.x = Math.PI / 2; t.scale.set(rx / r, rz / r, 1); return t; };
+const dome = (rx, ry, rz, color, opts) => { const d = m(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(color, opts)); d.scale.set(rx, ry, rz); return d; };
+// 몸통을 비스듬히 한 바퀴 감는 띠 (어깨띠·가방끈): top 어깨 쪽 [x, y], bot 반대쪽 허리 [x, y]
+function bodyLoop(width, color, opts, { top = [-0.15, 0.535], bot = [0.25, 0.0], zc = 0.035, rz = 0.24 } = {}) {
+  const cx = (top[0] + bot[0]) / 2; const cy = (top[1] + bot[1]) / 2; const ax = (top[0] - bot[0]) / 2; const ay = (top[1] - bot[1]) / 2;
+  const L = Math.hypot(ax, ay); const nx = (-ay / L) * width / 2; const ny = (ax / L) * width / 2; const N = 40;
+  const pos = []; const idx = [];
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2; const x = cx + ax * Math.cos(a); const y = cy + ay * Math.cos(a); const z = zc + rz * Math.sin(a);
+    pos.push(x + nx, y + ny, z, x - nx, y - ny, z);
+    if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const band = m(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide, ...opts }));
+  band.userData.at = (a) => new THREE.Vector3(cx + ax * Math.cos(a), cy + ay * Math.cos(a), zc + rz * Math.sin(a));
+  return band;
+}
+const HATS_S = {
+  cap(c = '#e63946') { // 야구 모자: 머리카락 덩어리를 덮어 쓰고 앞머리와 옆머리는 아래로 나온다
+    const g = new THREE.Group(); g.position.set(0, 0.015, HC); g.rotation.x = -0.07;
+    g.add(dome(0.352, 0.3, 0.312, c));
+    const visor = sphere(0.17, c, {}, 18); visor.scale.set(1.2, 0.1, 1.0); visor.position.set(0, 0.035, 0.315); visor.rotation.x = 0.06; g.add(visor);
+    const front = sphere(0.09, '#ffffff', {}, 12); front.scale.set(1, 0.9, 0.15); front.position.set(0, 0.15, 0.262); front.rotation.x = -0.5; g.add(front);
+    const btn = sphere(0.035, '#ffffff', {}, 10); btn.position.y = 0.3; g.add(btn);
+    return g;
+  },
+  chef() {
+    const g = new THREE.Group(); g.position.set(0, 0, HC + 0.01); g.rotation.x = -0.08;
+    const band = m(new THREE.CylinderGeometry(0.272, 0.292, 0.2, 24), mat('#ffffff', { roughness: 0.9 })); band.position.y = 0.19; g.add(band);
+    for (const [x, z] of [[0, 0], [0.165, 0.08], [-0.165, 0.08], [0.1, -0.155], [-0.1, -0.155], [0, 0.18]]) { const p = sphere(0.185, '#ffffff', { roughness: 0.9 }, 14); p.position.set(x, 0.37, z); g.add(p); }
+    return g;
+  },
+  band(c = '#e2533f') { // 머리띠: 앞머리 위로 두르고 뒤통수에서 묶는다
+    const g = new THREE.Group(); g.position.set(0, 0.075, HC); g.rotation.x = -0.1;
+    const b = ellRing(0.338, 0.287, 0.03, c, { roughness: 0.9 }); b.scale.z = 1.8; g.add(b);
+    const knot = sphere(0.045, c, { roughness: 0.9 }, 10); knot.position.set(0, 0, -0.31); g.add(knot);
+    for (const s of [-1, 1]) { const t = m(new THREE.BoxGeometry(0.055, 0.2, 0.015), mat(c, { roughness: 0.9 })); t.position.set(s * 0.045, -0.1, -0.318); t.rotation.z = s * 0.26; t.rotation.x = 0.04; g.add(t); }
+    return g;
+  },
+  beanie(c = '#4ab8ff') {
+    const g = new THREE.Group(); g.position.set(0, 0.02, HC); g.rotation.x = -0.1;
+    g.add(dome(0.354, 0.34, 0.314, c, { roughness: 0.95 }));
+    const fold = ellRing(0.352, 0.312, 0.05, '#ffffff', { roughness: 0.95 }); fold.position.y = 0.02; g.add(fold);
+    const pom = sphere(0.085, '#ffffff', { roughness: 1 }, 14); pom.position.y = 0.39; g.add(pom);
+    return g;
+  },
+  straw() {
+    const g = new THREE.Group(); g.position.set(0, 0.09, HC + 0.01); g.rotation.x = -0.1;
+    const brim = m(new THREE.CylinderGeometry(0.58, 0.6, 0.03, 32), mat('#f0d488', { roughness: 0.95 })); g.add(brim);
+    g.add(ringXZ(0.59, 0.02, '#d6b560'));
+    const crown = lathe([[0.3, 0], [0.3, 0.1], [0.275, 0.19], [0.18, 0.245], [0, 0.255]], '#f0d488', 24); crown.scale.z = 0.92; g.add(crown);
+    const band = m(new THREE.CylinderGeometry(0.306, 0.308, 0.07, 24), mat('#e2533f')); band.scale.z = 0.92; band.position.y = 0.05; g.add(band);
+    const bow = sphere(0.06, '#e2533f', {}, 10); bow.scale.set(1.6, 0.8, 0.6); bow.position.set(0.21, 0.05, 0.2); g.add(bow);
+    return g;
+  },
+  flower() { // 꽃 화관: 머리카락 위에 얹는다
+    const g = new THREE.Group(); g.position.set(0, 0.15, -0.012); g.rotation.x = -0.14;
+    g.add(ellRing(0.27, 0.228, 0.025, '#4f9a4a'));
+    const cs = ['#ff7aa8', '#ffd23f', '#ffffff', '#ff9f1a', '#c79bff', '#ff7aa8', '#ffffff', '#ffd23f'];
+    cs.forEach((c, i) => {
+      const a = (i / cs.length) * Math.PI * 2; const sx = Math.sin(a); const cz = Math.cos(a);
+      const f = sphere(0.058, c, {}, 10); f.scale.y = 0.7; f.position.set(sx * 0.276, 0.02, cz * 0.234); g.add(f);
+      const mid = sphere(0.022, '#ffb300', {}, 8); mid.position.set(sx * 0.31, 0.03, cz * 0.268); g.add(mid);
+    });
+    return g;
+  },
+  phones() { // 헤드폰: 귀를 덮고 띠는 머리카락 위로 넘어간다
+    const g = new THREE.Group(); g.position.set(0, -0.16, -0.015);
+    const pts = []; for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; const cx = Math.cos(a); const sy = Math.sin(a); const k = (Math.abs(cx) ** 3 + sy ** 3) ** (-1 / 3); pts.push(new THREE.Vector3(cx * k * 0.358, sy * k * 0.462, 0)); } // 머리카락 윤곽을 따라가는 둥근 네모
+    g.add(m(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.026, 8), mat('#2a2a33')));
+    for (const s of [-1, 1]) {
+      const cup = m(new THREE.CylinderGeometry(0.105, 0.105, 0.075, 18), mat('#ff5fa2')); cup.rotation.z = Math.PI / 2; cup.position.set(s * 0.348, -0.01, 0); g.add(cup);
+      const pad = m(new THREE.CylinderGeometry(0.082, 0.082, 0.03, 16), mat('#2a2a33')); pad.rotation.z = Math.PI / 2; pad.position.set(s * 0.392, -0.01, 0); g.add(pad);
+    }
+    return g;
+  },
+  bolt() {
+    const g = new THREE.Group(); g.position.set(0, 0.08, HC); g.rotation.x = -0.12;
+    g.add(ellRing(0.338, 0.287, 0.03, '#ff7a2f'));
+    const zig = HATS.bolt().children[1]; zig.position.set(0.215, 0.17, 0.2); g.add(zig);
+    return g;
+  },
+};
+const FACES_S = {
+  glasses() {
+    const g = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const rim = m(new THREE.TorusGeometry(0.072, 0.011, 8, 22), mat('#2a2a33')); rim.position.set(s * 0.102, -0.12, 0.218); rim.rotation.y = s * 0.2; g.add(rim);
+      const arm = m(new THREE.BoxGeometry(0.012, 0.012, 0.168), mat('#2a2a33')); arm.position.set(s * 0.2075, -0.113, 0.134); arm.rotation.y = -s * 0.397; g.add(arm);
+    }
+    const br = m(new THREE.BoxGeometry(0.066, 0.012, 0.012), mat('#2a2a33')); br.position.set(0, -0.112, 0.23); g.add(br);
+    return g;
+  },
+  shades() {
+    const g = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const lens = sphere(0.084, '#16161e', { roughness: 0.12, metalness: 0.6 }, 16); lens.scale.set(1.05, 0.8, 0.2); lens.position.set(s * 0.102, -0.12, 0.218); lens.rotation.y = s * 0.2; g.add(lens);
+      const arm = m(new THREE.BoxGeometry(0.014, 0.018, 0.168), mat('#16161e')); arm.position.set(s * 0.2075, -0.108, 0.134); arm.rotation.y = -s * 0.397; g.add(arm);
+    }
+    const br = m(new THREE.BoxGeometry(0.07, 0.02, 0.014), mat('#16161e')); br.position.set(0, -0.102, 0.232); g.add(br);
+    return g;
+  },
+  goggles() { // 앞머리 위에 걸친다
+    const g = new THREE.Group(); g.position.set(0, 0.075, HC); g.rotation.x = -0.1;
+    g.add(ellRing(0.336, 0.283, 0.022, '#6b4426'));
+    for (const s of [-1, 1]) {
+      const fr = m(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 16), mat('#c9a227', gold)); fr.rotation.x = Math.PI / 2; fr.position.set(s * 0.095, 0, 0.272); fr.rotation.z = -s * 0.2; g.add(fr);
+      const gl = m(new THREE.CylinderGeometry(0.058, 0.058, 0.064, 16), glow('#7fe8ff', 0.7), false); gl.rotation.x = Math.PI / 2; gl.position.set(s * 0.095, 0, 0.277); g.add(gl);
+    }
+    return g;
+  },
+};
+const NECKS_S = {
+  long(c = '#e63946') { // 긴 목도리: 목에 감고 가슴 앞으로 두 가닥
+    const g = new THREE.Group();
+    const wrap = ellRing(0.14, 0.125, 0.06, c, { roughness: 0.95 }); wrap.position.set(0, 0.56, 0.01); g.add(wrap);
+    for (const [x, len, rz] of [[0.075, 0.31, 0.09], [-0.035, 0.21, -0.07]]) {
+      const t = new THREE.Group(); t.position.set(x, 0.535, 0.135); t.rotation.set(-0.36, 0, rz); g.add(t);
+      const tail = m(new THREE.BoxGeometry(0.105, len, 0.04), mat(c, { roughness: 0.95 })); tail.position.y = -len / 2; t.add(tail);
+      const tip = m(new THREE.BoxGeometry(0.109, 0.045, 0.044), mat('#ffffff', { roughness: 0.95 })); tip.position.y = -len; t.add(tip);
+    }
+    return g;
+  },
+  sash(c = '#ffd23f') { // 어깨띠: 어깨에서 반대쪽 허리로 몸에 붙여 두른다
+    const g = new THREE.Group();
+    const band = bodyLoop(0.105, c); g.add(band);
+    const pin = m(new THREE.CylinderGeometry(0.052, 0.052, 0.025, 14), mat('#fff6d0', gold)); pin.rotation.set(Math.PI / 2, 0, 0); pin.position.copy(band.userData.at(Math.PI * 0.72)); pin.position.z += 0.012; pin.rotation.z = -0.45; g.add(pin);
+    return g;
+  },
+  lei(c = '#ff9ec4') { // 꽃목걸이: 어깨에 걸쳐 가슴 앞으로 늘어진다
+    const g = new THREE.Group();
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const front = (Math.cos(a) + 1) / 2; const f = sphere(0.056, i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? c : '#ffd23f', { roughness: 0.9 }, 10); f.position.set(Math.sin(a) * 0.19, 0.578 - 0.165 * front ** 1.5, -0.1 + front * 0.335); g.add(f); }
+    return g;
+  },
+  lamp(c) {
+    const g = new THREE.Group();
+    const chain = m(new THREE.TorusGeometry(0.17, 0.011, 6, 28), mat('#c9a227', gold)); chain.rotation.x = Math.PI / 2 - 0.5; chain.scale.set(0.8, 1, 1); chain.position.set(0, 0.475, 0.065); g.add(chain);
+    const bulb = m(new THREE.SphereGeometry(c ? 0.052 : 0.045, 12, 10), glow(c ?? '#fff27a', c ? 1.3 : 2.2), false); bulb.position.set(0, 0.34, 0.245); g.add(bulb);
+    const capm = m(new THREE.CylinderGeometry(0.022, 0.026, 0.028, 8), mat('#c9a227', gold)); capm.position.set(0, 0.385, 0.232); g.add(capm);
+    return g;
+  },
+};
+const BACKS_S = {
+  cape(c = '#e63946', u) {
+    const g = new THREE.Group(); const H = 0.95;
+    const pivot = new THREE.Group(); pivot.position.set(0, 0.515, -0.185); g.add(pivot);
+    const geo = new THREE.PlaneGeometry(0.62, H, 8, 8); const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i); const t = (H / 2 - pos.getY(i)) / H; // 0: 어깨, 1: 끝자락
+      pos.setX(i, x * (0.8 + t * 0.5));
+      pos.setZ(i, x * x * 0.7 * (1 - t * 0.6) - t * 0.06 + Math.sin(x * 12) * 0.012 * t);
+    }
+    geo.translate(0, -H / 2, 0); geo.computeVertexNormals();
+    pivot.add(m(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide })));
+    const collar = m(new THREE.TorusGeometry(0.135, 0.04, 8, 20, Math.PI * 1.3), mat(c)); collar.rotation.set(Math.PI / 2, 0, Math.PI * 0.85); collar.position.set(0, 0.545, 0.0); collar.scale.set(1.12, 1, 1); g.add(collar);
+    const clasp = m(new THREE.SphereGeometry(0.034, 10, 8), mat('#ffd23f', gold)); clasp.position.set(0, 0.52, 0.14); g.add(clasp);
+    u.cape = pivot;
+    return g;
+  },
+  satchel(c = '#d6423a') { // 메는 가방: 끈을 몸에 붙여 두르고 가방은 등에
+    const g = new THREE.Group();
+    g.add(bodyLoop(0.05, c, {}, { zc: 0.03, rz: 0.245 }));
+    const bag = m(new THREE.BoxGeometry(0.31, 0.23, 0.12), mat(c, { roughness: 0.85 })); bag.position.set(0.03, 0.2, -0.26); g.add(bag);
+    const flap = m(new THREE.BoxGeometry(0.325, 0.115, 0.135), mat('#f7f3e8', { roughness: 0.85 })); flap.position.set(0.03, 0.27, -0.26); g.add(flap);
+    const clasp = m(new THREE.BoxGeometry(0.055, 0.055, 0.03), mat('#ffd23f', gold)); clasp.position.set(0.03, 0.21, -0.33); g.add(clasp);
+    return g;
+  },
+  bear() {
+    const g = new THREE.Group();
+    const b = BACKS.bear(); for (const c of [...b.children]) if (c.geometry?.type === 'BoxGeometry') b.remove(c); // 끈은 새 몸에 맞게 다시 단다
+    b.position.set(0, 0.3, -0.24); b.scale.setScalar(0.8); g.add(b);
+    for (const s of [-1, 1]) { const st = m(new THREE.BoxGeometry(0.045, 0.3, 0.018), mat('#8a5a34')); st.position.set(s * 0.135, 0.36, 0.178); st.rotation.x = -0.295; g.add(st); }
+    return g;
+  },
+};
+const SLIM_MAKERS = { hat: HATS_S, face: FACES_S, neck: NECKS_S, back: BACKS_S };
+// 예전 것을 그대로 쓰되 자리만 맞추는 종류: [옮기기 x, y, z, 크기 x, y, z]
+const SLIM_FIT = {
+  hat: { ribbon: [0.012, -0.07, -0.04, 1.15, 1.15, 1.15], crown: [0, -0.1, -0.02, 1.1, 1.1, 1.1], ears: [0, -0.03, -0.03, 1.24, 1.06, 1.1] },
+  face: { stache: [0, -0.075, 0.004, 1, 1, 1] },
+  neck: { bow: [0, -0.154, 0.022, 0.85, 0.85, 0.85] },
+  back: { wings: [0, -0.076, 0.038, 0.8, 0.8, 0.8], shell: [0, -0.05, 0.02, 0.78, 0.78, 0.78] },
+};
+function makeWear(slot, it, u) {
+  if (u.skinKey) { // 새 몸을 입는 아바타
+    const mk = SLIM_MAKERS[slot][it.kind];
+    if (mk) return mk(it.color, u);
+    const f = SLIM_FIT[slot][it.kind];
+    if (f) { const w = new THREE.Group(); w.position.set(f[0], f[1], f[2]); w.scale.set(f[3], f[4], f[5]); w.add(WEAR_MAKERS[slot][it.kind](it.color, u)); return w; }
+  }
+  return WEAR_MAKERS[slot][it.kind](it.color, u);
+}
 const WEAR_PARENT = { hat: 'head', face: 'head', neck: 'torso', back: 'torso' };
 // 옷 세트(o)의 색을 입힌 뒤, 부위별 꾸미기(w)를 덧입힌다.
 // w = { hat, face, neck, back: { kind, color } | 'none' | null(세트 그대로), top, bottom, hair: 색 | null }
 export function applyWear(g, o, w = {}) {
-  const u = g.userData;
+  const u = g.userData; u.rewear = () => applyWear(g, o, w);
   applyOutfit(g, { ...o, shirt: w.top || o.shirt, pants: w.bottom || o.pants });
   const hairC = w.hair || u.hair0;
   for (const slot of Object.keys(WEAR_MAKERS)) {
@@ -416,7 +615,7 @@ export function applyWear(g, o, w = {}) {
     if (slot === 'back') { u.cape = null; u.wings = null; }
     const it = w[slot];
     if (it && it !== 'none' && WEAR_MAKERS[slot][it.kind]) {
-      const mesh = WEAR_MAKERS[slot][it.kind](it.color, u);
+      const mesh = makeWear(slot, it, u);
       mesh.traverse((c) => { if (c.isMesh) { c.castShadow = true; } });
       u[WEAR_PARENT[slot]].add(mesh); u.wearG[slot] = mesh;
     }
@@ -431,7 +630,6 @@ export function applyWear(g, o, w = {}) {
     if (p === 'scarf0') c.visible = !w.neck;
   });
   setLook(g, { hair: w.hair || null });
-  u.skin?.fitWear();
 }
 
 export function setToolLook(g, level, plus = 0) { equipSword(g, level, plus); }

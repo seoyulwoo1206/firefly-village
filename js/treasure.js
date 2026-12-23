@@ -301,7 +301,7 @@ export function createTreasure(A) {
       // 가까이 가면 금빛 가루가 피어오른다
       if (d < 9 && Math.abs(p.y - t.py) < 8) { s.spark -= dt; if (s.spark <= 0) { s.spark = 0.5 + Math.random() * 0.4; A.burst(V(t.x + (Math.random() - 0.5) * 0.5, t.py + 0.35, t.z + (Math.random() - 0.5) * 0.5), '#ffe9a0', 2, 1.7); } }
       // 근처에 오면 하루에 한 번 "띠링" (도감 없이도 눈치챌 수 있게)
-      if (d < 15 && Math.abs(p.y - t.py) < 6 && t.pingDay !== save.day && pingCd <= 0 && A.canAct() && !P.ride) { t.pingDay = save.day; pingCd = 20; sfx.crystal(); A.toast('✨ 가까운 곳에서 뭔가 반짝여요.'); }
+      if (d < 15 && Math.abs(p.y - t.py) < 6 && t.pingDay !== save.day && pingCd <= 0 && A.canAct() && !P.ride && A.introduced?.() !== false) { t.pingDay = save.day; pingCd = 20; sfx.crystal(); A.toast('✨ 가까운 곳에서 뭔가 반짝여요.'); }
     }
   }
   // 파낸 뒤: 상자가 솟아 뚜껑이 열리고, 보물 이름이 떠오른 다음 사라진다

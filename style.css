@@ -858,7 +858,7 @@ a.battle-link { white-space: nowrap; display: inline-block; border-radius: 12px;
 .pow-box .dun-recs i.ok { background: rgba(120,230,120,.25); color: #c6ffc0; }
 .pow-box .dun-recs i.hard { background: rgba(255,90,90,.22); color: #ffc0c0; }
 @media (max-width: 900px), (max-height: 520px) {
-  body.is-touch .quests .q-how, body.is-touch .quests .q-others, body.is-touch .quests .q-rew, body.is-touch .quests .q-night, body.is-touch .quests .q-lock { display: none; }
+  body.is-touch .quests .q-chap, body.is-touch .quests .q-how, body.is-touch .quests .q-others, body.is-touch .quests .q-rew, body.is-touch .quests .q-night, body.is-touch .quests .q-lock { display: none; }
   body.is-touch .quests .q-where { margin-top: 3px; padding: 2px 6px; font-size: .68rem; }
   .banner.b-lv { font-size: 2rem; }
   .banner.b-quest { font-size: 1.4rem; }
@@ -1100,3 +1100,8 @@ body.skills-off #tSk3 { opacity: .3; filter: grayscale(1); }
 .shop-item.skill-row .txt { min-width: 0; text-align: left; }
 .shop-item.skill-row .meta { white-space: normal; max-width: none; }
 .shop-item.skill-row .price { flex: none; margin-left: 8px; }
+
+/* v5.30 레벨 구간(장) 미션: 지금 장 한 줄, 선택 미션 접이 줄, 아직 소개 안 한 재미의 단추는 소개 미션이 열릴 때까지 숨긴다 */
+.q-chap { color: #ffe68a; font-size: .7rem; font-weight: 800; margin-bottom: 3px; letter-spacing: -.01em; }
+.q-todo.q-sidehead { border-style: dotted; }
+body.noi-pet #petBtn, body.noi-event #eventBtn, body.noi-event #evHud, body.noi-treasure #treasureBtn { display: none !important; }

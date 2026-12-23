@@ -603,6 +603,7 @@ export function createEvents(A) {
     run[E.id] = H[E.id].start();
     const st = state();
     if (!st.told[E.id] && !st.done[E.id]) {
+      if (A.introduced?.() === false) return; // v5.30 행사 소개 미션이 열리기 전에는 조용히 열어만 둔다
       st.told[E.id] = true; sfx.bell();
       A.banner(`${E.icon} ${E.name} 시작!`, `${E.where} · ${isTouch ? '왼쪽 위 빨간 단추' : 'O 키'}로 자세히`, 'ev');
     }
@@ -610,7 +611,7 @@ export function createEvents(A) {
   function close(E, quiet = false) {
     const R = run[E.id]; if (!R) return;
     H[E.id].stop(R); delete run[E.id];
-    if (!quiet && !state().done[E.id] && inCity()) A.toast(`${E.icon} ${E.name}${'이가'.charAt(hasBatchim(E.name) ? 0 : 1)} 끝났어요. 또 열리는 날은 📅 행사 달력에서 봐요.`);
+    if (!quiet && !state().done[E.id] && inCity() && A.introduced?.() !== false) A.toast(`${E.icon} ${E.name}${'이가'.charAt(hasBatchim(E.name) ? 0 : 1)} 끝났어요. 또 열리는 날은 📅 행사 달력에서 봐요.`);
   }
   const hasBatchim = (w) => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; };
 

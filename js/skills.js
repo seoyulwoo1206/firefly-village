@@ -4,7 +4,7 @@
 // 회오리 베기·반딧불 탄은 원래대로 main.js에 있고, 새 기술 12가지의 동작·이펙트와 ✨ 기술 창이 이 파일에 있다.
 // three.js와 기술 표 말고는 전부 main.js가 넘겨주는 것(A)만 쓴다.
 import * as THREE from '../vendor/three.mjs';
-import { SKILLS as BASE } from './data.js?v=5.32';
+import { SKILLS as BASE } from './data.js?v=5.31';
 
 export const SLOTS = 3;
 export const SLOT_KEYS = ['R', 'T', 'V'];

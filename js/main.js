@@ -1,15 +1,15 @@
 import * as THREE from '../vendor/three.mjs';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from '../vendor/three-addons.mjs';
-import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.32';
-import { makeMonster, animateMonster } from './monsters.js?v=5.32';
-import { preloadMonsters } from './monskin.js?v=5.32';
+import { makeHumanoid, animateHumanoid, setToolLook, drawSword, applyWear, makeTree, makeRock, makeBush, makeLabel, box, mat } from './models.js?v=5.31';
+import { makeMonster, animateMonster } from './monsters.js?v=5.31';
+import { preloadMonsters } from './monskin.js?v=5.31';
 import {
   heightAt, createTerrain, createGrass, createWater, createSky, POND, WORLD_R, SEA_Y, SKY, REEF, LOT, PIER, GATES, CITY, BLOCKS, TRAILS, PLAZA_R,
   trailDist, inRect, inCity, inFarm, isBeach, ISLANDS, HARBOR, HARBORS, nearestHarbor, ALL_DOCKS, onDock, nearIsland, landOf, islandById, createIslandTerrain, islandMapTint, islandAt, VILLA_PLOT,
-} from './world.js?v=5.32';
-import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.32';
-import { createResidents } from './residents.js?v=5.32';
-import { buildDungeon } from './dungeons.js?v=5.32';
+} from './world.js?v=5.31';
+import { BUILDINGS, PLACES, SPOTS, buildCity, findPath } from './city.js?v=5.31';
+import { createResidents } from './residents.js?v=5.31';
+import { buildDungeon } from './dungeons.js?v=5.31';
 import { createTelegraphs } from './telegraph.js?v=4.0';
 import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
@@ -17,29 +17,29 @@ import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } f
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, QUEST_ORDER_V1, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
-} from './data.js?v=5.32';
+} from './data.js?v=5.31';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
-import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.32';
-import { sharedAI } from './ai-config.js?v=5.32';
-import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.32';
-import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.32';
+import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js?v=5.31';
+import { sharedAI } from './ai-config.js?v=5.31';
+import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, npcQuestText, offerFromAI, offerTag, bookStory, storyFromAI, storyObjectives, storyReward } from './missions.js?v=5.31';
+import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.31';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js?v=5.32';
-import { keyStore } from './keystore.js?v=5.32';
-import { cleanName, callName } from './names.js?v=5.32';
-import { createCoach, CITY_TIPS, FIGHT_TIPS } from './coach.js?v=5.32'; // v5.32 조작을 한 번에 하나씩 알려 주기
+import { cloud } from './cloud.js?v=5.31';
+import { keyStore } from './keystore.js?v=5.31';
+import { cleanName, callName } from './names.js?v=5.31';
+import { createCoach, CITY_TIPS, FIGHT_TIPS } from './coach.js?v=5.31'; // v5.32 조작을 한 번에 하나씩 알려 주기
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js?v=4.5';
-import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.32';
-import { createEggs } from './eggs.js?v=5.32';
-import { createPets } from './pets.js?v=5.32';
-import { createTreasure } from './treasure.js?v=5.32';
-import { createEvents } from './events.js?v=5.32';
-import { CHAPTERS, FINALE, INTROS, ROLE_ICON, ROLE_NAME, CH_BOSS_OF, DUNE_TREASURES, buildQuestLine, chapterOf, fliesBack } from './chapters.js?v=5.32';
-import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.32'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
-import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.32';
+import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.31';
+import { createEggs } from './eggs.js?v=5.31';
+import { createPets } from './pets.js?v=5.31';
+import { createTreasure } from './treasure.js?v=5.31';
+import { createEvents } from './events.js?v=5.31';
+import { CHAPTERS, FINALE, INTROS, ROLE_ICON, ROLE_NAME, CH_BOSS_OF, DUNE_TREASURES, buildQuestLine, chapterOf, fliesBack } from './chapters.js?v=5.31';
+import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.31'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
+import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.31';
 
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';

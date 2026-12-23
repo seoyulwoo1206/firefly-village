@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.32';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.31';
 
 // ================= 주민 =================
 // 겉모습은 사람이다(js/folk.js). kind는 예전 동물 모습(?classic=1)과 머리색·키를 정하는 데만 쓰고, 설명(persona)과 이모지는 지금의 사람 모습에 맞춘다.

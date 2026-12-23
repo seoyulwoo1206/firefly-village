@@ -2,10 +2,10 @@
 // 사용자가 자기 키를 넣으면 그 키로, 없으면 "모두의 Claude" 중계 서버(ai-config.js)로 부른다.
 // 둘 다 없거나 막히면 mock* 함수가 대신 답한다(체험 모드).
 import { MATERIALS, SHAPES, TEXTURES } from './buildings.js?v=5.10';
-import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.32';
-import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.32';
-import { hail } from './names.js?v=5.32';
-import { worldText, guideText, eventsText, trimPlaces, guideAnswer, eventAnswer } from './guide.js?v=5.32';
+import { NPC_QUEST_ITEMS, ITEM_SOURCE, RESIDENTS } from './data.js?v=5.31';
+import { AI_QUEST_KINDS, AI_QUEST_TARGETS, AI_QUEST_GUIDE, STORY_KEYS, mockOffer } from './missions.js?v=5.31';
+import { hail } from './names.js?v=5.31';
+import { worldText, guideText, eventsText, trimPlaces, guideAnswer, eventAnswer } from './guide.js?v=5.31';
 
 // 세계 소개와 [도시 안내]는 게임 데이터에서 만든다 (js/guide.js). 던전·섬·가게·행사·펫이 늘어도 여기는 고치지 않는다.
 const WORLD = worldText();

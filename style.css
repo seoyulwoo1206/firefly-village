@@ -1087,7 +1087,7 @@ body.panel-open .boost-bar, body.modal-open .boost-bar { display: none; }
 }
 @media (max-height: 500px) { .bond-tip { display: none; } }
 
-/* ---- v5.26: 기술 칸 세 개 (끼운 기술이 R·T·V, 폰은 오른쪽 작은 단추 세 개에 놓인다) ---- */
+/* ---- v5.27: 기술 칸 세 개 (끼운 기술이 R·T·V, 폰은 오른쪽 작은 단추 세 개에 놓인다) ---- */
 .skill b { font-weight: 400; pointer-events: none; }
 .skill.locked b { opacity: .7; }
 .tbtns { grid-template-areas: ". sk3 . ." "bolt spin cam use" "dash run atk jump"; }

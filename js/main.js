@@ -34,7 +34,7 @@ import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.25';
 import { createEggs } from './eggs.js?v=5.25';
 import { createPets } from './pets.js?v=5.25';
 import { createTreasure } from './treasure.js?v=5.25';
-import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.26'; // v5.26 기술 14가지 + 세 칸에 골라 끼우기
+import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.27'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
 import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.25';
 
 // ================= 저장 =================
@@ -2358,7 +2358,7 @@ if (isTouch) {
   SLOT_TBTN.forEach((id, i) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); useSkillSlot(i); }));
   setInterval(() => { if (hold.attack && P.area !== 'dungeon') attack(); }, 120); // 밖에서는 꾹 누르면 연속 채집 (던전에서는 모아 베기)
 }
-// v5.26 기술 칸: 끼운 기술 세 개가 R·T·V(폰은 오른쪽 단추 세 개)에 놓인다. 빈칸은 PC에선 흐린 ＋, 폰에선 숨긴다
+// v5.27 기술 칸: 끼운 기술 세 개가 R·T·V(폰은 오른쪽 단추 세 개)에 놓인다. 빈칸은 PC에선 흐린 ＋, 폰에선 숨긴다
 $('skDash').addEventListener('click', () => useSkill('dash'));
 SLOT_BTN.forEach((id, i) => $(id).addEventListener('click', () => { if (skills.slotSkill(i)) useSkillSlot(i); else skills.toggle(true); }));
 function updateSkillBar() {
@@ -4109,7 +4109,7 @@ function useSkill(id) {
   if (save.energy < en) { toast('⚡ 부족'); return; }
   P.cd[id] = S.cd * (run.train ? drill.cdMul(id) : 1); save.energy -= en;
   P.work = null;
-  if (skills.cast(id)) return; // v5.26 새 기술 12가지는 js/skills.js에
+  if (skills.cast(id)) return; // v5.27 새 기술 12가지는 js/skills.js에
   if (id !== 'dash') unsheathe();
   if (id === 'dash') {
     // 누르고 있는 방향으로 구른다 (안 누르면 보는 방향). 처음엔 빠르고 끝에서 자연스럽게 걸음으로 이어진다
@@ -4512,7 +4512,7 @@ function bossPhase(m) {
   banner(`${'🔥'.repeat(u.phase - 1)} ${u.name}`, u.phase === 2 ? '분노!' : '마지막 힘!');
 }
 
-// v5.26 기술로 적을 멈춰 세운다. 보스와, 이미 큰 공격(돌진·시전)을 시작했거나 예고 중인 무거운 적은 멈추지 않고 느려지기만 한다.
+// v5.27 기술로 적을 멈춰 세운다. 보스와, 이미 큰 공격(돌진·시전)을 시작했거나 예고 중인 무거운 적은 멈추지 않고 느려지기만 한다.
 // 돌려주는 값: 정말 멈췄으면 true
 function stunMonster(m, t, slow = t) {
   const u = m.userData;
@@ -4593,7 +4593,7 @@ function updateMonsters(dt) {
         }
       }
     }
-    if (u.slowT > 0) { u.slowT -= dt; spd *= 0.45; } // v5.26 얼음 고리 등으로 느려진 동안
+    if (u.slowT > 0) { u.slowT -= dt; spd *= 0.45; } // v5.27 얼음 고리 등으로 느려진 동안
     let nx = m.position.x + (mvx * spd + u.kb.x) * dt; let nz = m.position.z + (mvz * spd + u.kb.z) * dt;
     u.kb.multiplyScalar(Math.max(0, 1 - dt * 8));
     [nx, nz] = pushOut(nx, nz, u.radius * 0.6, D.colliders, true);
@@ -6416,7 +6416,7 @@ function step(dt) {
   }
   updateShots(dt);
   updateFx(dt);
-  skills.update(dt, elapsed); // v5.26 새 기술 이펙트·버프
+  skills.update(dt, elapsed); // v5.27 새 기술 이펙트·버프
   treasure.update(dt, elapsed); // 숨은 보물 반짝임·도감 보상 꾸밈
   torch.position.set(player.position.x, player.position.y + 3, player.position.z);
   sun.target.position.copy(player.position);

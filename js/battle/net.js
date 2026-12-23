@@ -3,8 +3,8 @@
 // vendor/trystero.mjs 만드는 법: trystero@0.27.0을 받아
 //   echo "export { joinRoom, getRelaySockets } from 'trystero';" > e.js
 //   npx esbuild e.js --bundle --format=esm --minify --target=es2020 --outfile=vendor/trystero.mjs
-import { joinRoom, getRelaySockets } from '../../vendor/trystero.mjs?v=2';
-import { STUN, probeIce, diagnose } from './netcheck.js?v=1';
+import { joinRoom, getRelaySockets } from '../../vendor/trystero.mjs';
+import { STUN, probeIce, diagnose } from './netcheck.js';
 
 // 무기·규칙이 바뀌면 숫자를 올려서 옛 화면을 띄운 사람과 섞이지 않게 한다
 const APP_ID = 'seoyulwoo1206.firefly-village.battle.v3';

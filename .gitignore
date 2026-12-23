@@ -4,3 +4,9 @@ node_modules/
 .dev.vars
 .wrangler/
 tools/talk-eval/out/
+_site/
+tests/manual/**/out/
+tests/manual/**/shots/
+tests/manual/**/log-*.txt
+*.png.tmp
+/out/

@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#789">
+<canvas id="c" width="1500" height="560"></canvas>
+<script type="module">
+import * as THREE from './game/vendor/three.mjs';
+import { makeHumanoid, animateHumanoid, applyWear } from './game/js/models.js';
+import { loadModel, attachSkin, skinHumanoid } from './game/js/skin.js';
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#8fa3b8');
+scene.add(new THREE.HemisphereLight('#ffffff', '#667788', 1.6));
+const sun = new THREE.DirectionalLight('#fff', 2.2); sun.position.set(4, 8, 6); sun.castShadow = true; sun.shadow.camera.left = -14; sun.shadow.camera.right = 14; sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -4; scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), new THREE.MeshStandardMaterial({ color: '#9bb08a' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(36, 1500 / 560, 0.1, 100);
+const side = q.get('view') === 'side';
+const D = +(q.get('d') || 20); const az = +(q.get('az') || 0); cam.position.set(side ? D : Math.sin(az) * D, +(q.get('cy') || 2.2), side ? 0.01 : Math.cos(az) * D); cam.lookAt(0, 1.6, 0);
+const src = q.get('m') ? await loadModel(q.get('m')) : null;
+const opts = JSON.parse(q.get('o') || '{}');
+// 자세 목록: 각 칸에 driver(반투명 비교용) + skin
+const POSES = [
+  ['idle', (g, t) => animateHumanoid(g, 0, 0.016)],
+  ['walk', (g) => { for (let i = 0; i < 40; i++) animateHumanoid(g, 4, 0.016); }],
+  ['run', (g) => { for (let i = 0; i < 50; i++) animateHumanoid(g, 10, 0.016); }],
+  ['jump', (g) => { for (let i = 0; i < 30; i++) animateHumanoid(g, 4, 0.016, true, { vy: 6 }); }],
+  ['fall', (g) => { for (let i = 0; i < 30; i++) animateHumanoid(g, 4, 0.016, true, { vy: -6 }); }],
+  ['swing', (g) => { g.userData.swing = 0.55; g.userData.swingKind = 1; animateHumanoid(g, 0, 0.001); }],
+  ['roll', (g) => { for (let i = 0; i < 10; i++) animateHumanoid(g, 6, 0.016, false, { roll: 0.3 }); }],
+];
+const only = q.get('poses'); const LIST = only ? POSES.filter(([n]) => only.split(',').includes(n)) : POSES; const gs = []; const pend = [];
+const wearSel = q.get('wearj') ? JSON.parse(q.get('wearj')) : { hat: { kind: 'cap', color: '#e63946' }, back: { kind: 'cape', color: '#7a3ff0' }, face: { kind: 'glasses' } };
+LIST.forEach(([name, fn], i) => {
+  const g = makeHumanoid();
+  if (q.get('wear')) applyWear(g, JSON.parse(q.get('outfit') || '{}'), wearSel);
+  g.position.x = (i - (LIST.length - 1) / 2) * 3.6;
+  if (side) { g.position.set(0, 0, -(i - (LIST.length - 1) / 2) * 3.6); }
+  scene.add(g);
+  if (q.get('skin') !== '0') { if (src) attachSkin(g, src, opts); else pend.push(skinHumanoid(g, 'hero', opts)); }
+  if (q.get('ghost')) { const d = makeHumanoid(); d.position.copy(g.position); d.position.x += side ? 0 : 0; d.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshBasicMaterial({ color: '#ff3355', wireframe: true }); } }); fn(d); scene.add(d); }
+  gs.push([g, fn]);
+});
+await Promise.all(pend);
+const OUTS = q.get('outs') ? JSON.parse(q.get('outs')) : null;
+gs.forEach(([g, fn], i) => { if (OUTS) applyWear(g, OUTS[i % OUTS.length][0], OUTS[i % OUTS.length][1] ?? {}); else if (!q.get('wear')) applyWear(g, { shirt: '#4f8fd6', pants: '#3b3f58', hat: '#d9a74a', scarf: '#e0574f', band: '#8a4b2e' }, {}); fn(g); });
+await new Promise((r) => setTimeout(r, 600));
+renderer.render(scene, cam);
+window.done = true; window.gs = gs;
+</script>

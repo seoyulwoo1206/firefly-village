@@ -3,8 +3,10 @@
 // 아바타마다 "지금 어떤 자세여야 하는지"를 뼈별 회전값으로 내어 준다. 뼈에 실제로 입히는 일은 skin.js가 한다.
 // 동작과 동작 사이는 늘 섞어서 넘어간다: 서기↔걷기↔달리기는 속도에 따라, 점프·낙하·착지·구르기·휘두르기는 짧게 겹쳐서.
 
-const asset = (f) => new URL(`../assets/anims/${f}`, import.meta.url).href;
-export const MOTION_URL = asset('motions.bin?v=1');
+import { versioned } from './ver.js';
+
+const asset = (f) => versioned(new URL(`../assets/anims/${f}`, import.meta.url).href);
+export const MOTION_URL = asset('motions.bin');
 export const motionsOff = (() => { try { return new URLSearchParams(location.search).has('nomotion') || localStorage.getItem('fv_nomotion') === '1'; } catch { return false; } })();
 
 let pending = null;

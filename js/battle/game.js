@@ -1,15 +1,15 @@
 // 별똥섬 대난투: 친구들과 함께하는 온라인 배틀 (공개 방 / 코드 비공개 방, 파밍, 줄어드는 안개, 관전)
 import * as THREE from '../../vendor/three.mjs';
-import { makeHumanoid, animateHumanoid, applyWear, makeLabel, mat } from '../models.js?v=5.26';
-import { OUTFITS, WEARS, WEAR_SLOTS } from '../data.js?v=4.7';
-import { sfx } from '../sfx.js?v=4.5';
-import { music } from '../music.js?v=4.9';
-import { openChannel, openLobby, makeCode, cleanCode, checkNet, netProblem } from './net.js?v=3';
-import { buildArena, floorAt, pushOut, blocked, makeChest, makeBalloon, rngOf, ISLE_R, MAP_HALF } from './map.js?v=5';
-import { weaponModel, itemModel, bombModel } from './weapons3d.js?v=2';
-import { WEAPONS, USES, USE_ORDER, RARITY, MAX_R, BOMB, SKILL_SHOTS, shotSpec, newUses, dmgOf, itemIcon, itemName, itemColor, rollWeapon, rollUse, sanitizeItem } from './items.js?v=5';
-import { PERKS, PERK_BY_ID, CAT_COLOR, LV_XP, MAX_LV, lvProgress, XP, rollPerks } from './perks.js?v=1';
-import { MOBS, planMobs, makeMob, animateMob, disposeMob } from './mobs.js?v=3';
+import { makeHumanoid, animateHumanoid, applyWear, makeLabel, mat } from '../models.js';
+import { OUTFITS, WEARS, WEAR_SLOTS } from '../data.js';
+import { sfx } from '../sfx.js';
+import { music } from '../music.js';
+import { openChannel, openLobby, makeCode, cleanCode, checkNet, netProblem } from './net.js';
+import { buildArena, floorAt, pushOut, blocked, makeChest, makeBalloon, rngOf, ISLE_R, MAP_HALF } from './map.js';
+import { weaponModel, itemModel, bombModel } from './weapons3d.js';
+import { WEAPONS, USES, USE_ORDER, RARITY, MAX_R, BOMB, SKILL_SHOTS, shotSpec, newUses, dmgOf, itemIcon, itemName, itemColor, rollWeapon, rollUse, sanitizeItem } from './items.js';
+import { PERKS, PERK_BY_ID, CAT_COLOR, LV_XP, MAX_LV, lvProgress, XP, rollPerks } from './perks.js';
+import { MOBS, planMobs, makeMob, animateMob, disposeMob } from './mobs.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

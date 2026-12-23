@@ -1,0 +1,71 @@
+# main에 합쳐지면: 배포용 폴더(_site)를 만들고 → 자동 테스트를 통과하면 → GitHub Pages에 올린다.
+# 파일 주소 뒤의 ?v= 지문은 tools/build.mjs가 여기서 붙인다 (코드에는 적지 않는다).
+#
+# 저장소 Settings → Pages → Source 가 "GitHub Actions"여야 이 배포가 쓰인다.
+# 아직 "Deploy from a branch"면 테스트만 돌고 배포 단계는 건너뛴다 (그동안은 예전 방식대로 저장소가 그대로 올라간다).
+name: 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 만들고 테스트하기
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 헤드리스 크롬 받기
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: 손으로 적은 ?v= 가 없는지
+        run: node tools/build.mjs check
+      - name: 배포용 폴더 만들기
+        run: npm run build
+      - name: 테스트
+        run: npm test
+        env:
+          FV_ROOT: _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: GitHub Pages에 올리기
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Pages 배포 방식 확인
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          type=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || true)
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+          if [ "$type" = "legacy" ]; then
+            echo "::notice::Pages 설정이 아직 'Deploy from a branch'라서 이 배포는 건너뛰어요. Settings → Pages → Source를 'GitHub Actions'로 바꾸면 ?v= 지문이 붙은 배포가 시작돼요."
+          fi
+      - name: 올리기
+        id: deployment
+        if: steps.pages.outputs.type != 'legacy'
+        uses: actions/deploy-pages@v5

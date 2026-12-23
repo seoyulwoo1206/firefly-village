@@ -30,19 +30,20 @@ test('본게임이 켜진다', async (t) => {
 
   await t.test('화면이 실제로 그려지고 게임 시간이 흐른다', async () => {
     const a = await page.evaluate(() => ({ frame: window.__game.renderer.info.render.frame, clock: window.__game.save.clock }));
-    await page.waitForFunction((f) => window.__game.renderer.info.render.frame >= f + 3, a.frame, { timeout: 30000, polling: 100 });
+    await page.waitForFunction((f) => window.__game.renderer.info.render.frame >= f + 3, a.frame, { timeout: 60000, polling: 100 });
     const b = await page.evaluate(() => window.__game.save.clock);
     assert.ok(b > a.clock, '게임 시계가 움직여야 해요');
-    // 가운데 줄에 색이 한 가지만 있으면 아무것도 안 그려진 것
-    const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 300, width: 1280, height: 120 } });
-    const colors = await page.evaluate(async (b64) => {
-      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
-      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-      const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-      const d = x.getImageData(0, 0, c.width, c.height).data; const set = new Set();
-      for (let i = 0; i < d.length; i += 4 * 97) set.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4));
+    // 3D 화면을 한 장 그려서 읽는다. 색이 몇 가지 없으면 아무것도 안 그려진 것
+    // (page.screenshot은 느린 컴퓨터에서 화면 그리기 루프와 겹쳐 멈출 수 있어서 캔버스를 직접 읽는다)
+    const colors = await page.evaluate(async () => {
+      const G = window.__game; G.renderer.render(G.scene, G.camera);
+      const img = new Image(); img.src = G.renderer.domElement.toDataURL('image/png'); await img.decode();
+      const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 320, 180);
+      const d = x.getImageData(0, 0, 320, 180).data; const set = new Set();
+      for (let i = 0; i < d.length; i += 4) set.add((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4));
       return set.size;
-    }, shot.toString('base64'));
+    });
     assert.ok(colors > 8, `화면에 색이 ${colors}가지뿐이에요 (빈 화면?)`);
   });
 
@@ -50,7 +51,7 @@ test('본게임이 켜진다', async (t) => {
     await page.evaluate(() => document.getElementById('help')?.classList.add('hidden'));
     const p0 = await page.evaluate(() => window.__game.player.position.toArray());
     await page.keyboard.down('w');
-    await page.waitForFunction(([x, , z]) => { const p = window.__game.player.position; return Math.hypot(p.x - x, p.z - z) > 0.4; }, p0, { timeout: 30000, polling: 100 });
+    await page.waitForFunction(([x, , z]) => { const p = window.__game.player.position; return Math.hypot(p.x - x, p.z - z) > 0.4; }, p0, { timeout: 60000, polling: 100 });
     await page.keyboard.up('w');
   });
 

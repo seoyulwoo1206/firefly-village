@@ -8,3 +8,4 @@ tests/manual/**/out/
 tests/manual/**/shots/
 tests/manual/**/log-*.txt
 *.png.tmp
+/out/

@@ -6,13 +6,16 @@ const fs = require('fs');
 const path = require('path');
 
 const REPO = path.resolve(__dirname, '..', '..');
+// FV_ROOT=_site npm test 처럼 주면 그 폴더(배포용으로 만든 것)를 대신 내준다
+const DEFAULT_ROOT = process.env.FV_ROOT ? path.resolve(process.env.FV_ROOT) : REPO;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.wasm': 'application/wasm',
 };
 
-function serve({ root = REPO, port = 0, extra = [] } = {}) {
+function serve({ root = DEFAULT_ROOT, port = 0, extra = [] } = {}) {
+  root = path.resolve(root);
   const roots = [root, ...extra];
   const log = []; // 받은 요청 주소 (테스트가 같은 파일을 두 번 받는지 볼 때 쓴다)
   const server = http.createServer((req, res) => {
@@ -40,10 +43,10 @@ function serve({ root = REPO, port = 0, extra = [] } = {}) {
   });
 }
 
-module.exports = { serve, REPO };
+module.exports = { serve, REPO, DEFAULT_ROOT };
 
 if (require.main === module) {
   const port = Number(process.argv[2] || 8765);
-  const root = path.resolve(process.argv[3] || REPO);
-  serve({ root, port, extra: [path.join(REPO, 'tests', 'manual', 'pages')] }).then((s) => console.log(`${root} → ${s.url}/  (Ctrl+C로 끄기)`));
+  const root = path.resolve(process.argv[3] || DEFAULT_ROOT);
+  serve({ root, port }).then((s) => console.log(`${root} → ${s.url}/  (Ctrl+C로 끄기)`));
 }

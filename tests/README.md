@@ -6,7 +6,8 @@
 ```
 npm ci                                                # 처음 한 번 (Playwright 받기)
 npx playwright install --with-deps --only-shell chromium   # 처음 한 번 (크롬 받기)
-npm test                                              # 전부 (2~3분)
+npm test                                              # 전부 (2~3분), 저장소 파일 그대로
+npm run test:site                                     # 배포용 폴더(_site)를 만들어 그걸로 (GitHub Actions가 돌리는 방식)
 node --test --test-reporter=spec tests/smoke/03-dungeon.test.js   # 하나만
 ```
 
@@ -19,6 +20,7 @@ node --test --test-reporter=spec tests/smoke/03-dungeon.test.js   # 하나만
 | `03-dungeon` | 모든 던전에 들어갔다 나오기, 몬스터를 잡아 계단 열기 → 2층 → 걸어 나오기 |
 | `04-islands` | 부두에서 배를 타고 모든 섬에 갔다가 큰 섬으로 돌아오기 |
 | `05-battle` | 대난투 봇전: 방 만들기 → 뛰어내리기 → 봇을 잡아 1등, 봇끼리 두어도 경기가 끝나는지 |
+| `06-version` | 코드에 손으로 적은 `?v=`가 없는지, 같은 모듈을 두 번 받지 않는지, 배포용 폴더에서 모든 파일이 맞는 지문으로 나가는지 |
 
 - `tests/lib/game.js`의 `openGame()`·`openBattle()`이 서버와 크롬을 띄운다. 게임 안은 `window.__game`·`window.__battle` 훅으로 움직인다.
 - 화면 그리기 루프를 멈추고 `sim(초)`로만 시간을 돌려서 빠르고 결과가 늘 같다. 단, 화면 전환(`fadeTo`)과 대난투의 칼 닿는 순간·승자 확인은

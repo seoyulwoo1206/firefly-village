@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic, compact } from './merge.js';
 const compactKeep = (g) => { compact(g); g.userData.keep = true; return g; }; // 움직이는 작은 모형: 재질별로 합쳐 그리는 횟수를 줄인다
-import { heightAt, ISLANDS, HARBOR, HARBORS, ALL_DOCKS, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY, REEF, CRATER } from './world.js?v=5.28';
+import { heightAt, ISLANDS, HARBOR, HARBORS, ALL_DOCKS, SEA_Y, DOCK_Y, GATES, ISLAND_GATES, SKY, REEF, CRATER } from './world.js';
 
 const NEW_ISLES = new Set(['pirate', 'ice', 'volcano', 'candy', 'moon', 'dino']); const NEW_GATES = new Set(['cove', 'glacier', 'magma']); // v5.16에 생긴 곳 (난수를 따로 써서 예전 섬 배치는 그대로)
 

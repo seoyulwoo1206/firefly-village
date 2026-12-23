@@ -1,11 +1,10 @@
-# PR을 올리거나 main에 합칠 때마다 게임을 헤드리스 크롬으로 실제로 켜서 확인한다.
-# 시작, 저장·불러오기, 던전 입장·나가기, 섬 이동, 대난투 봇전 (tests/smoke/)
+# PR을 올릴 때마다 게임을 헤드리스 크롬으로 실제로 켜서 확인한다.
+# 시작, 저장·불러오기, 던전 입장·나가기, 섬 이동, 대난투 봇전, ?v= 지문 (tests/smoke/)
+# 배포할 때와 똑같이 만든 폴더(_site)로 돌린다. main에 합친 뒤에는 deploy.yml이 같은 테스트를 돌리고 통과하면 배포한다.
 name: 자동 테스트
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -29,5 +28,11 @@ jobs:
       - run: npm ci
       - name: 헤드리스 크롬 받기
         run: npx playwright install --with-deps --only-shell chromium
+      - name: 손으로 적은 ?v= 가 없는지
+        run: node tools/build.mjs check
+      - name: 배포용 폴더 만들기
+        run: npm run build
       - name: 테스트
         run: npm test
+        env:
+          FV_ROOT: _site

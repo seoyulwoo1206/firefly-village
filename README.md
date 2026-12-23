@@ -140,6 +140,12 @@ Claude가 하는 일:
 - 코드: `js/battle/net.js`(연결·공개 방 목록) · `map.js`(판마다 새 섬) · `items.js` · `game.js`
 - 테스트: `battle.html?net=local`(같은 브라우저 탭끼리), `window.__battle` (`sim(초)`, `tp(x,z)`, `skip(초)`)
 
+## 테스트와 배포 (자동)
+- **자동 테스트**: PR을 올리면 GitHub Actions가 게임을 헤드리스 크롬으로 실제로 켜서 시작, 저장·불러오기, 던전, 섬 이동, 대난투 봇전을 확인해요. 직접 돌리려면 `npm ci` 뒤 `npm test`. 자세한 것은 [tests/README.md](tests/README.md).
+- **`?v=` 숫자는 손으로 고치지 않아요**: 코드에는 `import './world.js'`, `style.css`처럼 `?v=` 없이 적어요. main에 합쳐지면 `tools/build.mjs`가 파일 내용으로 지문을 만들어 `index.html`·`battle.html`에 표(import map)를 넣고, 테스트를 통과하면 GitHub Pages에 올려요(`.github/workflows/deploy.yml`). 고친 파일만 지문이 바뀌어서 그 파일만 새로 받아요.
+- 코드에 `?v=`가 남아 있으면 테스트가 실패해요. 옛 브랜치를 합친 뒤에는 `node tools/build.mjs strip`으로 한 번에 지워요.
+- 저장소 Settings → Pages → Source는 **GitHub Actions**여야 해요. "Deploy from a branch"면 지문 없이 저장소가 그대로 올라가요.
+
 ## 시험 기간 잠금 (lock.js)
 `index.html`과 `battle.html`은 맨 앞에서 `lock.js`를 불러요. `lock.js`의 `OPEN_AT`(지금은 2026-12-18 오후 1시, 한국 시간) 전에는 게임을 불러오지 않고 "시험 기간 운영 중단 안내" 공고만 보여 주고, 그 시각이 되면 저절로 열려요. `localhost`에서는 잠기지 않아요. 공고 화면을 보려면 주소 끝에 `?lock=1`을 붙여요.
 

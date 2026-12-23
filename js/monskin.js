@@ -3,9 +3,10 @@
 // 변종(불·얼음·그림자…)은 같은 모델에 색만 돌려서 쓴다. 파일을 못 받으면 예전 모습 그대로 나온다.
 import * as THREE from '../vendor/three.mjs';
 import { cloneSkinned } from '../vendor/three-gltf.mjs';
-import { loadModel, skinsOff } from './skin.js?v=5.28';
+import { loadModel, skinsOff } from './skin.js';
+import { versioned } from './ver.js';
 
-const asset = (f) => new URL(`../assets/chars/${f}`, import.meta.url).href;
+const asset = (f) => versioned(new URL(`../assets/chars/${f}`, import.meta.url).href);
 const HIDDEN_LAYER = 31;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const X = new THREE.Vector3(1, 0, 0); const Y = new THREE.Vector3(0, 1, 0); const Z = new THREE.Vector3(0, 0, 1);
@@ -142,13 +143,13 @@ const RIGS = {
 };
 
 const DEFS = {
-  slime: { file: 'slime.glb?v=1', size: 2.3, base: '#59d8c1', key: 'color', crownY: 1.38 },
-  spider: { file: 'spider.glb?v=1', size: 2.9, base: '#3c247f', key: 'base' },
-  bat: { file: 'bat.glb?v=1', size: 2.3, base: '#773038', key: 'base', fly: true },
-  golem: { file: 'golem.glb?v=1', height: 4.3, base: '#797868', key: 'rock', mode: 'colorize', rigged: true },
-  shroom: { file: 'shroom.glb?v=1', size: 2.1, base: '#079a7e', key: 'cap', def: '#d9443a' },
-  beetle: { file: 'beetle.glb?v=1', size: 2.3, base: '#d98b25', key: 'shell', def: '#3a6a8a' },
-  wisp: { file: 'wisp.glb?v=1', size: 1.7, base: '#97eeca', key: 'color', def: '#c9a0ff', fly: true, glow: 0.3, crownY: 1.0 },
+  slime: { file: 'slime.glb', size: 2.3, base: '#59d8c1', key: 'color', crownY: 1.38 },
+  spider: { file: 'spider.glb', size: 2.9, base: '#3c247f', key: 'base' },
+  bat: { file: 'bat.glb', size: 2.3, base: '#773038', key: 'base', fly: true },
+  golem: { file: 'golem.glb', height: 4.3, base: '#797868', key: 'rock', mode: 'colorize', rigged: true },
+  shroom: { file: 'shroom.glb', size: 2.1, base: '#079a7e', key: 'cap', def: '#d9443a' },
+  beetle: { file: 'beetle.glb', size: 2.3, base: '#d98b25', key: 'shell', def: '#3a6a8a' },
+  wisp: { file: 'wisp.glb', size: 1.7, base: '#97eeca', key: 'color', def: '#c9a0ff', fly: true, glow: 0.3, crownY: 1.0 },
 };
 export const MONSTER_KINDS = Object.keys(DEFS);
 

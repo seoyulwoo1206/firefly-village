@@ -3,7 +3,8 @@
 // 그래서 걷기·공격·구르기 같은 동작 코드와 모자·칼 같은 꾸미기는 하나도 고치지 않아도 된다.
 import * as THREE from '../vendor/three.mjs';
 import { GLTFLoader, cloneSkinned } from '../vendor/three-gltf.mjs';
-import { loadMotions, Motion } from './motion.js?v=5.28';
+import { loadMotions, Motion } from './motion.js';
+import { versioned } from './ver.js';
 
 const HIDDEN_LAYER = 31;
 const cache = new Map();
@@ -80,12 +81,12 @@ function tintMaterial(base, mask, ref) {
 }
 
 // 게임에서 쓰는 모델 목록. tint: 염색 마스크와 부위별 기준 밝기(tools/tripo/mask.mjs가 알려 준 값)
-const asset = (f) => new URL(`../assets/chars/${f}`, import.meta.url).href;
+const asset = (f) => versioned(new URL(`../assets/chars/${f}`, import.meta.url).href);
 export const SKINS = {
   // hat0: 세트 모자를 새 머리에 맞춰 놓는 자리 [x, y, z, 기울기, 크기 x, y, z]
-  hero: { url: asset('hero.glb?v=1'), mask: asset('hero.mask.png?v=2'), ref: [0.1966, 0.0211, 0.0347], keepParts: ['hat0', 'scarf0'], gripTwist: -1.1, backDepth: 0.2, hat0: [0, 0.09, -0.025, -0.1, 1.05, 1, 1.02] },
+  hero: { url: asset('hero.glb'), mask: asset('hero.mask.png'), ref: [0.1966, 0.0211, 0.0347], keepParts: ['hat0', 'scarf0'], gripTwist: -1.1, backDepth: 0.2, hat0: [0, 0.09, -0.025, -0.1, 1.05, 1, 1.02] },
   // 주민용: 같은 몸을 더 가볍게 줄인 것 (여러 명이 한 화면에 나온다)
-  folk: { url: asset('folk.glb?v=1'), mask: asset('hero.mask.png?v=2'), ref: [0.1966, 0.0211, 0.0347], keepParts: [], cull: true, gripTwist: -1.1, backDepth: 0.2 },
+  folk: { url: asset('folk.glb'), mask: asset('hero.mask.png'), ref: [0.1966, 0.0211, 0.0347], keepParts: [], cull: true, gripTwist: -1.1, backDepth: 0.2 },
 };
 // 예전 모습으로 보고 싶을 때: 주소에 ?classic=1 또는 localStorage fv_classic=1
 export const skinsOff = (() => { try { return new URLSearchParams(location.search).has('classic') || localStorage.getItem('fv_classic') === '1'; } catch { return false; } })();

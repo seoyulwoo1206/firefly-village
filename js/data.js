@@ -1,5 +1,5 @@
 // 게임 데이터: 주민, 물건, 능력치, 가게, 던전, 퀘스트
-import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.28';
+import { inCity, inPark, inFarm, islandZone } from './world.js?v=5.29';
 
 // ================= 주민 =================
 // sched: [시각, 종류, 대상, 동작]  종류: home | work | spot | loop
@@ -387,8 +387,12 @@ export const MAP_LABELS = [
 ];
 
 // ================= 퀘스트 =================
+// v5.29: 처음 5분 안에 짧은 전투를 해 보게 순서를 바꿨다 (주민 등록 → 이끼 동굴 → 슬라임, 그다음에 도시 생활).
+// 끝낸 미션은 id로 기억하므로(save.quest.done) 순서를 바꿔도 하던 기록은 그대로다.
 export const QUESTS = [
   { id: 'hall', title: '시청에서 주민 등록하기', desc: '광장 북쪽 🏛️ 시청 문 앞에서 E', type: 'do', target: 'register', need: 1, reward: { coins: 20, xp: 10 }, goal: 'cityhall' },
+  { id: 'cave', title: '이끼 동굴 들어가기', desc: '시청 뒤 북쪽 길 끝 동굴 입구에서 E (폰은 ✋)', type: 'enter', target: 'moss', need: 1, reward: { coins: 5, xp: 15 }, goal: 'gate:moss' },
+  { id: 'slime', title: '슬라임 3마리 물리치기', desc: '동굴 1층의 슬라임을 공격! 빨간 바닥은 피해요', type: 'kill', target: 'slime', need: 3, reward: { coins: 15, xp: 30, items: { '회복 물약': 1 } }, goal: 'gate:moss' },
   { id: 'hello', title: '이웃 3명과 인사하기', desc: '거리의 주민에게 다가가 E (폰은 ✋)', type: 'meet', need: 3, reward: { coins: 10, xp: 15 } },
   { id: 'eat', title: '식당에서 밥 사 먹기', desc: '광장 남서쪽 🍜 달그락 식당', type: 'eat', need: 1, reward: { coins: 10, xp: 10 }, goal: 'restaurant' },
   { id: 'job', title: '배달 알바 한 번 하기', desc: '📮 우체국에서 소포를 받아 배달', type: 'job', need: 1, reward: { coins: 15, xp: 20 }, goal: 'post' },
@@ -396,8 +400,6 @@ export const QUESTS = [
   { id: 'gym', title: '체육관에서 운동하기', desc: '💪 튼튼 체육관에서 힘이나 체력 훈련', type: 'train', need: 1, reward: { coins: 10, xp: 20 }, goal: 'gym' },
   { id: 'wood', title: '나무 6개 모으기', desc: '도시 밖 숲에서 나무를 클릭 (폰은 ⚔️)', type: 'gather', target: '나무', need: 6, reward: { coins: 10, xp: 15 } },
   { id: 'smith', title: '대장간에서 장비 사기', desc: '⚒️ 쿵쿵 대장간에서 검이나 갑옷', type: 'buy', target: 'smith', need: 1, reward: { coins: 15, xp: 20 }, goal: 'smith' },
-  { id: 'cave', title: '이끼 동굴 들어가기', desc: '북쪽 길 끝 동굴 입구에서 E', type: 'enter', target: 'moss', need: 1, reward: { coins: 5, xp: 15 }, goal: 'gate:moss' },
-  { id: 'slime', title: '슬라임 3마리 물리치기', desc: '빨간 바닥 = 공격! 밖으로 피하거나 Q 구르기', type: 'kill', target: 'slime', need: 3, reward: { coins: 15, xp: 30, items: { '회복 물약': 1 } }, goal: 'gate:moss' },
   { id: 'floor2', title: '이끼 동굴 2층 내려가기', desc: '몬스터를 잡으면 아래층 계단이 열려요', type: 'floor', target: 'moss', need: 2, reward: { coins: 20, xp: 30 }, goal: 'gate:moss' },
   { id: 'study', title: '도서관에서 공부하기', desc: '📚 부엉이 도서관에서 지혜 훈련', type: 'train', target: 'int', need: 1, reward: { coins: 10, xp: 20 }, goal: 'library' },
   { id: 'bounty', title: '길드 의뢰 하나 끝내기', desc: '⚔️ 모험가 길드에서 오늘의 의뢰 보상 받기', type: 'bounty', need: 1, reward: { coins: 20, xp: 30 }, goal: 'guild' },
@@ -417,3 +419,5 @@ export const QUESTS = [
   { id: 'villa', title: '무인도에 내 별장 짓기', desc: '⚓ 항구에서 🏝️ 파도소리 무인도로 가서 별장 터에서 E', type: 'villa', need: 1, reward: { coins: 60, xp: 120 } },
   { id: 'villa3', title: '별장을 이층으로 키우기', desc: '별장 문 앞에서 E → 재료와 ✨로 한 단계씩', type: 'villa', need: 3, reward: { coins: 150, xp: 260 } },
 ];
+// 순서를 바꾸기 전(v5.28까지)의 미션 순서. 번호(idx)만 적혀 있던 옛 저장을 옮길 때만 쓴다
+export const QUEST_ORDER_V1 = ['hall', 'hello', 'eat', 'job', 'bank', 'gym', 'wood', 'smith', 'cave', 'slime', 'floor2', 'study', 'bounty', 'outfit', 'hut', 'golem', 'skill', 'sewer', 'custom', 'rank', 'ember', 'friends', 'frost', 'light', 'isles', 'isletreasure', 'villa', 'villa3'];

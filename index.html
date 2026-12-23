@@ -5,7 +5,7 @@
   <script src="lock.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=5.28">
+  <link rel="stylesheet" href="style.css?v=5.29">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -242,21 +242,15 @@
     </div>
   </section>
 
-  <!-- 조작법 -->
-  <div id="help" class="help-card card hidden">
-    <h2>🌙 반딧불 시</h2>
-    <div class="help-keys help-grid">
-      <span><kbd>WASD</kbd>이동</span><span><kbd>E</kbd>대화·들어가기</span><span><kbd>클릭</kbd>공격</span>
-      <span><kbd>Q</kbd>구르기</span><span><kbd>Space</kbd>점프</span><span><kbd>I</kbd>🎒 가방</span>
-      <span><kbd>꾹</kbd>모아 베기</span><span><kbd>점프→클릭</kbd>내려찍기</span><span><kbd>Q→클릭</kbd>찌르기</span>
-    </div>
-    <div class="help-touch help-grid"><span>🕹️ 이동</span><span>⚔️ 공격 · 꾹 모아 베기</span><span>⤴ 점프</span><span>✋ 대화</span></div>
-    <p class="help-tip"><b class="tg">🟥</b> 빨간 바닥 = 적의 공격 · 밖으로 피하거나 구르기</p>
-    <button id="helpClose" type="button">시작!</button>
-  </div>
-
-  <!-- 첫 입장 로그인 (v5.21). 한 창에서 로그인 → 기록 고르기 → 이름 묻기 → 내 계정을 번갈아 보여 준다 -->
+  <!-- 첫 화면과 로그인 (v5.21, v5.29). 한 창에서 바로 시작 · 로그인 → 기록 고르기 → 이름 묻기 → 내 계정 · 가입 권유를 번갈아 보여 준다 -->
   <dialog id="loginDlg" class="login-dlg">
+    <!-- v5.29 처음 온 사람의 첫 화면: 가장 큰 단추는 "바로 시작", 로그인은 작게 -->
+    <div id="lgStart" class="lg-step lg-start hidden">
+      <h2>🌙 반딧불 시</h2>
+      <button id="startBtn" type="button" class="start-big">▶ 바로 시작</button>
+      <p class="hint">기록은 이 기기에 저장돼요. 나중에 가입하면 그대로 이어져요.</p>
+      <button id="startLogin" type="button" class="ghost start-small">🔑 하던 계정으로 로그인</button>
+    </div>
     <form id="loginForm" class="settings-form lg-step">
       <h2 id="lgTitle">🌙 반딧불 시에 어서 와요</h2>
       <p id="lgHint" class="hint">닉네임으로 로그인하면 하던 기록이 내 계정에 저장돼서, 폰이랑 컴퓨터 어디서든 이어서 할 수 있어요. 구글 계정은 필요 없어요.</p>
@@ -271,6 +265,7 @@
         <button id="signInBtn" type="submit">로그인</button>
       </div>
       <button id="lgOffline" type="button" class="ghost lg-offline hidden">🔌 서버가 안 돼요 · 이번만 로그인 없이 하기</button>
+      <button id="lgFresh" type="button" class="ghost lg-offline hidden" title="이 기기에 남은 기록은 지우지 않고 보관해요. 그 계정으로 로그인하면 돌아와요">🌱 다른 사람이에요 · 로그인 없이 새로 시작</button>
     </form>
     <div id="lgPick" class="settings-form lg-step hidden">
       <h2 id="lgPickTitle">어느 기록으로 이어 할까요?</h2>
@@ -289,6 +284,15 @@
         <button id="nameOk" type="submit">시작하기</button>
       </div>
     </form>
+    <!-- v5.29 가입 권유: 로그인 없이 하는 사람에게 첫 던전을 끝냈거나 20분쯤 했을 때 한 번만 -->
+    <div id="lgJoin" class="settings-form lg-step hidden">
+      <h2>💾 기록을 계정에 저장할까요?</h2>
+      <p id="joinHint" class="hint"></p>
+      <div class="row">
+        <button id="joinLater" type="button" class="ghost">나중에</button>
+        <button id="joinYes" type="button">가입하기</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="settings">
@@ -354,6 +358,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=5.28"></script>
+  <script type="module" src="js/main.js?v=5.29"></script>
 </body>
 </html>

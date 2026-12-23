@@ -132,6 +132,7 @@ Claude가 하는 일:
 - `js/guide.js` 주민이 아는 도시 안내: 던전·섬·가게·행사·펫·기술을 게임 데이터에서 뽑아 Claude에게 줄 글과 체험 모드 답을 만듦
 - `tools/talk-eval/` 주민 대화 평가: 질문 30개로 사실·말투·비용을 재고 수정 전후를 견줌 (`node tools/talk-eval/cli.mjs`)
 - `js/cloud.js`, `js/cloud-config.js` 닉네임 로그인과 클라우드 저장
+- `js/save.js` 이 기기 저장(새 저장 만들기, 예전 저장 옮기기), `js/account.js` 첫 화면·로그인 창과 계정 기록 맞추기, `js/dom.js` 화면 도우미 (main.js에서 떼어 냄)
 - `js/keystore.js` Claude API 키를 두는 곳(기본은 탭에만, 예전 localStorage 키는 옮기고 지움)
 - `tests/` 브라우저 없이 도는 확인: `node --test "tests/*.test.mjs"` (키 보관, 계정 "나만 보기" 다시 시도)
 - `js/names.js` 플레이어 이름 다듬기와 부르는 말("민준아" · "민준 님")

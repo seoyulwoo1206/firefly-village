@@ -25,7 +25,8 @@ import { OBJ_BY_KEY, SPOTS as VISIT_SPOTS, SPOT_BY_ID, VISIT_R, rollBounties, np
 import { BONDS, bondTier, TIER_AT, TIER_NAME, DISCOUNT, BANK_BONUS, TALK_CAP, GIFT_CAP, PLACE_PERK, placePerkText, perkSum, bondWear, keepText, bondRewards, dailyGiftOf, specialOffer, bonusText, heartsOf } from './bonds.js?v=5.28';
 import { sfx } from './sfx.js?v=4.5';
 import { music } from './music.js?v=4.9';
-import { cloud } from './cloud.js?v=5.28';
+import { cloud } from './cloud.js?v=5.29';
+import { keyStore } from './keystore.js?v=5.29';
 import { cleanName, callName } from './names.js?v=5.28';
 import { buildParkour, PARKOUR, levelNote } from './parkour.js?v=4.5';
 import { makeCar } from './vehicles.js';
@@ -41,7 +42,6 @@ import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_I
 // ================= 저장 =================
 const SAVE_KEY = 'fv3d_save_v3';
 const OLD_SAVE_KEY = 'fv3d_save_v2';
-const KEY_KEY = 'fv_api_key';
 const MODEL_KEY = 'fv_model';
 const HQ_KEY = 'fv_hq';
 const HELP_KEY = 'fv_help_seen_v3';
@@ -116,7 +116,7 @@ let cloudDirty = false;
 let reloading = false;
 const persist = () => { if (reloading) return; save.savedAt = Date.now(); store.set(SAVE_KEY, JSON.stringify(save)); cloudDirty = true; };
 
-let apiKey = store.get(KEY_KEY) ?? '';
+let apiKey = keyStore.load(); // 키는 기본으로 이 탭(sessionStorage)에만 둔다: js/keystore.js
 let model = store.get(MODEL_KEY) ?? 'claude-opus-5-5';
 // "모두의 Claude": 내 키가 없으면 중계 서버(js/ai-config.js)를 거쳐 Claude를 쓴다. 하루 횟수는 서버가 센다.
 // state: ''(없음·확인 전) · on · 꺼진 까닭(limit 내 횟수 끝 · busy 오늘 모두의 분량 끝 · budget 크레딧 끝 · off · net)
@@ -6021,7 +6021,7 @@ async function verifyKey(loud = true) {
 }
 function openSettings(showKeys = false) {
   $('keyInput').value = apiKey;
-  $('rememberKey').checked = Boolean(store.get(KEY_KEY));
+  $('rememberKey').checked = keyStore.kept;
   $('modelSelect').value = model;
   $('hqCheck').checked = hq;
   $('musicCheck').checked = music.on; $('musicVol').value = Math.round(music.volume * 100); showMusicNow();
@@ -6041,7 +6041,7 @@ $('saveSettingsBtn').addEventListener('click', () => {
   store.set(MODEL_KEY, model);
   if ($('hqCheck').checked !== hq) { hq = $('hqCheck').checked; applyQuality(); }
   store.set(HQ_KEY, hq ? '1' : '0');
-  if (apiKey && $('rememberKey').checked) store.set(KEY_KEY, apiKey); else store.del(KEY_KEY);
+  keyStore.save(apiKey, $('rememberKey').checked);
   renderBadge();
   if (changed || keyState === 'bad') verifyKey(true).then((ok) => {
     // 키가 생겼으니, 아직 시작 안 한 이야기책 이야기는 Claude가 새로 써 준다
@@ -6049,7 +6049,7 @@ $('saveSettingsBtn').addEventListener('click', () => {
     if (ok && st && st.by !== 'claude' && !st.done && st.step === 0 && !(save.quest.progs.story > 0)) { save.story = null; ensureStory(true); }
   });
 });
-$('clearKeyBtn').addEventListener('click', () => { apiKey = ''; keyState = ''; keyNote = ''; $('keyInput').value = ''; store.del(KEY_KEY); renderBadge(); refreshShared(); });
+$('clearKeyBtn').addEventListener('click', () => { apiKey = ''; keyState = ''; keyNote = ''; $('keyInput').value = ''; keyStore.clear(); renderBadge(); refreshShared(); });
 $('newGameBtn').addEventListener('click', () => {
   // 이름은 남기고 처음부터. 로그인 중이면 계정 기록보다 이 새 저장을 쓰게 표시해 둔다
   const f = freshSave(); f.name = save.name; f.savedAt = Date.now();

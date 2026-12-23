@@ -5,7 +5,7 @@
   <script src="lock.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=5.28">
+  <link rel="stylesheet" href="style.css?v=5.32">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -242,9 +242,9 @@
     </div>
   </section>
 
-  <!-- 첫 화면과 로그인 (v5.21, v5.29). 한 창에서 바로 시작 · 로그인 → 기록 고르기 → 이름 묻기 → 내 계정 · 가입 권유를 번갈아 보여 준다 -->
+  <!-- 첫 화면과 로그인 (v5.21, v5.32). 한 창에서 바로 시작 · 로그인 → 기록 고르기 → 이름 묻기 → 내 계정 · 가입 권유를 번갈아 보여 준다 -->
   <dialog id="loginDlg" class="login-dlg">
-    <!-- v5.29 처음 온 사람의 첫 화면: 가장 큰 단추는 "바로 시작", 로그인은 작게 -->
+    <!-- v5.32 처음 온 사람의 첫 화면: 가장 큰 단추는 "바로 시작", 로그인은 작게 -->
     <div id="lgStart" class="lg-step lg-start hidden">
       <h2>🌙 반딧불 시</h2>
       <button id="startBtn" type="button" class="start-big">▶ 바로 시작</button>
@@ -284,7 +284,7 @@
         <button id="nameOk" type="submit">시작하기</button>
       </div>
     </form>
-    <!-- v5.29 가입 권유: 로그인 없이 하는 사람에게 첫 던전을 끝냈거나 20분쯤 했을 때 한 번만 -->
+    <!-- v5.32 가입 권유: 로그인 없이 하는 사람에게 첫 던전을 끝냈거나 20분쯤 했을 때 한 번만 -->
     <div id="lgJoin" class="settings-form lg-step hidden">
       <h2>💾 기록을 계정에 저장할까요?</h2>
       <p id="joinHint" class="hint"></p>
@@ -358,6 +358,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=5.28"></script>
+  <script type="module" src="js/main.js?v=5.32"></script>
 </body>
 </html>

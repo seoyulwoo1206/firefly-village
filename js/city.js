@@ -3,32 +3,33 @@ import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
 import { tmat, tone } from './textures.js';
-import { heightAt, BLOCKS, PLAZA_R, CURB, POND, LOT, PIER, GATES, TRAILS, distSeg } from './world.js?v=5.28';
+import { heightAt, BLOCKS, PLAZA_R, CURB, POND, LOT, PIER, GATES, TRAILS, distSeg } from './world.js?v=5.32';
 
 const YAW = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
 const rot = (yaw, lx, lz) => [lx * Math.cos(yaw) + lz * Math.sin(yaw), -lx * Math.sin(yaw) + lz * Math.cos(yaw)];
 
 // ================= 건물 목록 =================
+// about: 그곳에서 하는 일 한마디. 주민의 길 안내(js/guide.js)에 그대로 들어간다 (파는 물건·여는 시각·기술은 데이터에서 따로 읽는다)
 export const BUILDINGS = [
-  { id: 'cityhall', name: '시청', emoji: '🏛️', x: 0, z: -16, w: 15, d: 10, h: 6.6, face: 'S', wall: '#f6ecd4', trim: '#c9a85a', roof: { t: 'dome', c: '#2fa39a' }, open: [9, 18], keeper: 'momo', floors: 2, civic: true, mat: 'stone', arch: true },
-  { id: 'bank', name: '도토리 은행', emoji: '🏦', x: -15.5, z: -9.25, w: 9, d: 7.5, h: 5.6, face: 'S', wall: '#e4ecf2', trim: '#3d5a80', roof: { t: 'flat', c: '#3d5a80' }, prop: 'coin', open: [9, 17], keeper: 'daram', floors: 2, civic: true, mat: 'stone' },
-  { id: 'guild', name: '모험가 길드', emoji: '⚔️', x: 15.5, z: -9.25, w: 9, d: 7.5, h: 5.6, face: 'S', wall: '#9a4a3a', trim: '#f2d9a8', roof: { t: 'gable', c: '#2f3a5a' }, prop: 'swords', open: [8, 22], keeper: 'byeol', floors: 2, awning: '#2f3a5a', mat: 'brick', upper: '#f3e6c8' },
-  { id: 'library', name: '부엉이 도서관', emoji: '📚', x: -15, z: -18, w: 11, d: 7, h: 6, face: 'N', wall: '#d9b382', trim: '#6b3aa0', roof: { t: 'gable', c: '#6b3aa0', dir: 'x' }, prop: 'book', open: [9, 21], keeper: 'bueong', floors: 2, mat: 'brick', plain: true },
-  { id: 'post', name: '반딧불 우체국', emoji: '📮', x: 15, z: -18, w: 11, d: 7, h: 5, face: 'N', wall: '#f7f3e8', trim: '#d6423a', roof: { t: 'flat', c: '#d6423a' }, prop: 'letter', open: [8, 18], keeper: 'kkang', awning: '#d6423a', mat: 'brick' },
-  { id: 'gym', name: '튼튼 체육관', emoji: '💪', x: -36, z: -9.25, w: 13, d: 7.5, h: 6, face: 'S', wall: '#ff7a2f', trim: '#2a2a33', roof: { t: 'flat', c: '#2a2a33' }, prop: 'dumbbell', open: [6, 22], keeper: 'teun', floors: 2, mat: 'stucco', plain: true },
-  { id: 'dojo', name: '검바람 도장', emoji: '🥋', x: -36, z: -17.75, w: 13, d: 7.5, h: 4.6, face: 'N', wall: '#f7f1e0', trim: '#8a2a22', roof: { t: 'pagoda', c: '#27485c' }, open: [8, 20], keeper: 'baram', floors: 1, mat: 'stucco', plain: true },
-  { id: 'smith', name: '쿵쿵 대장간', emoji: '⚒️', x: 31.5, z: -9.25, w: 8.5, d: 7.5, h: 5, face: 'S', wall: '#70707c', trim: '#33333a', roof: { t: 'gable', c: '#a3402a' }, prop: 'anvil', chimney: true, open: [9, 19], keeper: 'kung', floors: 1, mat: 'stone' },
-  { id: 'tailor', name: '실과 바늘', emoji: '🧵', x: 40.5, z: -9.25, w: 8.5, d: 7.5, h: 5.6, face: 'S', wall: '#ff8fc0', trim: '#ffffff', roof: { t: 'gable', c: '#7a52cc' }, prop: 'shirt', open: [10, 19], keeper: 'silbi', floors: 2, awning: '#7a52cc', mat: 'siding' },
+  { id: 'cityhall', name: '시청', about: '주민 등록·칭호 승급', emoji: '🏛️', x: 0, z: -16, w: 15, d: 10, h: 6.6, face: 'S', wall: '#f6ecd4', trim: '#c9a85a', roof: { t: 'dome', c: '#2fa39a' }, open: [9, 18], keeper: 'momo', floors: 2, civic: true, mat: 'stone', arch: true },
+  { id: 'bank', name: '도토리 은행', about: '저금', emoji: '🏦', x: -15.5, z: -9.25, w: 9, d: 7.5, h: 5.6, face: 'S', wall: '#e4ecf2', trim: '#3d5a80', roof: { t: 'flat', c: '#3d5a80' }, prop: 'coin', open: [9, 17], keeper: 'daram', floors: 2, civic: true, mat: 'stone' },
+  { id: 'guild', name: '모험가 길드', about: '날마다 바뀌는 의뢰', emoji: '⚔️', x: 15.5, z: -9.25, w: 9, d: 7.5, h: 5.6, face: 'S', wall: '#9a4a3a', trim: '#f2d9a8', roof: { t: 'gable', c: '#2f3a5a' }, prop: 'swords', open: [8, 22], keeper: 'byeol', floors: 2, awning: '#2f3a5a', mat: 'brick', upper: '#f3e6c8' },
+  { id: 'library', name: '부엉이 도서관', about: '지혜 공부', emoji: '📚', x: -15, z: -18, w: 11, d: 7, h: 6, face: 'N', wall: '#d9b382', trim: '#6b3aa0', roof: { t: 'gable', c: '#6b3aa0', dir: 'x' }, prop: 'book', open: [9, 21], keeper: 'bueong', floors: 2, mat: 'brick', plain: true },
+  { id: 'post', name: '반딧불 우체국', about: '소포 배달 알바', emoji: '📮', x: 15, z: -18, w: 11, d: 7, h: 5, face: 'N', wall: '#f7f3e8', trim: '#d6423a', roof: { t: 'flat', c: '#d6423a' }, prop: 'letter', open: [8, 18], keeper: 'kkang', awning: '#d6423a', mat: 'brick' },
+  { id: 'gym', name: '튼튼 체육관', about: '힘·체력 운동', emoji: '💪', x: -36, z: -9.25, w: 13, d: 7.5, h: 6, face: 'S', wall: '#ff7a2f', trim: '#2a2a33', roof: { t: 'flat', c: '#2a2a33' }, prop: 'dumbbell', open: [6, 22], keeper: 'teun', floors: 2, mat: 'stucco', plain: true },
+  { id: 'dojo', name: '검바람 도장', about: '민첩 수련·훈련장', emoji: '🥋', x: -36, z: -17.75, w: 13, d: 7.5, h: 4.6, face: 'N', wall: '#f7f1e0', trim: '#8a2a22', roof: { t: 'pagoda', c: '#27485c' }, open: [8, 20], keeper: 'baram', floors: 1, mat: 'stucco', plain: true },
+  { id: 'smith', name: '쿵쿵 대장간', about: '검·도끼·갑옷', emoji: '⚒️', x: 31.5, z: -9.25, w: 8.5, d: 7.5, h: 5, face: 'S', wall: '#70707c', trim: '#33333a', roof: { t: 'gable', c: '#a3402a' }, prop: 'anvil', chimney: true, open: [9, 19], keeper: 'kung', floors: 1, mat: 'stone' },
+  { id: 'tailor', name: '실과 바늘', about: '옷·모자·장신구·염색', emoji: '🧵', x: 40.5, z: -9.25, w: 8.5, d: 7.5, h: 5.6, face: 'S', wall: '#ff8fc0', trim: '#ffffff', roof: { t: 'gable', c: '#7a52cc' }, prop: 'shirt', open: [10, 19], keeper: 'silbi', floors: 2, awning: '#7a52cc', mat: 'siding' },
   { id: 'apt', name: '노을 연립', emoji: '🏢', x: 36, z: -18, w: 17, d: 7, h: 9.6, face: 'N', wall: '#f2b53a', trim: '#ffffff', roof: { t: 'flat', c: '#8a4a2a' }, floors: 3, home: true, mat: 'brick' },
-  { id: 'restaurant', name: '달그락 식당', emoji: '🍜', x: -14.5, z: 10, w: 11, d: 8, h: 5.6, face: 'N', wall: '#e24a34', trim: '#fff1cf', roof: { t: 'hip', c: '#27485c' }, prop: 'bowl', chimney: true, open: [10, 22], keeper: 'bogeul', floors: 2, awning: '#fff1cf', mat: 'brick' },
-  { id: 'bakery', name: '포리 빵집', emoji: '🥐', x: -15, z: 18, w: 9, d: 7, h: 4.8, face: 'S', wall: '#ffdc94', trim: '#a8602f', roof: { t: 'gable', c: '#c9642f' }, prop: 'bread', chimney: true, open: [7, 18], keeper: 'pori', floors: 1, awning: '#e2533f', mat: 'stucco' },
-  { id: 'general', name: '토토 상회', emoji: '🛒', x: 14.5, z: 10, w: 10, d: 8, h: 5.6, face: 'N', wall: '#2f9fd6', trim: '#ffffff', roof: { t: 'gable', c: '#f0a02f', dir: 'x' }, prop: 'cart', open: [9, 20], keeper: 'toto', floors: 2, awning: '#f0a02f', mat: 'siding' },
-  { id: 'home', name: '새싹 하숙집', emoji: '🏠', x: 15, z: 18, w: 9, d: 7, h: 5.6, face: 'S', wall: '#8ee09a', trim: '#ffffff', roof: { t: 'gable', c: '#2f8a5a' }, chimney: true, floors: 2, home: true, mine: true, mat: 'siding' },
+  { id: 'restaurant', name: '달그락 식당', about: '식사·주방 알바', emoji: '🍜', x: -14.5, z: 10, w: 11, d: 8, h: 5.6, face: 'N', wall: '#e24a34', trim: '#fff1cf', roof: { t: 'hip', c: '#27485c' }, prop: 'bowl', chimney: true, open: [10, 22], keeper: 'bogeul', floors: 2, awning: '#fff1cf', mat: 'brick' },
+  { id: 'bakery', name: '포리 빵집', about: '빵', emoji: '🥐', x: -15, z: 18, w: 9, d: 7, h: 4.8, face: 'S', wall: '#ffdc94', trim: '#a8602f', roof: { t: 'gable', c: '#c9642f' }, prop: 'bread', chimney: true, open: [7, 18], keeper: 'pori', floors: 1, awning: '#e2533f', mat: 'stucco' },
+  { id: 'general', name: '토토 상회', about: '물고기·던전 재료 팔기', emoji: '🛒', x: 14.5, z: 10, w: 10, d: 8, h: 5.6, face: 'N', wall: '#2f9fd6', trim: '#ffffff', roof: { t: 'gable', c: '#f0a02f', dir: 'x' }, prop: 'cart', open: [9, 20], keeper: 'toto', floors: 2, awning: '#f0a02f', mat: 'siding' },
+  { id: 'home', name: '새싹 하숙집', about: '내 방', emoji: '🏠', x: 15, z: 18, w: 9, d: 7, h: 5.6, face: 'S', wall: '#8ee09a', trim: '#ffffff', roof: { t: 'gable', c: '#2f8a5a' }, chimney: true, floors: 2, home: true, mine: true, mat: 'siding' },
   { id: 'h1', name: '주택', emoji: '🏡', x: -41, z: 9, w: 7.5, d: 7, h: 4.4, face: 'N', wall: '#ffd0b0', trim: '#ffffff', roof: { t: 'gable', c: '#d6563a' }, chimney: true, floors: 1, home: true, mat: 'siding' },
   { id: 'h2', name: '주택', emoji: '🏡', x: -31.5, z: 9, w: 7.5, d: 7, h: 4.4, face: 'N', wall: '#b9e0ff', trim: '#ffffff', roof: { t: 'hip', c: '#3a6aa8' }, floors: 1, home: true, mat: 'brick' },
   { id: 'h3', name: '주택', emoji: '🏡', x: -41, z: 18, w: 7.5, d: 7, h: 4.4, face: 'S', wall: '#e3d0ff', trim: '#ffffff', roof: { t: 'gable', c: '#7a52cc', dir: 'x' }, floors: 1, home: true, mat: 'siding' },
   { id: 'h4', name: '주택', emoji: '🏡', x: -31.5, z: 18, w: 7.5, d: 7, h: 4.4, face: 'S', wall: '#fff0a8', trim: '#ffffff', roof: { t: 'gable', c: '#3f9a5a' }, chimney: true, floors: 1, home: true, mat: 'stucco' },
-  { id: 'fishshop', name: '철썩 낚시점', emoji: '🎣', x: 2.5, z: 44, w: 5, d: 4, h: 3.4, face: 'E', wall: '#7fd0e8', trim: '#ffffff', roof: { t: 'hip', c: '#2a6a9a' }, open: [6, 21], keeper: 'cheol', floors: 1, small: true, mat: 'siding' },
+  { id: 'fishshop', name: '철썩 낚시점', about: '낚싯대·물고기 비싸게 팔기', emoji: '🎣', x: 2.5, z: 44, w: 5, d: 4, h: 3.4, face: 'E', wall: '#7fd0e8', trim: '#ffffff', roof: { t: 'hip', c: '#2a6a9a' }, open: [6, 21], keeper: 'cheol', floors: 1, small: true, mat: 'siding' },
   { id: 'barn', name: '보리네 헛간', emoji: '🌾', x: -70, z: 46, w: 9, d: 7, h: 5, face: 'E', wall: '#c9402f', trim: '#ffffff', roof: { t: 'gable', c: '#5a3a2a', dir: 'x' }, floors: 1, home: true, door: '#f2e2c0', mat: 'plank' },
 ];
 
@@ -37,11 +38,11 @@ for (const b of BUILDINGS) {
   const yaw = YAW[b.face];
   const [dx, dz] = rot(yaw, 0, b.d / 2 + 1.5);
   const [kx, kz] = rot(yaw, Math.min(b.w / 2 - 0.9, 2.6), b.d / 2 + 1.0);
-  PLACES[b.id] = { id: b.id, name: b.name, emoji: b.emoji, x: b.x + dx, z: b.z + dz, yaw, open: b.open ?? null, keeper: b.keeper ?? null, kx: b.x + kx, kz: b.z + kz, home: Boolean(b.home), bx: b.x, bz: b.z };
+  PLACES[b.id] = { id: b.id, name: b.name, emoji: b.emoji, x: b.x + dx, z: b.z + dz, yaw, open: b.open ?? null, keeper: b.keeper ?? null, kx: b.x + kx, kz: b.z + kz, home: Boolean(b.home), bx: b.x, bz: b.z, about: b.about ?? '' };
 }
 // 건물이 아닌 장소 (노점, 등대)
-PLACES.flower = { id: 'flower', name: '나리 꽃수레', emoji: '💐', x: -6.3, z: -6.0, yaw: 0.8, open: [8, 19], keeper: 'nari', kx: -7.8, kz: -7.6, stall: true };
-PLACES.skewer = { id: 'skewer', name: '꽥꽥 꼬치', emoji: '🍢', x: 6.3, z: -6.0, yaw: -0.8, open: [10, 23], keeper: 'kkwaek', kx: 7.8, kz: -7.6, stall: true };
+PLACES.flower = { id: 'flower', name: '나리 꽃수레', about: '선물하기 좋은 꽃', emoji: '💐', x: -6.3, z: -6.0, yaw: 0.8, open: [8, 19], keeper: 'nari', kx: -7.8, kz: -7.6, stall: true };
+PLACES.skewer = { id: 'skewer', name: '꽥꽥 꼬치', about: '밤늦게까지 하는 노점', emoji: '🍢', x: 6.3, z: -6.0, yaw: -0.8, open: [10, 23], keeper: 'kkwaek', kx: 7.8, kz: -7.6, stall: true };
 PLACES.lighthouse = { id: 'lighthouse', name: '등대', emoji: '🗼', x: GATES.light.x + Math.sin(GATES.light.rot) * 4.8, z: GATES.light.z + Math.cos(GATES.light.rot) * 4.8, yaw: GATES.light.rot, open: null, keeper: null, kx: -28.5, kz: 93, home: true };
 
 // 밖에서 머무는 자리 (주민 일과용). f: 바라보는 방향

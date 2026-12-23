@@ -1,9 +1,9 @@
 // 주민: 주인공과 같은 몸(Tripo 모델)에 옷·머리색·소품만 다르게 입혀서 만든다.
 // 머리색은 원래 동물의 털 색을 물려받고, 소품은 주민마다 쓰던 것(안경·모자·목도리…)과 단짝 선물을 그대로 쓴다.
 import * as THREE from '../vendor/three.mjs';
-import { makeHumanoid, animateHumanoid, applyWear, SPECIES } from './models.js?v=5.28';
-import { skinHumanoid, skinsOff } from './skin.js?v=5.28';
-import { WEARS } from './data.js?v=5.28';
+import { makeHumanoid, animateHumanoid, applyWear, SPECIES } from './models.js?v=5.32';
+import { skinHumanoid, skinsOff } from './skin.js?v=5.32';
+import { WEARS } from './data.js?v=5.32';
 
 export const folkOn = !skinsOff;
 const PANTS = ['#3b3f58', '#5a4a2a', '#2f4f8a', '#4a4a55', '#3f6a4a', '#7a2a3a', '#8a5a34', '#2a2a33'];

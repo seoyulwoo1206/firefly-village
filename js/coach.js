@@ -1,4 +1,4 @@
-// v5.29 조작 안내: 처음 온 사람에게 조작을 한꺼번에 보여 주지 않고, 필요한 때에 하나씩 알려 준다.
+// v5.32 조작 안내: 처음 온 사람에게 조작을 한꺼번에 보여 주지 않고, 필요한 때에 하나씩 알려 준다.
 // 도시에서는 이동 → 말 걸기만. 전투 기술은 첫 던전에서 하나를 해 보면 다음 것을 알려 준다.
 // 알려 준 것은 save.tips에 적어 둔다 (전부터 하던 사람은 main.js normalize가 미리 채워 둔다).
 export const CITY_TIPS = ['move', 'talk'];
@@ -16,7 +16,7 @@ const TIPS = {
 };
 const GAP = 1.4; // 하나를 해내고 다음 것을 알려 주기까지 (초)
 
-export function createCoach({ save, isTouch, persist, sfx, box, zone, quiet, pos }) {
+export function createCoach({ save, isTouch, persist, sfx, box, layout, zone, quiet, pos }) {
   const node = document.createElement('div');
   node.className = 'toast coach hidden';
   let showing = null; // 지금 떠 있는 안내
@@ -33,8 +33,9 @@ export function createCoach({ save, isTouch, persist, sfx, box, zone, quiet, pos
     }
     node.classList.remove('ok', 'hidden');
     box().prepend(node);
+    layout();
   }
-  function hide() { node.classList.add('hidden'); node.remove(); showing = null; }
+  function hide() { node.classList.add('hidden'); node.remove(); showing = null; layout(); }
 
   return {
     get showing() { return showing; },

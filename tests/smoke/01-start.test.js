@@ -57,6 +57,22 @@ test('본게임이 켜진다', async (t) => {
   await t.test('오류가 없다', () => assert.deepEqual(g.errors, []));
 });
 
+// 미션 창을 접으면 'fv_q_closed'가 저장된다. 예전에는 이 값이 있으면 시작 코드가 중간에 멈춰 검은 화면만 보였다.
+test('미션 창을 접어 둔 채로 다시 열어도 게임이 켜진다', async (t) => {
+  const g = await openPage({ realRaf: true, storage: { fv_q_closed: '1' } });
+  t.after(g.close);
+  const { page } = g;
+  await ready(page);
+  const frames = await page.evaluate(async () => {
+    const G = window.__game; const before = G.renderer.info.render.frame;
+    await new Promise((r) => setTimeout(r, 1500));
+    return G.renderer.info.render.frame - before;
+  });
+  assert.ok(frames > 0, '화면이 한 장도 안 그려졌어요');
+  assert.ok(await page.evaluate(() => document.getElementById('quests').classList.contains('closed')), '미션 창은 접힌 채로 있어야 해요');
+  assert.deepEqual(g.errors, []);
+});
+
 test('대난투 첫 화면이 켜진다', async (t) => {
   const g = await openPage({ path: 'battle.html?net=local', realRaf: true });
   t.after(g.close);

@@ -123,8 +123,12 @@ async function callShared({ shared, kind, system, schema, userText }) {
   }
   const left = Number(response.headers.get('x-fv-left')); const dLeft = Number(response.headers.get('x-fv-design-left'));
   if (Number.isFinite(left)) shared.onLeft?.(left, Number.isFinite(dLeft) ? dLeft : null);
-  const text = data.stop_reason === 'end_turn' ? data.content.find((b) => b.type === 'text')?.text : null;
-  try { return JSON.parse(text); } catch { throw Object.assign(new GameAIError('Claude의 답을 읽지 못했어요.'), { why: 'bad' }); }
+  // 답이 중간에 끊겼거나(max_tokens) 거절됐으면(refusal) 읽을 답이 없다: 이번만 체험 모드 답으로 대신하게 던진다
+  const text = data.stop_reason === 'end_turn' ? data.content.find((b) => b.type === 'text')?.text : undefined;
+  let out = null;
+  try { out = JSON.parse(text); } catch { /* 아래에서 던진다 */ }
+  if (!out || typeof out !== 'object') throw Object.assign(new GameAIError('Claude의 답을 읽지 못했어요.'), { why: 'bad' });
+  return out;
 }
 // 공용 서버가 안 되면(횟수 끝·크레딧 끝·연결 문제) 체험 모드 답(mock)으로 대신한다
 async function sharedOr(shared, args, mock) {

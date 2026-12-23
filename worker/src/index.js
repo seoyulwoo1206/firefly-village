@@ -8,6 +8,8 @@
 //   · 반딧불 시의 요청 모양(시스템 글 + 한 마디 + 답 형식)만 받는다
 //   · 사람(기기 또는 로그인 계정)마다, 인터넷 주소(IP)마다 하루 횟수 제한
 //   · 하루에 쓸 돈(DAILY_USD)과 전체 예산(TOTAL_USD)을 넘으면 멈춘다
+//     (부르기 전에 넉넉한 값을 먼저 잡아 두고, 답이 오면 진짜 쓴 값으로 고친다. 한꺼번에 몰려도 안 넘게)
+//   · Claude가 키·크레딧 문제로 거절하면 10분 동안 꺼 둔다 (게임은 처음부터 체험 모드로 보인다)
 // 한도 숫자는 wrangler.jsonc의 vars에서 바꾼다.
 import { DurableObject } from 'cloudflare:workers';
 
@@ -20,12 +22,13 @@ const PRICE = {
 };
 const priceOf = (model) => PRICE[Object.keys(PRICE).find((k) => String(model).startsWith(k))] ?? PRICE['claude-fable-5-2'];
 
-// 요청 종류마다 서버가 정하는 값. design(건물 설계)은 답이 길어서 따로 센다.
+// 요청 종류마다 서버가 정하는 값. design(건물 설계)은 답이 길어서 따로 센다. wait: Claude의 답을 기다리는 시간(ms)
 const KINDS = {
-  npc: { effort: 'low', max_tokens: 3000 },
-  story: { effort: 'low', max_tokens: 3000 },
-  design: { effort: 'medium', max_tokens: 10000 },
+  npc: { effort: 'low', max_tokens: 3000, wait: 30000 },
+  story: { effort: 'low', max_tokens: 3000, wait: 45000 },
+  design: { effort: 'medium', max_tokens: 10000, wait: 80000 },
 };
+const TRIP_MS = 10 * 60e3; // Claude가 키·크레딧 문제로 거절한 뒤 다시 물어보기까지
 const MAX_SYSTEM = 24000; // 글자 수
 const MAX_USER = 12000;
 const MAX_SCHEMA = 16000;
@@ -127,6 +130,11 @@ function costOf(model, usage) {
   const input = (u.input_tokens ?? 0) + 1.25 * (u.cache_creation_input_tokens ?? 0) + 0.1 * (u.cache_read_input_tokens ?? 0);
   return (input * pin + (u.output_tokens ?? 0) * pout) / 1e6;
 }
+// 부르기 전에 잡아 두는 값: 이 요청이 가장 비싸게 먹힐 때 (글자 하나를 1.2토큰으로, 전부 캐시에 새로 쓰고, 답을 끝까지 채움)
+function holdOf(model, body, kind) {
+  const chars = body.system[0].text.length + body.messages[0].content.length + JSON.stringify(body.output_config.format.schema).length;
+  return costOf(model, { cache_creation_input_tokens: chars * 1.2 + 500, output_tokens: KINDS[kind].max_tokens });
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -167,31 +175,49 @@ export default {
     const who = await whoIs(request, env, meter, day, ipk);
     if (!who) return refuse(400, 'bad', '기기 번호가 없어요.', H);
     const limit = who.user ? L.user : L.device;
-    const pass = await meter.begin({ day, who: who.id, ipk, kind, limit, L });
+    const hold = holdOf(model, body, kind);
+    const pass = await meter.begin({ day, who: who.id, ipk, kind, limit, L, hold });
     if (!pass.ok) return refuse(WHY_STATUS[pass.why], pass.why, WHY_TEXT[pass.why], H);
     const HL = { ...H, 'x-fv-left': String(pass.left), 'x-fv-design-left': String(pass.designLeft) };
+    // 답이 온 뒤 정산: usd는 진짜 쓴 돈(모르면 잡아 둔 값 그대로), back이면 내 하루 횟수를 돌려준다
+    const settle = (usd, back = false, good = false) => ctx.waitUntil(meter.settle({ day, who: who.id, kind, hold, usd, back, good }));
+    // Claude 쪽 문제로 답을 못 받았을 때: 횟수는 돌려주고(같은 인터넷 주소 횟수는 그대로) 게임은 이번만 체험 모드 답을 쓴다
+    const sorry = (status, usd) => { settle(usd, true); return refuse(status, 'bad', 'Claude가 지금 바빠요. 잠깐 뒤에 다시 해 주세요.', { ...HL, 'x-fv-left': String(pass.left + 1), 'x-fv-design-left': String(pass.designLeft + (kind === 'design' ? 1 : 0)) }); };
 
-    let up;
+    let up; let text;
     try {
       up = await fetch(`${env.UPSTREAM || 'https://api.anthropic.com'}/v1/messages`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21' },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(KINDS[kind].wait),
       });
-    } catch {
-      return refuse(502, 'bad', 'Claude에 연결하지 못했어요.', HL);
+      text = await up.text();
+    } catch (err) {
+      // 너무 오래 걸려 끊었으면 Claude는 이미 일했을 수 있으니 잡아 둔 값을 쓴 것으로 친다
+      const late = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+      return sorry(late ? 504 : 502, late ? hold : 0);
     }
-    const text = await up.text();
     if (up.ok) {
-      let usd = 0;
-      try { const msg = JSON.parse(text); usd = costOf(msg.model ?? model, msg.usage); } catch { usd = costOf(model, { input_tokens: 8000, output_tokens: KINDS[kind].max_tokens }); }
-      ctx.waitUntil(meter.charge(day, usd));
+      let msg;
+      try { msg = JSON.parse(text); } catch { msg = null; }
+      if (msg?.type !== 'message') { console.log('upstream', up.status, text.slice(0, 300)); return sorry(502, hold); } // Claude의 답이 아님
+      settle(costOf(msg.model ?? model, msg.usage), false, true);
       return new Response(text, { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...HL } });
     }
-    // 키가 틀렸거나 크레딧이 떨어졌으면 게임이 조용히 체험 모드로 돌아가게 "꺼짐"으로 알린다 (자세한 내용은 로그에만)
-    console.log('upstream', up.status, text.slice(0, 300));
-    if (up.status === 401 || up.status === 403 || (up.status === 400 && /credit balance/i.test(text))) return refuse(503, up.status === 400 ? 'budget' : 'off', up.status === 400 ? WHY_TEXT.budget : WHY_TEXT.off, HL);
-    return refuse(up.status === 429 || up.status === 529 ? 429 : 502, 'bad', 'Claude가 지금 바빠요. 잠깐 뒤에 다시 해 주세요.', HL);
+    console.log('upstream', up.status, text.slice(0, 300)); // 자세한 내용은 로그에만
+    let etype = '';
+    try { etype = String(JSON.parse(text).error?.type ?? ''); } catch { /* JSON이 아님 */ }
+    // 키가 틀렸거나 크레딧이 떨어졌으면 "꺼짐"으로 알리고 10분 동안 꺼 둔다. 게임은 조용히 체험 모드로 돌아간다.
+    const broke = up.status === 402 || etype === 'billing_error' || (up.status === 400 && /credit balance/i.test(text));
+    if (broke || up.status === 401 || up.status === 403) {
+      const why = broke ? 'budget' : 'off';
+      ctx.waitUntil(meter.trip(why)); settle(0, true);
+      return refuse(503, why, WHY_TEXT[why], H);
+    }
+    if (up.status === 429 || up.status >= 500) return sorry(up.status === 429 || up.status === 529 ? 429 : 502, 0);
+    settle(0); // 그 밖의 거절(400 등)은 보낸 쪽 문제일 수 있어 횟수를 돌려주지 않는다
+    return refuse(502, 'bad', 'Claude가 이 요청을 받지 않았어요.', HL);
   },
 };
 
@@ -212,21 +238,24 @@ export class Meter extends DurableObject {
 
   // 지금 쓸 수 있는지와 남은 횟수 (세지는 않는다)
   peek({ day, who, ipk, limit, L, kind = '' }) {
+    const now = Date.now();
+    const tripped = ['off', 'budget'].find((w) => now - this.spent(`trip:${w}`) < TRIP_MS);
     const total = this.spent('total');
     const pool = Math.max(0, Math.round(100 * (1 - total / L.total)));
     const used = this.count(day, who);
     const left = Math.max(0, Math.min(limit - used, L.ip - this.count(day, ipk)));
     const designLeft = Math.max(0, Math.min(left, L.design - this.count(day, `x:${who}`)));
     let why;
-    if (total >= L.total) why = 'budget';
+    if (tripped) why = tripped;
+    else if (total >= L.total) why = 'budget';
     else if (this.spent(`day:${day}`) >= L.daily) why = 'busy';
     else if (left <= 0) why = 'limit';
     else if (kind === 'design' && designLeft <= 0) why = 'design';
     return { why, left, designLeft, pool };
   }
 
-  // 한 번 쓰기: 한도 안이면 세고 통과
-  begin({ day, who, ipk, kind, limit, L }) {
+  // 한 번 쓰기: 한도 안이면 세고, 들 수 있는 가장 큰 돈(hold)을 먼저 잡아 둔 뒤 통과
+  begin({ day, who, ipk, kind, limit, L, hold = 0 }) {
     if (this.cleaned !== day) { // 하루에 한 번 옛 기록 지우기
       this.cleaned = day;
       this.sql.exec('DELETE FROM c WHERE day < ?', day);
@@ -237,12 +266,25 @@ export class Meter extends DurableObject {
     if (s.why) return { ok: false, why: s.why };
     this.bump(day, who); this.bump(day, ipk);
     if (kind === 'design') this.bump(day, `x:${who}`);
+    this.charge(day, hold);
     return { ok: true, left: s.left - 1, designLeft: Math.max(0, Math.min(s.left - 1, s.designLeft - (kind === 'design' ? 1 : 0))) };
   }
 
   charge(day, usd) {
-    if (!(usd > 0)) return;
-    for (const k of ['total', `day:${day}`]) this.sql.exec('INSERT INTO spend (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = v + excluded.v', k, usd);
+    if (!Number.isFinite(usd) || usd === 0) return;
+    for (const k of ['total', `day:${day}`]) this.sql.exec('INSERT INTO spend (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = MAX(0, v + excluded.v)', k, usd);
+  }
+
+  // 답이 온 뒤: 잡아 둔 값(hold)을 진짜 쓴 값(usd)으로 고치고, back이면 내 횟수를 하나 돌려준다. good: Claude가 제대로 답했다
+  settle({ day, who, kind, hold = 0, usd = 0, back = false, good = false }) {
+    this.charge(day, usd - hold);
+    if (back) for (const k of kind === 'design' ? [who, `x:${who}`] : [who]) this.sql.exec('UPDATE c SET n = MAX(0, n - 1) WHERE day = ? AND k = ?', day, k);
+    if (good) this.sql.exec("DELETE FROM spend WHERE k LIKE 'trip:%'"); // 답이 잘 왔으면 꺼 둔 표시를 지운다
+  }
+
+  // Claude가 키(off)나 크레딧(budget) 문제로 거절했다: TRIP_MS 동안 꺼 둔다
+  trip(why) {
+    this.sql.exec('INSERT INTO spend (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', `trip:${why}`, Date.now());
   }
 
   // 로그인 확인 기억 (하루 동안). 처음 보는 토큰은 IP마다 하루 20번까지만 Back4App에 물어본다.

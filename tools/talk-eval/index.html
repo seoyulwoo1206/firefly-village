@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>주민 대화 평가 · 반딧불 시</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 24px; background: #111a24; color: #e8eef5; font: 15px/1.6 system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 6px 0; color: #b9c6d4; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+  select, button { font: inherit; padding: 8px 14px; border-radius: 10px; border: 1px solid #3a4b5e; background: #1b2836; color: inherit; }
+  button { background: #ffd66b; color: #2a2100; border: 0; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost { background: #1b2836; color: #e8eef5; border: 1px solid #3a4b5e; font-weight: 400; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #263545; vertical-align: top; }
+  th { color: #9fb1c4; font-weight: 600; white-space: nowrap; }
+  td.n { white-space: nowrap; }
+  .ok { color: #8fe3a2; } .bad { color: #ff9f8e; } .dim { color: #8a9aab; }
+  #note { padding: 10px 14px; border-radius: 10px; background: #1b2836; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>주민 대화 평가</h1>
+  <p>질문 30개(길·던전·섬·행사·엉뚱한 말)를 주민에게 던져서 사실이 맞는지, 말투가 맞는지, 한 번에 얼마가 드는지 재요.</p>
+  <p id="note">불러오는 중…</p>
+  <div class="row">
+    <label>모델 <select id="model"></select></label>
+    <label>무엇을 <select id="what"><option value="after">수정 후만 (30번)</option><option value="both">수정 전후 견주기 (60번)</option></select></label>
+    <button id="free" class="ghost">키 없이 재기 (공짜)</button>
+    <button id="go" disabled>진짜 Claude로 재기</button>
+    <button id="save" class="ghost" disabled>결과 저장 (JSON)</button>
+  </div>
+  <p id="status" class="dim"></p>
+  <div id="out"></div>
+</main>
+<script type="module">
+import { QUESTIONS, CATS, PRICE, GUESS, loadTree, runSet, summarize, guessCost, askClaude } from './core.mjs';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const money = (x) => `$${x.toFixed(x < 0.01 ? 5 : 4)}`;
+const base = new URL('../..', import.meta.url).href.replace(/\/$/, '');
+
+// 키는 게임 설정(⚙️)에서 넣은 것을 그대로 쓴다. 이 화면은 키를 묻지도, 보여 주지도, 어디에 적지도 않는다
+let key = null; try { key = localStorage.getItem('fv_api_key'); } catch { /* 저장소를 못 쓰는 브라우저 */ }
+for (const [id, p] of Object.entries(PRICE)) { const o = el('option', p.name); o.value = id; $('model').append(o); }
+$('model').value = 'claude-haiku-5-5';
+
+const after = await loadTree(base);
+const saved = await fetch(new URL('./baseline.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+let last = null;
+
+function estimate() {
+  const n = $('what').value === 'both' && saved ? 2 : 1;
+  return runSet({ tree: after, mode: 'prompt', model: $('model').value }).then((rows) => rows.reduce((a, r) => a + guessCost(r.req, $('model').value).first, 0) * n);
+}
+async function refresh() {
+  const est = await estimate();
+  $('note').textContent = key
+    ? `게임에 넣어 둔 키로 물어요. ${$('what').value === 'both' && saved ? 60 : 30}번 물으면 어림잡아 ${money(est)}쯤 들어요 (가장 많이 드는 경우).`
+    : '이 브라우저에는 게임에 넣어 둔 Claude 키가 없어요. 게임 설정(⚙️)에서 키를 넣고 다시 열면 진짜 Claude로 잴 수 있어요. 키 없이도 "키 없이 재기"는 돼요.';
+  $('go').disabled = !key;
+}
+$('model').onchange = refresh; $('what').onchange = refresh; await refresh();
+
+function table(head, rows) {
+  const wrap = el('div', undefined, 'scroll'); const t = el('table'); const tr = el('tr');
+  for (const h of head) tr.append(el('th', h)); t.append(tr);
+  for (const r of rows) { const x = el('tr'); for (const c of r) { const td = el('td', typeof c === 'object' ? c.text : String(c), typeof c === 'object' ? c.cls : ''); x.append(td); } t.append(x); }
+  wrap.append(t); return wrap;
+}
+function show(sets, kind) {
+  const out = $('out'); out.replaceChildren();
+  const has = Boolean(sets.before); const key2 = kind === 'live' ? 'live' : 'mock';
+  const S = (set) => summarize(set[key2]); const a = S(sets.after); const b = has ? S(sets.before) : null;
+  const head = ['항목', ...(has ? ['수정 전'] : []), '수정 후'];
+  const line = (label, f) => [label, ...(has ? [f(b)] : []), f(a)];
+  out.append(el('h2', kind === 'live' ? `진짜 Claude의 답 (${PRICE[$('model').value].name})` : '체험 모드 주민의 답 (키 없이)'));
+  const rows = [line('사실이 맞은 답', (s) => `${s.all.fact}/${s.all.n}`), ...CATS.map((c) => line(`· ${c}`, (s) => `${s.cats[c].fact}/${s.cats[c].n}`)), line('말투가 맞은 답', (s) => `${s.all.tone}/${s.all.n}`)];
+  if (kind === 'live') rows.push(line('입버릇이 들어간 답', (s) => `${s.all.habit}/${s.all.habitN}`), line('한 번에 든 돈 (진짜 사용량)', (s) => money(s.all.cost)), line('모두 든 돈', (s) => money(s.all.costAll)));
+  out.append(table(head, rows));
+  const P = (set) => summarize(set.prompt); const pa = P(sets.after); const pb = has ? P(sets.before) : null;
+  const pl = (label, f) => [label, ...(has ? [f(pb)] : []), f(pa)];
+  out.append(el('h2', 'Claude에게 보내는 글'));
+  out.append(table(head, [pl('답에 필요한 사실이 들어 있는 질문', (s) => `${s.all.knows}/${s.all.knowsN}`), pl('시스템 프롬프트 (캐시됨)', (s) => `${s.all.system.toLocaleString()}자`), pl('그때그때 보내는 글', (s) => `${s.all.user.toLocaleString()}자`), pl(`첫 마디 어림값 (1자 ${GUESS.tokensPerChar}토큰, 답 ${GUESS.outTokens}토큰)`, (s) => money(s.all.first)), pl('이어지는 마디 어림값', (s) => money(s.all.next))]));
+  out.append(el('h2', '답 하나하나'));
+  const cell = (r) => ({ text: `${r.fact ? '✓' : '✗'}${r.tone ? '' : ' (말투 ✗)'} ${r.answer.line}${r.answer.guide_to ? ` → 📍${r.answer.guide_to}` : ''}${r.why.length || r.toneWhy.length ? `  (${[...r.why, ...r.toneWhy].join(', ')})` : ''}`, cls: r.fact && r.tone ? '' : 'bad' });
+  out.append(table(['질문', '주민 (Lv)', ...(has ? ['수정 전'] : []), '수정 후'], sets.after[key2].map((r, i) => [r.text, { text: `${r.who} (${r.level})`, cls: 'n' }, ...(has ? [cell(sets.before[key2][i])] : []), cell(r)])));
+}
+
+async function run(kind) {
+  const model = $('model').value; const both = $('what').value === 'both' && saved;
+  $('go').disabled = true; $('free').disabled = true; $('status').textContent = '재는 중…';
+  try {
+    const sets = { after: { mock: await runSet({ tree: after, mode: 'mock' }), prompt: await runSet({ tree: after, mode: 'prompt', model }) } };
+    if (both) sets.before = { mock: await runSet({ mode: 'mock', saved }), prompt: await runSet({ mode: 'prompt', model, saved }) };
+    if (kind === 'live') {
+      const { default: Anthropic } = await import('../../vendor/anthropic-sdk.mjs');
+      const ask = ({ model: m, req }) => askClaude(Anthropic, { apiKey: key, model: m, req });
+      const step = (label) => (i, n) => { $('status').textContent = `${label} ${i}/${n}`; };
+      if (both) sets.before.live = await runSet({ mode: 'live', model, saved, live: ask, onStep: step('수정 전') });
+      sets.after.live = await runSet({ tree: after, mode: 'live', model, live: ask, onStep: step('수정 후') });
+    }
+    show(sets, kind); $('status').textContent = '다 쟀어요.';
+    last = JSON.stringify(Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([m, rows]) => [m, rows.map(({ req, ...r }) => r)]))])), null, 1);
+    $('save').disabled = false;
+  } catch (e) {
+    $('status').textContent = `재다가 멈췄어요: ${e?.status ? `${e.status} ` : ''}${String(e?.message ?? e).slice(0, 200)}`;
+  }
+  $('go').disabled = !key; $('free').disabled = false;
+}
+$('free').onclick = () => run('mock');
+$('go').onclick = () => { if (confirm(`진짜 Claude에게 ${$('what').value === 'both' && saved ? 60 : 30}번 물어요. 돈이 조금 들어요. 할까요?`)) run('live'); };
+$('save').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(new Blob([last], { type: 'application/json' })); a.download = 'talk-eval-result.json'; a.click(); URL.revokeObjectURL(a.href); };
+</script>
+</body>
+</html>

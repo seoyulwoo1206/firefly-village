@@ -184,10 +184,6 @@ input, select {
 #dForm { margin-bottom: 8px; }
 
 /* 조작법 */
-.help-card { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 22px 26px; width: min(520px, calc(100vw - 24px)); text-align: center; }
-.help-card h2 { margin: 0 0 14px; }
-.help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; text-align: left; font-size: .92rem; }
-.help-card .hint { color: #d8d0e6; margin: 14px 0; }
 
 .fade { position: fixed; inset: 0; background: #0b0a14; opacity: 0; pointer-events: none; transition: opacity .6s; z-index: 50; }
 .fade.on { opacity: 1; }
@@ -227,7 +223,6 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .d-portrait { width: 48px; height: 48px; font-size: 1.7rem; }
   .d-line { font-size: 1rem; }
   .prompt, .build-hint { bottom: 230px; }
-  .help-grid { grid-template-columns: 1fr; }
   .touch .joy { bottom: 130px; }
   .tbtns { bottom: 130px; }
 }
@@ -403,7 +398,6 @@ body.is-touch #runBtn, body.is-touch #camBtn { display: none; }
   .sv-msg { bottom: 62px; padding: 7px 12px; } .sv-msg b { font-size: .96rem; } .sv-msg span { font-size: .8rem; }
   .sv-bar { bottom: 10px; } .sv-btn { font-size: .9rem; padding: 8px 14px; } .sv-tip { display: none; }
 }
-.help-intro { margin: -4px 0 14px; color: #ffe68a; font-weight: 700; font-size: .95rem; }
 .tbtns { grid-template-columns: 56px 56px 70px 70px; grid-template-areas: "bolt spin cam use" "dash run atk jump"; }
 #tDash { grid-area: dash; } #tSpin { grid-area: spin; } #tBolt { grid-area: bolt; }
 .tbtn.locked { display: none; }
@@ -707,8 +701,6 @@ body.is-touch .prompt, body.is-touch .build-hint { bottom: 18px; }
 .keys-grid kbd { margin-right: 2px; }
 .keys-touch, body.is-touch .keys-pc { display: none; }
 body.is-touch .keys-touch { display: grid; }
-.help-touch, body.is-touch .help-keys { display: none; }
-body.is-touch .help-touch { display: block; }
 #settings { max-height: calc(100vh - 24px); overflow-y: auto; }
 
 /* ---- v3.6: 지금 위치는 화면 위에 띄우지 않고 지도에만 ---- */
@@ -767,12 +759,6 @@ body.is-touch #invPanel.bag-panel { right: 8px; bottom: 8px; width: min(270px, c
 }
 
 /* ===== v4.0: 글자는 줄이고 아이콘 위주로, 전투 예고 ===== */
-.help-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 12px; }
-.help-touch.help-grid { display: none; }
-body.is-touch .help-touch.help-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
-.help-grid span { background: rgba(255,255,255,.07); border-radius: 10px; padding: 8px 4px; font-size: .82rem; color: #e8e0f0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.help-grid kbd { font-size: .78rem; }
-.help-tip { font-size: .8rem; color: #ffd0c4; margin: 4px 0 14px; }
 .hud-rank #hRank { display: none; }
 .hud-rank:not(:has(.buffs:not(:empty))) { display: none; }
 .q-main b .q-num { color: #ffe68a; font-weight: 800; margin-left: 4px; font-size: .78rem; }
@@ -1105,3 +1091,23 @@ body.skills-off #tSk3 { opacity: .3; filter: grayscale(1); }
 .q-chap { color: #ffe68a; font-size: .7rem; font-weight: 800; margin-bottom: 3px; letter-spacing: -.01em; }
 .q-todo.q-sidehead { border-style: dotted; }
 body.noi-pet #petBtn, body.noi-event #eventBtn, body.noi-event #evHud, body.noi-treasure #treasureBtn { display: none !important; }
+
+/* ===== v5.32 처음 온 사람: 첫 화면 "바로 시작", 조작을 하나씩 알려 주는 줄 ===== */
+.login-dlg .lg-start { text-align: center; padding: 6px 4px 2px; }
+.login-dlg .lg-start h2 { font-size: 1.7rem; margin: 0 0 18px; }
+.login-dlg .start-big { display: block; width: 100%; padding: 20px 16px; font-size: 1.7rem; font-weight: 900; border-radius: 18px; letter-spacing: .02em; }
+.login-dlg .lg-start .hint { margin: 12px 0 14px; }
+.login-dlg .start-small { font-size: .84rem; padding: 6px 14px; font-weight: 700; }
+.toast.coach { animation: none; background: rgba(18,14,30,.92); border: 2px solid #ffe68a; color: #fff; font-size: 1.02rem; font-weight: 800; padding: 9px 20px; box-shadow: 0 0 0 4px rgba(255,230,138,.16); }
+.toast.coach kbd { margin: 0 6px 0 2px; font-size: .9rem; }
+.toast.coach kbd + kbd, .toast.coach kbd:not(:first-child) { margin-left: 8px; }
+.toast.coach.ok { border-color: #8fe08a; background: rgba(24,58,30,.94); }
+.toast.coach.ok::after { content: ' ✓'; color: #b6f5b0; }
+.toast.coach.hidden { display: none; }
+.toasts.few .toast.coach { display: block; }
+body.is-touch .toast.coach { font-size: .88rem; padding: 6px 14px; }
+@media (max-height: 460px) {
+  .login-dlg .lg-start h2 { font-size: 1.2rem; margin-bottom: 8px; }
+  .login-dlg .start-big { padding: 12px; font-size: 1.3rem; }
+  .login-dlg .lg-start .hint { margin: 8px 0; }
+}

@@ -16,7 +16,7 @@ import { timingGame, memoryGame, minigame, holdMini } from './minigame.js';
 import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } from './stars.js';
 import {
   RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS,
-  MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
+  MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, QUEST_ORDER_V1, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
 } from './data.js';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js';
 import { npcTalk, designBuilding, writeStory, checkKey, sharedStatus, petNames, petDiary, GameAIError } from './ai.js';
@@ -28,6 +28,7 @@ import { music } from './music.js';
 import { cloud } from './cloud.js';
 import { keyStore } from './keystore.js';
 import { cleanName, callName } from './names.js';
+import { createCoach, CITY_TIPS, FIGHT_TIPS } from './coach.js'; // v5.32 조작을 한 번에 하나씩 알려 주기
 import { buildParkour, PARKOUR, levelNote } from './parkour.js';
 import { makeCar } from './vehicles.js';
 import { createTraining, TRAINS, TRAIN_ORDER } from './training.js';
@@ -45,7 +46,6 @@ const SAVE_KEY = 'fv3d_save_v3';
 const OLD_SAVE_KEY = 'fv3d_save_v2';
 const MODEL_KEY = 'fv_model';
 const HQ_KEY = 'fv_hq';
-const HELP_KEY = 'fv_help_seen_v3';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* 무시 */ } },
@@ -54,8 +54,9 @@ const store = {
 
 const newStats = () => Object.fromEntries(Object.keys(STATS).map((k) => [k, { lv: 1, xp: 0 }]));
 function freshSave() {
+  // clock 0.126 = 아침 9시: 첫 미션인 시청(9시에 연다)이 처음부터 열려 있게 (v5.31까지는 8시에 시작해서 30초쯤 기다려야 했다)
   return {
-    v: 3, name: '', day: 1, clock: 0.085, hp: 100, energy: 100, coins: 30, xp: 0, level: 1,
+    v: 3, name: '', day: 1, clock: 0.126, hp: 100, energy: 100, coins: 30, xp: 0, level: 1,
     inventory: { 나무: 2, 도토리빵: 1 },
     tools: { axe: 0, sword: 0, armor: 0, rod: 0 },
     stats: newStats(), bank: 0, outfit: 'default', outfits: ['default'], skills: [],
@@ -65,6 +66,7 @@ function freshSave() {
     buildings: [], custom: [], parkour: { best: 0, clears: 0, level: 1, max: 1, bests: {} }, seen: [], isles: { seen: [], chest: {} }, villa: freshVilla(),
     quest: { idx: 0, prog: 0, done: [], progs: {}, pick: null },
     story: null, storyLog: [], talkDay: { day: 0, ids: [] }, keeps: [],
+    tips: [], played: 0, // v5.32: 이미 알려 준 조작 안내, 지금까지 한 시간(초)
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
 }
@@ -80,6 +82,7 @@ function migrateV2(o) {
     for (const c of bp?.cost ?? []) s.inventory[c.item] = (s.inventory[c.item] ?? 0) + c.qty;
   }
   for (const [id, n] of Object.entries(o.npcs ?? {})) if (s.npcs[id]) s.npcs[id].friendship = n.friendship ?? 0;
+  if (s.level > 1) s.tips = [...CITY_TIPS, ...FIGHT_TIPS];
   s.migrated = true;
   return s;
 }
@@ -98,9 +101,17 @@ function normalize(s) {
   out.villa.lv = Math.max(0, Math.min(VILLA_LEVELS.length - 1, out.villa.lv | 0));
   out.stats = newStats();
   // 미션: 예전엔 순서대로 하나씩이었다 → 끝낸 미션 목록 + 미션마다 진행도로 옮긴다
-  if (!Array.isArray(out.quest.done)) out.quest = { ...out.quest, done: QUESTS.slice(0, out.quest.idx | 0).map((q) => q.id), progs: QUESTS[out.quest.idx | 0] ? { [QUESTS[out.quest.idx | 0].id]: out.quest.prog | 0 } : {}, pick: null };
+  // (v5.32에 미션 순서를 바꿨으니, 번호는 바꾸기 전 순서 QUEST_ORDER_V1로 읽는다)
+  if (!Array.isArray(s.quest?.done)) out.quest = { ...out.quest, done: QUEST_ORDER_V1.slice(0, out.quest.idx | 0), progs: QUEST_ORDER_V1[out.quest.idx | 0] ? { [QUEST_ORDER_V1[out.quest.idx | 0]]: out.quest.prog | 0 } : {}, pick: null };
   out.quest.progs ??= {};
   for (const k of Object.keys(out.stats)) if (s.stats?.[k]) out.stats[k] = { lv: Math.max(1, s.stats[k].lv | 0), xp: Number(s.stats[k].xp) || 0 };
+  // v5.32 조작 안내: 전부터 하던 사람에게는 이미 아는 것을 다시 알려 주지 않는다
+  if (!Array.isArray(s.tips)) {
+    const walked = (out.level | 0) > 1 || out.xp > 0 || out.met.length > 0 || out.registered || out.quest.done.length > 0;
+    const fought = (out.level | 0) > 1 || Object.keys(out.dun ?? {}).length > 0;
+    out.tips = [...(walked || fought ? CITY_TIPS : []), ...(fought ? FIGHT_TIPS : [])];
+  } else out.tips = [...s.tips];
+  out.played = Number(s.played) || 0;
   return out;
 }
 function loadSave() {
@@ -455,7 +466,9 @@ function buildWorld() {
 // ================= 던전 상태 =================
 const monsters = [];
 let D = null; // 지금 던전 (buildDungeon 결과)
-const run = { id: null, floor: 0, kills: 0, arena: null, train: null, autoExit: 0, pitShape: null, pitCp: null };
+const run = { id: null, floor: 0, kills: 0, arena: null, train: null, autoExit: 0, pitShape: null, pitCp: null, firstFight: false };
+let joinDue = false; // v5.32: 첫 던전을 끝내고 나왔다 (가입 권유 때 본다)
+let coach = null; // v5.32: 조작을 하나씩 알려 주는 안내 (js/coach.js)
 
 // ================= 플레이어 =================
 const player = makeHumanoid();
@@ -743,7 +756,8 @@ function toast(msg) {
   const e = el('div', 'toast', msg);
   $('toasts').appendChild(e);
   setTimeout(() => e.remove(), 3300);
-  while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+  const olds = () => [...$('toasts').children].filter((c) => !c.classList.contains('coach')); // 조작 안내 줄은 밀어내지 않는다
+  while (olds().length > 4) olds()[0].remove();
 }
 function banner(title, sub = '', kind = '', ms = 2600) {
   const b = $('banner');
@@ -1001,7 +1015,7 @@ function layoutHud() {
     if (e !== ts && !shown(e)) continue;
     if (e === ts && !tsTop) continue;
     e.style.top = '';
-    const r = e.getBoundingClientRect(); const h = e === ts ? 34 : r.height; let top = r.top;
+    const r = e.getBoundingClientRect(); const h = e === ts ? Math.max(34, ts.querySelector('.coach')?.offsetHeight ?? 0) : r.height; let top = r.top; // 조작 안내 줄은 보통 알림보다 조금 크다
     for (let pass = 0; pass < 3; pass++) for (const o of [...fixedTop.filter(shown).map((x) => x.getBoundingClientRect()), ...stack]) if (o.width > 0 && o.left < r.right - 2 && o.right > r.left + 2 && o.top < top + h && o.bottom > top) top = o.bottom + 6;
     if (Math.abs(top - r.top) > 1) e.style.top = `${Math.round(top)}px`;
     if (e !== ts) stack.push({ left: r.left, right: r.right, top, bottom: top + h, width: r.width });
@@ -2356,7 +2370,6 @@ window.addEventListener('keydown', (e) => {
   if ($('settings').open || $('loginDlg').open) return;
   const k = e.key.toLowerCase();
   if (minigame.active) { if ([' ', 'e', 'f', 'enter'].includes(k) || /^[1-9]$/.test(k)) { e.preventDefault(); if (!e.repeat) minigame.key(k); } return; }
-  if (!$('help').classList.contains('hidden')) { if (['enter', ' ', 'escape', 'h'].includes(k)) { e.preventDefault(); closeHelp(); } return; }
   if (pv.open) { // 미리보기 창: Enter = 이걸로, Esc = 닫기
     if (k === 'enter') { e.preventDefault(); if (!e.repeat && !$('pvYes').disabled) closePreview(true); } else if (k === 'escape') closePreview(false);
     return;
@@ -2490,7 +2503,7 @@ function toggleCamLock() {
 let camRelock = false;
 function autoCamLock() {
   if (isTouch) return;
-  const needMouse = Boolean(dialogNpc) || minigame.active || pv.open || PANELS.some(panelOpen) || !$('help').classList.contains('hidden') || $('settings').open || $('loginDlg').open;
+  const needMouse = Boolean(dialogNpc) || minigame.active || pv.open || PANELS.some(panelOpen) || $('settings').open || $('loginDlg').open;
   if (needMouse && camLock) { camRelock = true; if (document.pointerLockElement === canvas) document.exitPointerLock(); setCamLock(false); }
   else if (!needMouse && camRelock) { camRelock = false; lockCam(); }
 }
@@ -2575,8 +2588,6 @@ function toggleQuests(closed = !$('quests').classList.contains('closed')) {
   store.set(Q_KEY, closed ? '1' : '');
 }
 $('qToggle').addEventListener('click', () => { sfx.unlock(); toggleQuests(); });
-function closeHelp() { $('help').classList.add('hidden'); store.set(HELP_KEY, '1'); sfx.unlock(); }
-$('helpClose').addEventListener('click', closeHelp);
 // 오른쪽 위 ☰ 메뉴: 작은 단추들을 하나로 접어 두고, 누르면 큰 단추 목록이 펼쳐진다
 function toggleMenu(open = !$('menuRow').classList.contains('open')) { if (open && isTouch && panelOpen('invPanel')) togglePanel('invPanel', false); $('menuRow').classList.toggle('open', open); $('menuBtn').classList.toggle('on', open); $('menuBtn').setAttribute('aria-expanded', String(open)); }
 $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); sfx.unlock(); toggleMenu(); });
@@ -3699,6 +3710,7 @@ function interact() {
   if (!canAct()) return;
   const t = currentTarget;
   if (!t) return;
+  coach.did('talk');
   if (t.run) { t.run(); return; }
   if (t.kind === 'npc') openDialog(t.npc);
   else if (t.kind === 'place') openPlace(t.place.id);
@@ -4075,7 +4087,7 @@ function hurt(dmg, from = null) {
     const lost = Math.floor(save.coins * 0.15);
     fadeTo(() => {
       save.coins -= lost; save.day += 1; save.clock = 0.045;
-      if (P.area === 'dungeon') { clearDungeon(); run.id = null; run.train = null; updateSkillBar(); }
+      if (P.area === 'dungeon') { if (run.id !== 'arena' && !run.train) joinDue = true; clearDungeon(); run.id = null; run.train = null; updateSkillBar(); }
       wakeAtHome();
       save.hp = Math.round(maxHp() * 0.6); save.energy = Math.max(save.energy, 40);
       newDay(true);
@@ -4136,7 +4148,8 @@ function faceTarget() {
 }
 function attack() {
   if (!canAct() || P.ride) return;
-  if (currentTarget?.kind === 'node') { if (P.attackCd <= 0) hitNode(currentTarget.node); return; }
+  // v5.32: 던전에서 적이 바로 옆에 있으면 광석 옆이라도 캐지 않고 적을 친다 (광석은 E로도 캘 수 있다)
+  if (currentTarget?.kind === 'node' && !(P.area === 'dungeon' && nearestMonster(3))) { if (P.attackCd <= 0) hitNode(currentTarget.node); return; }
   if (P.attackCd > 0) { if (P.area === 'dungeon' && P.attackCd < 0.22) P.buffer = 0.25; return; } // 미리 눌러 두면 바로 이어진다
   P.work = null;
   const col = SWORD_FX[save.tools.sword];
@@ -4150,7 +4163,8 @@ function attack() {
     return;
   }
   // 구르는 중이나 직후 → 앞으로 길게 찌르기 (지나가는 길의 적 모두)
-  if (P.dashT > 0 || P.sinceDash < 0.3) { dashStrike(col); return; }
+  if (P.dashT > 0 || P.sinceDash < 0.3) { dashStrike(col); coach.did('stab'); return; }
+  coach.did('atk');
   P.combo = P.combo >= 3 ? 1 : (P.combo ?? 0) + 1;
   const C = COMBO[P.combo];
   P.comboT = C.cd + 0.55;
@@ -4234,6 +4248,7 @@ function plungeLand() {
   ringFx(player.position.clone(), '#ffe68a', 3.6); burst(player.position.clone().add(new THREE.Vector3(0, 0.2, 0)), '#d8c9a8', 18, 6);
   shake = Math.max(shake, 0.35);
   if (P.area !== 'dungeon') return;
+  coach.did('plunge');
   if (!strike({ range: 3.4, mult: 1.7, kb: 11, stop: 0.11, shake: 0.45, launch: 7, fov: 3, sound: 'heavy' })) sfx.land();
   else if (run.train) drill.event('plunge');
 }
@@ -4246,6 +4261,7 @@ function releaseHold() {
   const c = P.charge ?? 0;
   cancelHold();
   if (c < 0.35 || P.area !== 'dungeon' || !canAct() || P.ride) return;
+  coach.did('hold');
   const col = SWORD_FX[save.tools.sword]; const u = player.userData;
   P.attackCd = 0.45; P.combo = 0; P.spinT = 0.38; u.swing = 1; u.swingKind = 1; u.swingSpd = 3;
   slashFx(col, false, true); ringFx(player.position.clone(), c >= 1 ? '#ffb347' : '#ffe68a', 3 + c * 2.2);
@@ -4300,6 +4316,7 @@ function useSkill(id) {
     // 누르고 있는 방향으로 구른다 (안 누르면 보는 방향). 처음엔 빠르고 끝에서 자연스럽게 걸음으로 이어진다
     const dir = P.inDir && elapsed - P.inDir.t < 0.12 ? P.inDir : { x: Math.sin(P.facing), z: Math.cos(P.facing) };
     P.dashT = DASH_T; P.dashX = dir.x; P.dashZ = dir.z;
+    coach.did('roll');
     if (!camLock) { P.facing = Math.atan2(dir.x, dir.z); player.rotation.y = P.facing; }
     P.hurtCd = Math.max(P.hurtCd, 0.4);
     if (P.area === 'dungeon' && D && perfectDodge()) {
@@ -4477,8 +4494,19 @@ function enterDungeon(id, floor = 1, opts = {}) {
     oreMat = new THREE.MeshStandardMaterial({ color: T.node.color, emissive: T.node.em, emissiveIntensity: 1.2, roughness: 0.15, flatShading: true });
     for (const [x, z] of D.nodeSpots) addNode('ore', 'dungeon', x, z, makeOre(), 0.8, T.node.item);
   }
+  const sz = D.start.z - (D.layout === 'maze' ? 5.5 : D.layout === 'arena' ? 7 : 8);
+  // v5.32 처음 들어온 이끼 동굴 1층은 짧게: 입구 쪽(낭떠러지를 건너기 전)에 슬라임 3마리만. 전투 기술을 하나씩 해 보는 자리
+  if (id === 'moss' && floor === 1 && !run.train && !save.dun.moss && !save.tips.includes('atk')) {
+    let edge = 0; while (D.pit?.inPit(0, edge) && edge < 20) edge += 0.5; // 낭떠러지 끝 (동굴 모양은 들어올 때마다 다르다)
+    const clear = (x, z) => !D.colliders.some((c) => (c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 1.6 && Math.abs(z - c.z) < c.hd + 1.6 : Math.hypot(x - c.x, z - c.z) < c.r + 1.6)) && !D.nodeSpots.some(([nx, nz]) => Math.hypot(x - nx, z - nz) < 2.4);
+    const spots = [[-7, edge + 4], [7, edge + 4], [-15, edge + 7], [15, edge + 7], [-11, sz + 3], [11, sz + 3], [-19, sz], [19, sz], [0, edge + 3]].filter(([x, z]) => clear(D.start.x + x, z)).slice(0, 3).map(([x, z]) => ({ spec: 'slime', x: D.start.x + x, z }));
+    const rest = D.plan.filter((s) => !s.pit && !s.boss).sort((a, b2) => Math.hypot(a.x - D.start.x, a.z - sz) - Math.hypot(b2.x - D.start.x, b2.z - sz)); // 자리가 모자라면 원래 자리 가운데 가까운 곳
+    D.plan = [...spots, ...rest.map((s) => ({ ...s, spec: 'slime' }))].slice(0, 3);
+    D.needKills = D.plan.length;
+    run.firstFight = true;
+  } else run.firstFight = false;
   for (const s of D.plan) spawnMonster(s.spec, s.x, s.z);
-  teleport('dungeon', D.start.x, D.start.z - (D.layout === 'maze' ? 5.5 : D.layout === 'arena' ? 7 : 8), Math.PI);
+  teleport('dungeon', D.start.x, sz, Math.PI);
   torch.color.set(T.light);
   dunBg.set(T.fog);
   if (run.train) { drill.start(run.train); updateDunHud(); persist(); return; }
@@ -4497,6 +4525,7 @@ function leaveDungeon() {
   fadeTo(() => {
     clearDungeon();
     drill.end();
+    if (id !== 'arena' && !run.train) joinDue = true; // 첫 던전을 끝냈다 → 로그인 없이 하는 사람에게 가입을 한 번 권한다
     run.id = null; run.arena = null; run.train = null;
     updateSkillBar();
     if (id === 'arena') teleport('city', PLACES.dojo.x, PLACES.dojo.z, PLACES.dojo.yaw);
@@ -6295,6 +6324,9 @@ let camK = 1;
 
 function step(dt) {
   elapsed += dt;
+  save.played += dt;
+  coach.update(dt);
+  joinTick();
   storyStep(dt); pollQuests(dt);
   P.attackCd = Math.max(0, P.attackCd - dt);
   P.hurtCd = Math.max(0, P.hurtCd - dt);
@@ -6444,7 +6476,7 @@ function step(dt) {
   currentTarget = canAct() ? nearestInteractable() : null;
   const t = currentTarget;
   // 가게·지도 같은 창이나 도움말이 떠 있을 땐 말풍선이 그 위에 겹치지 않게 숨긴다
-  const showT = Boolean(t && !ghost && !editPick && !pv.open && !PANELS.some((id) => (id !== 'invPanel' || isTouch) && panelOpen(id)) && !$('menuRow').classList.contains('open') && $('help').classList.contains('hidden') && $('dialog').classList.contains('hidden'));
+  const showT = Boolean(t && !ghost && !editPick && !pv.open && !PANELS.some((id) => (id !== 'invPanel' || isTouch) && panelOpen(id)) && !$('menuRow').classList.contains('open') && $('dialog').classList.contains('hidden'));
   if (showT) {
     $('prompt').classList.remove('hidden');
     $('prompt').classList.toggle('quiet', t.kind === 'node' || t.kind === 'fish' || t.kind === 'leave' || t.kind === 'boatfast' || t.kind === 'funleave' || (t.kind === 'isleChest' && chestOpen(t.chest)) || Boolean(t.quiet)); // 늘 하던 일은 작게
@@ -6708,7 +6740,7 @@ function loop() {
 // ================= 시작 =================
 buildWorld();
 // 숨은 이스터에그 (js/eggs.js). 필요한 것만 넘겨준다
-const quietNow = () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && $('help').classList.contains('hidden') && !$('settings').open && !$('loginDlg').open;
+const quietNow = () => !dialogNpc && !minigame.active && !ghost && !editPick && !pv.open && !PANELS.some(panelOpen) && !$('settings').open && !$('loginDlg').open;
 const eggs = createEggs({
   scene, village, save, player, P, heightAt, SEA_Y, PLACES, GATES, sfx, makeLabel, glowTex, isTouch,
   toast, banner, burst, floatText, ringFx, addCoins, addItem, gainXp, persist, canAct, hourNow, sitPose,
@@ -6773,6 +6805,15 @@ skills = createSkills({
     if (it) { togglePanel('skillPanel', false); setPin(it); }
   },
 });
+// 조작 안내 (js/coach.js): 도시에서는 이동·말 걸기만, 전투 기술은 던전에서 하나씩
+coach = createCoach({
+  save, isTouch, persist, sfx,
+  box: () => $('toasts'),
+  layout: queueLayout, // 안내 줄이 뜨고 질 때 위쪽 표시들(던전 표시 등)과 자리를 다시 맞춘다
+  pos: () => player.position,
+  zone: () => (P.area === 'city' && !P.ride ? 'city' : P.area === 'dungeon' && D && !run.train && !run.arena ? 'fight' : null),
+  quiet: () => quietNow() && !fading && save.hp > 0,
+});
 save.buildings.forEach(addBuildingMesh);
 applyQuality();
 dressPlayer();
@@ -6802,11 +6843,13 @@ const SYNC_KEY = 'fv_sync_at'; // 마지막으로 서버와 맞춘 저장의 시
 const FORCE_KEY = 'fv_force_local'; // 새 게임: 서버 기록보다 이 기기의 새 저장을 쓴다
 const PENDING_KEY = 'fv_sync_pending'; // 로그인은 했는데 기록 맞추기가 아직 안 끝났다
 const BACKUP_KEY = 'fv_save_backup'; // 고르지 않아 덮어쓰게 된 계정 기록을 한 벌 남겨 둔다
+const JOIN_KEY = 'fv_join_asked'; // v5.32: 가입 권유는 이 기기에서 한 번만
+const JOIN_AFTER = 20 * 60; // 로그인 없이 이만큼(초) 하면 가입을 권한다
 const stashKey = (id) => `fv_save_stash_${id}`;
 const qs = new URLSearchParams(location.search);
-// 테스트하기 쉽게 localhost에서는 로그인 화면을 건너뛴다 (보려면 ?login=1)
+// 테스트하기 쉽게 localhost에서는 첫 화면·로그인 화면·가입 권유를 건너뛴다 (보려면 ?login=1)
 const gateOn = cloud.enabled && (!['localhost', '127.0.0.1'].includes(location.hostname) || qs.has('login'));
-let gateFree = !gateOn; // 로그인 없이 해도 되는 상태 (서버가 안 될 때 "이번만" 포함)
+let gateFree = !gateOn; // 로그인 없이 하고 있는 상태 ("바로 시작", 서버가 안 될 때 "이번만" 포함)
 const parseSave = (raw) => { try { const o = JSON.parse(raw); return o && o.v === 3 ? o : null; } catch { return null; } };
 const progressOf = (x) => (x?.level ?? 1) * 10000 + (x?.quest?.done?.length ?? x?.quest?.idx ?? 0) * 100 + (x?.day ?? 1);
 const hasProgress = (x) => Boolean(x) && (progressOf(x) > 10001 || (x.xp ?? 0) > 0 || (x.met?.length ?? 0) > 0 || x.registered === true);
@@ -6825,20 +6868,40 @@ setInterval(pushCloud, 180000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); pushCloud(true); } });
 window.addEventListener('pagehide', () => { persist(); pushCloud(true); });
 
-// ----- 로그인 창 (로그인 → 기록 고르기 → 이름) -----
+// ----- 첫 화면·로그인 창 (바로 시작 | 로그인 → 기록 고르기 → 이름 | 가입 권유) -----
+// v5.32: 처음 온 사람은 로그인 없이 "바로 시작"한다. 기록은 이 기기에 저장되고(OWNER_KEY 없음),
+// 나중에 가입·로그인하면 syncAccount가 그 기록을 계정으로 잇는다.
 const lg = $('loginDlg');
-let lgMust = false; // 닫을 수 없는 상태 (첫 입장)
+let lgMust = false; // 닫을 수 없는 상태 (뒤의 게임이 멈춰 있다)
+let lgFrom = ''; // 로그인 창을 어디서 열었나 ('start'면 닫기 = 첫 화면으로)
 function lgShow(step, must) {
   lgMust = must;
-  for (const id of ['loginForm', 'lgPick', 'nameForm']) $(id).classList.toggle('hidden', id !== step);
+  for (const id of ['lgStart', 'loginForm', 'lgPick', 'nameForm', 'lgJoin']) $(id).classList.toggle('hidden', id !== step);
   lg.classList.toggle('gate', must);
   if (!lg.open) lg.showModal();
   autoCamLock();
 }
-function lgClose() { lgMust = false; if (lg.open) lg.close(); renderAccount(); }
+function lgClose() { lgMust = false; lgFrom = ''; if (lg.open) lg.close(); renderAccount(); }
 lg.addEventListener('cancel', (e) => { if (lgMust) e.preventDefault(); });
-function openLogin(must, msg = '') {
-  $('loginCancel').classList.toggle('hidden', must);
+// 처음 온 사람의 첫 화면: 큰 "바로 시작", 작은 "로그인"
+function openStart() {
+  lgFrom = '';
+  lgShow('lgStart', true);
+  $('startBtn').focus();
+}
+function startFree() {
+  gateFree = true;
+  sfx.unlock();
+  lgClose();
+}
+$('startBtn').addEventListener('click', startFree);
+$('startLogin').addEventListener('click', () => openLogin(true, '', 'start'));
+// from: 'start' = 첫 화면에서 열었다 (닫기 → 첫 화면), 'lock' = 이 기기 기록이 어떤 계정 것이라 로그인부터 (다른 사람은 새로 시작할 수 있다)
+function openLogin(must, msg = '', from = '') {
+  lgFrom = from;
+  $('loginCancel').classList.toggle('hidden', must && from !== 'start');
+  setText('loginCancel', from === 'start' ? '← 뒤로' : '닫기');
+  $('lgFresh').classList.toggle('hidden', from !== 'lock');
   $('lgOffline').classList.add('hidden');
   const keep = !store.get(OWNER_KEY) && hasProgress(save);
   $('lgKeep').classList.toggle('hidden', !keep);
@@ -6889,7 +6952,7 @@ $('logoutBtn').addEventListener('click', async () => {
   $('logoutBtn').disabled = false;
   renderAccount();
   refreshShared(); // 모두의 Claude 횟수는 로그인 계정·기기마다 따로 센다
-  if (gateOn) { gateFree = false; openLogin(true, '로그아웃했어요. 기록은 계정에 저장돼 있어요.'); $('loginMsg').classList.add('ok'); } else { lgClose(); toast('로그아웃했어요. 이제 이 기기에만 저장돼요.'); }
+  if (gateOn) { gateFree = false; openLogin(true, '로그아웃했어요. 기록은 계정에 저장돼 있어요.', 'lock'); $('loginMsg').classList.add('ok'); } else { lgClose(); toast('로그아웃했어요. 이제 이 기기에만 저장돼요.'); }
 });
 // 이름까지 다 정해졌는지 보고, 아니면 묻는다
 function settle() {
@@ -7004,13 +7067,41 @@ async function doLogin(isNew) {
 }
 $('loginForm').addEventListener('submit', (e) => { e.preventDefault(); doLogin(false); });
 $('signUpBtn').addEventListener('click', () => { if ($('loginForm').reportValidity()) doLogin(true); });
-$('loginCancel').addEventListener('click', lgClose);
+$('loginCancel').addEventListener('click', () => { if (lgFrom === 'start') openStart(); else lgClose(); });
 $('lgOffline').addEventListener('click', () => { gateFree = true; toast('이번에는 이 기기에만 저장해요. 다음에 들어올 때 다시 로그인해 주세요.'); settle(); });
-// 로그인 화면이 떠 있는 동안에는 게임 시간을 멈춘다
+// 이 기기에 남은 기록이 어떤 계정 것인데 로그인하지 않고 하려는 사람(같은 기기를 쓰는 다른 사람):
+// 그 기록은 그 계정 몫으로 보관해 두고(그 계정으로 로그인하면 돌아온다) 새 기록으로 바로 시작한다
+$('lgFresh').addEventListener('click', () => {
+  const owner = store.get(OWNER_KEY);
+  if (!owner) { startFree(); return; } // 주인 없는 기록이면 그대로 이어서 한다
+  persist();
+  store.set(stashKey(owner), JSON.stringify(save));
+  if (parseSave(store.get(stashKey(owner)))?.savedAt !== save.savedAt) { $('loginMsg').textContent = '⚠️ 이 기기에 기록을 보관할 자리가 없어요. 로그인해 주세요.'; return; } // 보관을 못 했으면 지우지 않는다
+  reloading = true;
+  store.del(OWNER_KEY); store.del(SAVE_KEY); store.del(OLD_SAVE_KEY);
+  location.reload();
+});
+// 가입 권유: 로그인 없이 하는 사람에게, 첫 던전을 끝냈거나 20분쯤 했을 때 한 번만. 닫을 수 있다
+function joinTick() {
+  if (!gateOn || !gateFree || cloud.user || cloud.hasToken || lg.open || store.get(JOIN_KEY)) return;
+  if (!(joinDue || save.played >= JOIN_AFTER)) return;
+  if (P.area !== 'city' || P.ride || fading || save.hp <= 0 || !P.onGround || !quietNow() || pk.on || job) return; // 한가할 때만
+  store.set(JOIN_KEY, '1');
+  setText('joinHint', `지금 기록(${recText(save)})은 이 기기에만 있어요. 가입하면 그대로 계정에 저장돼서 폰이랑 컴퓨터 어디서든 이어 할 수 있어요.`);
+  keys.clear(); joy.x = 0; joy.y = 0; // 걷던 중이면 멈춘다 (창이 뜨면 손을 떼는 신호를 못 받을 수 있다)
+  lgShow('lgJoin', false);
+}
+$('joinLater').addEventListener('click', () => { lgClose(); toast('💾 가입은 언제든 ☰ 메뉴의 🔑에서 할 수 있어요.'); });
+$('joinYes').addEventListener('click', () => openLogin(false));
+// 첫 화면·로그인 화면이 떠 있는 동안에는 게임 시간을 멈춘다
 const gatePaused = () => lgMust && lg.open;
 
 renderAccount();
-if (gateOn && !cloud.hasToken) openLogin(true);
+if (gateOn && !cloud.hasToken) {
+  if (store.get(OWNER_KEY)) openLogin(true, '', 'lock'); // 이 기기 기록이 어떤 계정 것: 로그인부터 (전과 같다)
+  else if (hasProgress(save)) gateFree = true; // 로그인 없이 하던 사람: 묻지 않고 하던 기록 그대로
+  else openStart(); // 처음 온 사람: 바로 시작
+}
 cloud.init().then(async (state) => {
   renderAccount();
   if (state === 'in' || state === 'offline') {
@@ -7019,12 +7110,11 @@ cloud.init().then(async (state) => {
     if (state === 'offline') toast('🔌 서버에 닿지 않아요. 지금은 이 기기에 저장하고, 연결되면 계정에 올릴게요.');
     else if (save.name) toast(`🌙 어서 와요, ${callName(save.name)}!`);
     settle();
-  } else if (state === 'expired' && gateOn) openLogin(true, '⚠️ 로그인이 끝났어요. 다시 로그인해 주세요.');
+  } else if (state === 'expired' && gateOn) { gateFree = false; openLogin(true, '⚠️ 로그인이 끝났어요. 다시 로그인해 주세요.', 'lock'); }
 }).catch((e) => console.error('cloud init', e));
 $('loading').style.opacity = '0';
 setTimeout(() => $('loading').remove(), 600);
 if (save.migrated) { delete save.migrated; setTimeout(() => banner('🏙️ 마을이 도시로 자랐어요!', '레벨·가방·도구는 그대로, 지었던 건물은 재료로 돌려드렸어요'), 1200); persist(); }
-if (!store.get(HELP_KEY)) $('help').classList.remove('hidden');
 if (store.get(Q_KEY)) toggleQuests(true);
 else 
 // 테스트용

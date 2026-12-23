@@ -48,7 +48,6 @@ test('본게임이 켜진다', async (t) => {
   });
 
   await t.test('W 키를 누르면 걸어간다', async () => {
-    await page.evaluate(() => document.getElementById('help')?.classList.add('hidden'));
     const p0 = await page.evaluate(() => window.__game.player.position.toArray());
     await page.keyboard.down('w');
     await page.waitForFunction(([x, , z]) => { const p = window.__game.player.position; return Math.hypot(p.x - x, p.z - z) > 0.4; }, p0, { timeout: 60000, polling: 100 });

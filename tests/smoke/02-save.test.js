@@ -41,9 +41,11 @@ test('이 기기 저장', async (t) => {
 
 test('옛 저장 읽기', async (t) => {
   await t.test('필드가 거의 없는 저장도 빠진 곳을 채워서 읽는다', async () => {
-    const g = await openGame({ storage: { [SAVE]: JSON.stringify({ v: 3, level: 7, coins: 55, inventory: { 사과: 2 }, quest: { idx: 2, prog: 1 }, parkour: { best: 31.5 } }) } });
+    // quest.idx = 2: 미션을 번호로만 적던 때의 저장. 그때 순서(주민 등록 → 이웃 인사 → …)의 앞 2개를 끝낸 것으로 옮겨져야 한다
+    const g = await openGame({ storage: { [SAVE]: JSON.stringify({ v: 3, level: 7, coins: 55, inventory: { 사과: 2 }, quest: { idx: 2, prog: 0 }, parkour: { best: 31.5 } }) } });
     try {
       const s = await g.page.evaluate(() => { const G = window.__game; G.sim(2); G.renderQuests(); const s = G.save; return { level: s.level, coins: s.coins, apple: s.inventory['사과'], questOk: Array.isArray(s.quest.done), npcs: Object.keys(s.npcs).length, pk: s.parkour.bests[1], villa: typeof s.villa.lv, hpOk: s.hp > 0 }; });
+      assert.deepEqual(await g.page.evaluate(() => window.__game.save.quest.done.slice(0, 2)), ['hall', 'hello'], '옛 번호 저장의 끝낸 미션이 옮겨져야 해요');
       assert.deepEqual(s, { level: 7, coins: 55, apple: 2, questOk: true, npcs: s.npcs, pk: 31.5, villa: 'number', hpOk: true });
       assert.ok(s.npcs >= 20);
       assert.deepEqual(g.errors, []);
@@ -71,14 +73,17 @@ test('옛 저장 읽기', async (t) => {
 test('닉네임 계정 저장 (가짜 서버)', async (t) => {
   const cloud = fakeCloud();
   let shared; // 두 "기기"가 같은 서버와 브라우저를 쓴다
-  const device = async () => { const g = await openPage({ path: 'index.html?login=1', onExternal: cloud.handle, server: shared?.server, browser: shared?.browser, storage: { fv_help_seen_v3: '1' } }); shared ??= g; await ready(g.page); return g; };
+  const device = async () => { const g = await openPage({ path: 'index.html?login=1', onExternal: cloud.handle, server: shared?.server, browser: shared?.browser }); shared ??= g; await ready(g.page); return g; };
   t.after(async () => { await shared?.browser.close(); await shared?.server.close(); });
   const closeName = async (page, name) => { await page.waitForSelector('#nameForm:not(.hidden)'); await page.fill('#nameInput', name); await page.click('#nameOk'); await page.waitForFunction(() => !document.getElementById('loginDlg').open); };
   let saved;
 
-  await t.test('첫 입장: 로그인 화면이 뜨고, 가입하면 기록이 계정에 올라간다', async () => {
+  // v5.32부터 처음 온 사람의 첫 화면은 "바로 시작"이고, 로그인은 그 화면의 작은 단추로 들어간다 (자세한 흐름은 07-first-start)
+  const toLogin = async (page) => { await page.waitForFunction(() => document.getElementById('loginDlg').open); await page.click('#startLogin'); };
+
+  await t.test('첫 입장: 첫 화면에서 로그인 창으로 가서 가입하면 기록이 계정에 올라간다', async () => {
     const g = await device(); const { page } = g;
-    await page.waitForFunction(() => document.getElementById('loginDlg').open);
+    await toLogin(page);
     assert.ok(await page.isVisible('#loginForm'));
     await page.fill('#loginNick', '반디'); await page.fill('#loginPw', 'firefly-1234');
     await page.click('#signUpBtn');
@@ -99,7 +104,7 @@ test('닉네임 계정 저장 (가짜 서버)', async (t) => {
 
   await t.test('다른 기기에서 로그인하면 하던 기록이 그대로 온다', async () => {
     const g = await device(); const { page } = g;
-    await page.waitForFunction(() => document.getElementById('loginDlg').open);
+    await toLogin(page);
     await page.fill('#loginNick', '반디'); await page.fill('#loginPw', 'firefly-1234');
     await page.click('#signInBtn');
     // 계정 기록을 받으면 그 기록으로 다시 열린다
@@ -112,7 +117,7 @@ test('닉네임 계정 저장 (가짜 서버)', async (t) => {
 
   await t.test('비밀번호가 틀리면 들어가지 못하고 이유를 알려 준다', async () => {
     const g = await device(); const { page } = g;
-    await page.waitForFunction(() => document.getElementById('loginDlg').open);
+    await toLogin(page);
     await page.fill('#loginNick', '반디'); await page.fill('#loginPw', 'wrong-password');
     await page.click('#signInBtn');
     await page.waitForFunction(() => document.getElementById('loginMsg').textContent.includes('맞지 않아요'));

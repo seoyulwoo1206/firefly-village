@@ -7116,7 +7116,6 @@ $('loading').style.opacity = '0';
 setTimeout(() => $('loading').remove(), 600);
 if (save.migrated) { delete save.migrated; setTimeout(() => banner('🏙️ 마을이 도시로 자랐어요!', '레벨·가방·도구는 그대로, 지었던 건물은 재료로 돌려드렸어요'), 1200); persist(); }
 if (store.get(Q_KEY)) toggleQuests(true);
-else 
 // 테스트용
 window.__game = {
   QLINE, CHAPTERS, curChapter, mainOpen, sideOpen, introduced, settleQuests, questProgress, storyQ, guideFlies, pickQuest, questTarget,

@@ -1,5 +1,5 @@
 // 숨은 보물찾기 (v5.20)
-// 도시·섬·바닷속·하늘섬에 보물 30개가 반쯤 묻혀 있다. 가까이 가야 ✨ 반짝임이 보이고, E로 파내면 💎 보물 도감에 실린다.
+// 도시·섬·바닷속·하늘섬에 보물 42개가 반쯤 묻혀 있다. 가까이 가야 ✨ 반짝임이 보이고, E로 파내면 💎 보물 도감에 실린다.
 // 도감은 못 찾은 보물의 수수께끼 힌트를 보여 주고 "근처까지 안내"를 해 준다. 묶음(도시·섬·먼 곳)을 다 모으면 보상, 전부 모으면 큰 보상.
 // 이웃들은 보물 소문을 하나씩 알고 있다 (키가 있으면 Claude가 자기 말투로, 없으면 정해진 말로 흘린다).
 // main.js와 버전이 엇갈려도 모듈이 두 벌 불리지 않게, three.js 말고는 전부 main.js가 넘겨주는 것(A)만 쓴다.
@@ -10,6 +10,8 @@ export const SETS = [
   { id: 'city', icon: '🏙️', name: '반딧불 시', coins: 50, xp: 30, reward: { coins: 500, perk: 'compass', text: '✨500 · 🧭 보물 나침반' } },
   { id: 'isle', icon: '🏝️', name: '바다 건너 섬', coins: 90, xp: 60, reward: { coins: 1000, perk: 'trail', text: '✨1000 · 👣 반짝이 발자국' } },
   { id: 'far', icon: '🌊', name: '먼바다와 하늘', coins: 150, xp: 100, reward: { coins: 1500, items: { '회복 물약': 5 }, text: '✨1500 · 🧪 회복 물약 5개' } },
+  // v5.28: 나중에 생긴 섬 여섯 곳(해적·빙하·화산·과자·초승달·화석)에 두 개씩
+  { id: 'new', icon: '🗺️', name: '새로 찾은 섬', coins: 120, xp: 80, reward: { coins: 1200, items: { '달빛 조각': 3 }, text: '✨1200 · 🌙 달빛 조각 3개' } },
 ];
 const MASTER = { coins: 3000, text: '✨3000 · 💠 보석 고리' };
 const PERKS = {
@@ -54,6 +56,19 @@ export const TREASURES = [
   { id: 'trident', set: 'far', icon: '🔱', name: '바다의 삼지창', x: -24, z: -286, ground: 'sand', sea: true, where: '산호 바다 북쪽 끝', hint: '산호 바다 북쪽 가장자리의 모래 바닥. 잠수해서 찾아요.', story: '바다 임금님이 잃어버린 삼지창의 끝.', rumor: '산호 바다 북쪽 끝 바닥에 금빛 창날이 있대.' },
   { id: 'rainbow', set: 'far', icon: '🌈', name: '무지개 조각', x: -179, z: -161, y: 'sky', ground: 'cloud', where: '구름 하늘섬', hint: '구름 하늘섬 풀밭, 수정 나무들 사이.', story: '비 온 뒤 하늘섬에 걸렸다가 떨어진 무지개 한 조각.', rumor: '하늘섬 수정 나무 사이에 무지갯빛 조각이 있대.' },
   { id: 'star', set: 'far', icon: '🌠', name: '별똥별 조각', x: -180.2, z: -182.7, y: 'sky', ground: 'cloud', where: '구름 신전 뒤', hint: '구름 신전 입구 뒤쪽, 하늘섬 가장자리.', story: '밤하늘에서 떨어져 아직 따뜻한 별 조각.', rumor: '하늘섬 구름 신전 뒤쪽 가장자리에 아직 따뜻한 별 조각이 있대.' },
+  // ---------- 새로 찾은 섬 (v5.28) ----------
+  { id: 'hook', set: 'new', icon: '🪝', name: '선장의 갈고리', x: -278, z: 164, ground: 'sand', where: '해적섬 대포 언덕', hint: '해골 해적섬, 대포가 바다를 겨누는 언덕 아래.', story: '해적 선장이 낮잠 자다 잃어버린 갈고리. 그 뒤로는 숟가락을 달고 다녔대요.', rumor: '해적섬 대포 언덕 밑에 쇠붙이가 반짝인대.' },
+  { id: 'eyepatch', set: 'new', icon: '🏴‍☠️', name: '해적 깃발 조각', x: -248, z: 169, ground: 'sand', where: '해적섬 보물 모래톱', hint: '해골 해적섬에서 부두 남쪽, 보물 모래톱 끝자락.', story: '찢어진 해적 깃발의 한 귀퉁이. 해골이 윙크하고 있어요.', rumor: '해적섬 모래톱에 검은 천 조각이 묻혀 있대.' },
+  { id: 'snow', set: 'new', icon: '❄️', name: '녹지 않는 눈송이', x: 254.5, z: -161.5, where: '빙하섬 이글루 마을', hint: '얼음꽃 빙하섬, 둥근 눈집들이 모인 곳 가장자리.', story: '손바닥에 올려도 녹지 않는 눈송이. 한여름에도 시원해요.', rumor: '빙하섬 이글루 옆에 안 녹는 눈이 있대.' },
+  { id: 'mitten', set: 'new', icon: '🧤', name: '탐험가의 벙어리장갑', x: 287.5, z: -161.5, where: '빙하섬 눈사람 언덕', hint: '얼음꽃 빙하섬 동쪽, 눈사람이 서 있는 언덕.', story: '처음 빙하섬에 온 탐험가가 눈사람에게 빌려주고 간 장갑 한 짝.', rumor: '빙하섬 눈사람 언덕에 장갑 한 짝이 떨어져 있대.' },
+  { id: 'ember', set: 'new', icon: '🔥', name: '꺼지지 않는 불씨', x: 81, z: 281, where: '화산섬 온천 옆', hint: '불꽃 화산섬, 김이 모락모락 나는 물가.', story: '물에 담가도 꺼지지 않는 작은 불씨. 온천이 따뜻한 건 이 불씨 덕분이래요.', rumor: '화산섬 온천 옆 땅이 유난히 따뜻하대.' },
+  { id: 'scale', set: 'new', icon: '🐉', name: '용의 비늘', x: 59, z: 227, where: '화산섬 흑요석 숲', hint: '불꽃 화산섬 북쪽, 검고 뾰족한 돌들 사이.', story: '화산에 용이 살았다는 옛이야기의 하나뿐인 증거. 만지면 미지근해요.', rumor: '화산섬 검은 돌 숲에서 붉은 비늘을 봤대.' },
+  { id: 'lolli', set: 'new', icon: '🍭', name: '황금 막대사탕', x: -323, z: -78, where: '과자섬 막대사탕 숲', hint: '달콤 과자섬 서쪽, 키 큰 사탕들이 서 있는 숲.', story: '백 년에 하나만 열린다는 황금 사탕. 핥아도 줄지 않아요.', rumor: '과자섬 사탕 숲에 금빛 사탕이 하나 섞여 있대.' },
+  { id: 'spoon', set: 'new', icon: '🥄', name: '제빵사의 은수저', x: -286, z: -107.5, where: '과자섬 과자집 골목', hint: '달콤 과자섬 남쪽, 과자로 지은 집들 뒤편.', story: '층층 케이크를 처음 구운 제빵사의 수저. 뭐든 저으면 조금 더 달아져요.', rumor: '과자섬 과자집 뒤에 은빛 수저가 떨어져 있대.' },
+  { id: 'moonbell', set: 'new', icon: '🌙', name: '달토끼 은방울', x: -124.5, z: -274, where: '초승달섬 계수나무 숲', hint: '달토끼 초승달섬 남쪽, 은빛 나무들 사이.', story: '달토끼들이 떡 다 됐다고 알릴 때 흔드는 방울. 밤에만 소리가 나요.', rumor: '초승달섬 계수나무 밑에서 방울 소리가 난대.' },
+  { id: 'mallet', set: 'new', icon: '🔨', name: '꼬마 떡메', x: -124, z: -320.5, where: '초승달섬 달맞이 탑 뒤', hint: '달토끼 초승달섬 언덕 위, 달맞이 탑을 돌아 북쪽으로.', story: '아기 달토끼가 처음 떡을 찧을 때 쓰던 작은 떡메.', rumor: '초승달섬 탑 뒤 언덕에 작은 망치가 있대.' },
+  { id: 'tooth', set: 'new', icon: '🦷', name: '아기 공룡 이빨', x: 316, z: 90, where: '화석섬 알 둥지 옆', hint: '공룡 화석섬 동쪽, 커다란 알들이 모인 둥지 곁.', story: '아기 공룡의 첫 젖니. 베개 밑에 두면 공룡 꿈을 꿔요.', rumor: '화석섬 알 둥지 옆에 조그만 이빨이 묻혀 있대.' },
+  { id: 'fern', set: 'new', icon: '🌿', name: '만 년 된 고사리 잎', x: 281.5, z: 49.5, where: '화석섬 고사리 숲', hint: '공룡 화석섬 북서쪽, 키 큰 고사리들 사이.', story: '돌이 되다 만 고사리 잎. 아직 풀 냄새가 나요.', rumor: '화석섬 고사리 숲에 돌처럼 단단한 잎이 있대.' },
 ];
 const BY_ID = Object.fromEntries(TREASURES.map((t) => [t.id, t]));
 const SET_BY_ID = Object.fromEntries(SETS.map((s) => [s.id, s]));
@@ -366,7 +381,7 @@ export function createTreasure(A) {
     cnt.textContent = `${n}/${N}`;
     body.replaceChildren();
     const top = el('div', 'tre-top');
-    top.appendChild(el('p', null, st.master ? '👑 보물을 모두 찾았어요. 전설의 보물 사냥꾼!' : n === 0 ? `도시와 섬 곳곳에 보물 ${N}개가 숨어 있어요. ✨ 반짝이는 곳을 찾아 ${isTouch ? '말풍선을 눌러' : 'E로'} 파 보세요.` : '? 칸을 누르면 힌트가 나와요. 이웃에게 "보물" 소문을 물어봐도 좋아요.'));
+    top.appendChild(el('p', null, st.master && n === N ? '👑 보물을 모두 찾았어요. 전설의 보물 사냥꾼!' : n === 0 ? `도시와 섬 곳곳에 보물 ${N}개가 숨어 있어요. ✨ 반짝이는 곳을 찾아 ${isTouch ? '말풍선을 눌러' : 'E로'} 파 보세요.` : '? 칸을 누르면 힌트가 나와요. 이웃에게 "보물" 소문을 물어봐도 좋아요.'));
     const bar = el('div', 'tre-bar'); const f = el('div'); f.style.width = `${(n / N) * 100}%`; bar.appendChild(f); top.appendChild(bar);
     body.appendChild(top);
     for (const S of SETS) {

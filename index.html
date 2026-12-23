@@ -5,7 +5,7 @@
   <script src="lock.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>반딧불 시</title>
-  <link rel="stylesheet" href="style.css?v=5.26">
+  <link rel="stylesheet" href="style.css?v=5.27">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -101,8 +101,9 @@
     <button id="invBtn" class="bag-btn" type="button" title="가방 열기·닫기 (I 또는 Tab)" aria-label="가방">🎒</button>
     <div id="skillbar" class="skillbar">
       <button id="skDash" type="button" class="skill" title="구르기">💨<i></i></button>
-      <button id="skSpin" type="button" class="skill" title="회오리 베기">🌀<i></i></button>
-      <button id="skBolt" type="button" class="skill" title="반딧불 탄">✨<i></i></button>
+      <button id="skS0" type="button" class="skill"><b>＋</b><i></i></button>
+      <button id="skS1" type="button" class="skill"><b>＋</b><i></i></button>
+      <button id="skS2" type="button" class="skill"><b>＋</b><i></i></button>
     </div>
   </div>
 
@@ -118,6 +119,7 @@
       <button id="tDash" class="tbtn small" type="button">💨</button>
       <button id="tSpin" class="tbtn small" type="button">🌀</button>
       <button id="tBolt" class="tbtn small" type="button">✨</button>
+      <button id="tSk3" class="tbtn small" type="button"></button>
     </div>
   </div>
 
@@ -322,7 +324,7 @@
           <div>클릭 · <kbd>F</kbd> 공격·채집</div><div><kbd>Q</kbd> 구르기</div>
           <div>클릭 3번: 3단 콤보</div><div>꾹 눌렀다 떼기: 모아 베기</div>
           <div>점프 중 클릭: 내려찍기</div><div>구른 직후 클릭: 찌르기</div>
-          <div><kbd>R</kbd> 회오리 베기</div><div><kbd>T</kbd> 반딧불 탄</div>
+          <div><kbd>R</kbd> <kbd>T</kbd> <kbd>V</kbd> 끼운 기술 세 칸</div><div><kbd>N</kbd> ✨ 기술 고르기</div>
           <div><kbd>I</kbd> · <kbd>Tab</kbd> 가방·메뉴</div><div><kbd>1</kbd>~<kbd>8</kbd> 가방 물건 쓰기</div>
           <div><kbd>M</kbd> 지도 (휠로 확대)</div><div><kbd>P</kbd> 내 성장·옷장</div>
           <div><kbd>B</kbd> 짓기</div><div><kbd>J</kbd> 미션 창 접기·펴기</div>
@@ -337,7 +339,7 @@
           <div>⚔️ 꾹: 모아 베기</div><div>⤴ 뒤 ⚔️: 내려찍기</div>
           <div>✋ 말 걸기·들어가기·타기</div><div>💨 구르기</div>
           <div>🏃 계속 달리기 · 탈것에서는 🚀 부스터(꾹)</div><div>🔒 화면 고정</div>
-          <div>🌀 ✨ 배운 기술</div><div>🎒 가방·메뉴 (화면 맨 아래)</div>
+          <div>오른쪽 작은 단추: 끼운 기술 · 🎒 → ✨ 기술에서 골라요</div><div>🎒 가방·메뉴 (화면 맨 아래)</div>
           <div>미니맵: 큰 지도</div><div>📜 미션: 접기·펴기</div>
           <div>🎒 → 🐾 펫 돌보기</div><div>앉은 펫의 말풍선: 쓰다듬기</div>
         </div>
@@ -351,6 +353,6 @@
   </dialog>
 
   <div id="loading" class="loading"><div>🌙</div><p>반딧불 시를 불러오는 중...</p></div>
-  <script type="module" src="js/main.js?v=5.26"></script>
+  <script type="module" src="js/main.js?v=5.27"></script>
 </body>
 </html>

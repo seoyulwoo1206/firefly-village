@@ -15,7 +15,7 @@ import { compact, mergeStatic, disposeTree } from './merge.js';
 import { timingGame, memoryGame, minigame, holdMini } from './minigame.js?v=5.5';
 import { createStarDome, openStarView, starView, setSkyDate, skyAt, QUIZ_IDS } from './stars.js?v=5.5';
 import {
-  RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS, SKILLS,
+  RESIDENTS, ICON, EDIBLE, SELL, FISH, GIFTABLE, GIFT_POWER, NPC_QUEST_ITEMS, STATS, statNeed, RANKS, SWORDS, AXES, ARMORS, RODS, OUTFITS,
   MEALS, GOODS, DUNGEONS, MON_BASE, MON_VAR, zoneAt, MAP_LABELS, QUESTS, ITEM_SOURCE, WEAR_SLOTS, WEARS, DYES,
 } from './data.js?v=5.26';
 import { CATALOG, buildMesh, sanitizeBlueprint, setBuildNight } from './buildings.js?v=5.10';
@@ -34,6 +34,7 @@ import { buildIslands, makeForage, voyagePath } from './islands.js?v=5.26';
 import { createEggs } from './eggs.js?v=5.26';
 import { createPets } from './pets.js?v=5.26';
 import { createTreasure } from './treasure.js?v=5.26';
+import { createSkills, SKILLS, SLOTS, SLOT_KEYS, skillsAt, learnAt } from './skills.js?v=5.27'; // v5.27 기술 14가지 + 세 칸에 골라 끼우기
 import { createVilla, freshVilla, villaCozy, villaReserved, onVillaIsle, VILLA_ISLE, VILLA_LEVELS, VILLA_DECOS, VILLA_WALLS, VILLA_ROOFS, decoPos } from './villa.js?v=5.26';
 
 // ================= 저장 =================
@@ -459,7 +460,7 @@ const player = makeHumanoid();
 scene.add(player);
 const P = {
   area: 'city', facing: Math.PI, vy: 0, onGround: true, attackCd: 0, hurtCd: 0, busy: false, snapCam: true, stepT: 0,
-  vx: 0, vz: 0, dashT: 0, dashX: 0, dashZ: 0, spinT: 0, hazCd: 0, slow: 0, work: null, cd: { dash: 0, spin: 0, bolt: 0 },
+  vx: 0, vz: 0, dashT: 0, dashX: 0, dashZ: 0, spinT: 0, hazCd: 0, slow: 0, work: null, cd: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])),
 };
 player.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 const parcel = box(0.62, 0.5, 0.42, '#c9914f'); parcel.scale.setScalar(0.8); parcel.position.set(0, 0.5, -0.52); parcel.visible = false; player.userData.torso.add(parcel);
@@ -883,6 +884,10 @@ const gearTexts = () => [
 ];
 
 let pets = null; // 펫 (js/pets.js). 세상을 다 지은 뒤에 만든다
+let skills = null; // 기술 (js/skills.js). 세상을 다 지은 뒤에 만든다
+const SLOT_BTN = ['skS0', 'skS1', 'skS2']; // PC 기술 칸 (R·T·V)
+const SLOT_TBTN = ['tSpin', 'tBolt', 'tSk3']; // 폰 기술 단추 (첫째·둘째·셋째 칸)
+const cdShown = [-1, -1, -1];
 const PANELS = ['invPanel', 'buildPanel', 'placePanel', 'statPanel', 'mapPanel', 'ferryPanel', 'villaPanel'];
 let placeId = null;
 function togglePanel(id, show) {
@@ -1101,8 +1106,9 @@ function renderStats() {
   const tags = el('div', 'tags'); for (const t of gearTexts()) tags.appendChild(el('span', null, t)); body.appendChild(tags);
   body.appendChild(el('h3', null, '✨ 기술'));
   const sk = el('div', 'tags');
-  for (const [id, S] of Object.entries(SKILLS)) sk.appendChild(el('span', null, `${S.icon} ${S.name} ${id === 'dash' || save.skills.includes(id) ? `(${isTouch ? '버튼' : S.key})` : '🔒'}`));
+  for (const t of skills.tags()) sk.appendChild(el('span', null, t));
   body.appendChild(sk);
+  { const b = el('button', 'ghost', '✨ 기술 고르기'); b.type = 'button'; b.addEventListener('click', () => skills.toggle(true)); body.appendChild(b); }
   body.appendChild(el('h3', null, '🗝️ 던전 기록'));
   const dg = el('div', 'tags');
   for (const [id, T] of DUN_LIST) {
@@ -1751,20 +1757,30 @@ function trainRow(body, k, opts) {
     onClick: () => train(k, opts),
   }));
 }
+// 기술은 많이 배워도 한 번에 세 개만 끼워 쓴다 (js/skills.js)
+function skillHint() {
+  const p = el('p', 'hint', `배운 기술은 ${SLOTS}개만 골라 끼워 써요. `);
+  const b = el('button', 'ghost', '✨ 기술 고르기'); b.type = 'button'; b.addEventListener('click', () => skills.toggle(true));
+  p.appendChild(b);
+  return p;
+}
 function skillRow(body, id) {
   const S = SKILLS[id]; const own = save.skills.includes(id);
   const [rk, rv] = Object.entries(S.req)[0];
   const ok = save.stats[rk].lv >= rv; const cost = priceAt(S.at, S.price);
-  body.appendChild(itemRow({
-    icon: S.icon, name: `기술: ${S.name}`, desc: own ? `배웠어요! ${isTouch ? '오른쪽 버튼' : `${S.key} 키`}로 써요` : `${S.desc} · ${STATS[rk].name} Lv ${rv} 필요${ok ? '' : ' (아직 부족)'}`,
+  const row = itemRow({
+    icon: S.icon, name: `기술: ${S.name}`, desc: own ? `배웠어요! ${skills.slotOf(id) >= 0 ? `${isTouch ? '오른쪽 버튼' : `${skills.keyOf(skills.slotOf(id))} 키`}로 써요` : '🎒 가방 → ✨ 기술에서 끼워야 써요'}` : `${S.desc} · ${STATS[rk].name} Lv ${rv} 필요${ok ? '' : ' (아직 부족)'}`,
     price: own ? null : cost, was: S.price, right: own ? '✔' : null, own, disabled: own || !ok || save.coins < cost,
     onClick: () => {
       if (own || !ok || save.coins < cost) return;
       pay(cost); save.skills.push(id);
-      sfx.levelUp(); banner(`${S.icon} ${S.name} 습득!`, isTouch ? '오른쪽 버튼으로 써요' : `${S.key} 키로 써요`);
+      const slot = skills.learned(id); // 빈칸이 있으면 바로 끼워 준다
+      sfx.levelUp(); banner(`${S.icon} ${S.name} 습득!`, slot >= 0 ? (isTouch ? '오른쪽 버튼으로 써요' : `${skills.keyOf(slot)} 키로 써요`) : `칸이 꽉 찼어요 · 🎒 가방 → ✨ 기술에서 골라 끼워요`);
       questEvent('learn', id); updateSkillBar(); afterBuy();
     },
-  }));
+  });
+  row.classList.add('skill-row'); // 설명이 길어서 줄을 바꿔 보여 준다
+  body.appendChild(row);
 }
 
 // ================= 꾸미기 (옷장) =================
@@ -1988,16 +2004,20 @@ function renderPlace() {
     trainRow(body, 'str', { name: '바벨 들기', fee: 5, en: 20, title: '💪 바벨 들기', hint: '표시가 초록 칸에 오면 번쩍!', speed: 1, zone: 0.22 });
     trainRow(body, 'vit', { name: '러닝머신 달리기', fee: 5, en: 20, title: '❤️ 러닝머신', hint: '박자에 맞춰 발을 굴러요!', speed: 1.15, zone: 0.24, rounds: 4 });
     body.appendChild(el('p', 'hint', '힘이 세지면 공격이 아파지고, 체력이 늘면 오래 버텨요.'));
+    h3('💪 체술 배우기'); for (const sk of skillsAt('gym')) skillRow(body, sk);
+    body.appendChild(skillHint());
   } else if (id === 'library') {
     h3('📖 공부하기');
     trainRow(body, 'int', { name: '책 읽고 외우기', fee: 5, en: 15, title: '🧠 그림 순서 외우기', hint: '나오는 순서를 잘 봐요!', game: 'memory' });
-    h3('✨ 마법 배우기'); skillRow(body, 'bolt');
+    h3('✨ 마법 배우기'); for (const sk of skillsAt('library')) skillRow(body, sk);
+    body.appendChild(skillHint());
     body.appendChild(itemRow({ icon: TRAINS.bolt.emoji, name: TRAINS.bolt.name, desc: TRAINS.bolt.desc, right: save.train?.bolt ? '⭐'.repeat(save.train.bolt.stars) : '무료', onClick: () => enterTraining('bolt') }));
-    body.appendChild(el('p', 'hint', '지혜가 오르면 경험치를 더 받고 반딧불 탄이 세져요.'));
+    body.appendChild(el('p', 'hint', '지혜가 오르면 경험치를 더 받고 마법이 세져요.'));
   } else if (id === 'dojo') {
     h3('🥋 수련하기');
     trainRow(body, 'agi', { name: '발놀림 수련', fee: 5, en: 20, title: '🏃 발놀림 수련', hint: '빠르니까 집중!', speed: 1.5, zone: 0.24, rounds: 4 });
-    h3('⚔️ 검술 배우기'); skillRow(body, 'spin');
+    h3('⚔️ 검술 배우기'); for (const sk of skillsAt('dojo')) skillRow(body, sk);
+    body.appendChild(skillHint());
     h3('🎯 스킬 훈련장');
     save.train ??= {};
     for (const tid of TRAIN_ORDER) {
@@ -2182,8 +2202,10 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'g') treasure.toggle(); // 💎 보물 도감
   else if ((k === 'r' || k === 'q') && ghost) rotateGhost(k === 'q' ? 1 : -1);
   else if (k === 'q') useSkill('dash');
-  else if (k === 'r') useSkill('spin');
-  else if (k === 't') useSkill('bolt');
+  else if (k === 'r') useSkillSlot(0);
+  else if (k === 't') useSkillSlot(1);
+  else if (k === 'v') useSkillSlot(2);
+  else if (k === 'n') skills.toggle(); // ✨ 기술 고르기
   else if (k === 'enter' && ghost) placeGhost();
   else if (k === 'escape') { if (ghost || editPick) cancelGhost(); else PANELS.forEach((p) => $(p).classList.add('hidden')); }
   else if (/^[1-8]$/.test(k)) useSlot(Number(k) - 1);
@@ -2332,15 +2354,27 @@ if (isTouch) {
   $('tInteract').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); dive.touch = true; interact(); });
   $('prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sfx.unlock(); dive.touch = true; interact(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) for (const id of ['tInteract', 'prompt']) $(id).addEventListener(ev, () => { dive.touch = false; }); // 잠수: 꾹 누르면 배로
-  for (const [id, sk] of [['tDash', 'dash'], ['tSpin', 'spin'], ['tBolt', 'bolt']]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); useSkill(sk); });
+  $('tDash').addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); useSkill('dash'); });
+  SLOT_TBTN.forEach((id, i) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); useSkillSlot(i); }));
   setInterval(() => { if (hold.attack && P.area !== 'dungeon') attack(); }, 120); // 밖에서는 꾹 누르면 연속 채집 (던전에서는 모아 베기)
 }
-for (const [id, sk] of [['skDash', 'dash'], ['skSpin', 'spin'], ['skBolt', 'bolt']]) $(id).addEventListener('click', () => useSkill(sk));
+// v5.27 기술 칸: 끼운 기술 세 개가 R·T·V(폰은 오른쪽 단추 세 개)에 놓인다. 빈칸은 PC에선 흐린 ＋, 폰에선 숨긴다
+$('skDash').addEventListener('click', () => useSkill('dash'));
+SLOT_BTN.forEach((id, i) => $(id).addEventListener('click', () => { if (skills.slotSkill(i)) useSkillSlot(i); else skills.toggle(true); }));
 function updateSkillBar() {
-  for (const [sk, a, b] of [['spin', 'skSpin', 'tSpin'], ['bolt', 'skBolt', 'tBolt']]) {
-    const locked = !save.skills.includes(sk);
-    $(a).classList.toggle('locked', locked); $(b).classList.toggle('locked', locked);
+  for (let i = 0; i < SLOTS; i++) {
+    const id = skills.slotSkill(i); const S = id ? SKILLS[id] : null;
+    const a = $(SLOT_BTN[i]); const b = $(SLOT_TBTN[i]);
+    a.classList.toggle('locked', !S); b.classList.toggle('locked', !S);
+    a.firstElementChild.textContent = S ? S.icon : '＋'; a.title = S ? `${S.name} (${SLOT_KEYS[i]})` : `빈칸 (${SLOT_KEYS[i]}) · 눌러서 기술 고르기`;
+    b.textContent = S ? S.icon : '';
   }
+  queueLayout();
+}
+function useSkillSlot(i) {
+  const id = skills.slotSkill(i);
+  if (id) { useSkill(id); return; }
+  if (P.area === 'dungeon' && elapsed - (useSkillSlot.t ?? -9) > 2) { useSkillSlot.t = elapsed; toast(save.skills.length ? '빈칸이에요. 🎒 가방 → ✨ 기술에서 끼워요' : '🔒 도장·도서관·체육관에서 기술을 배워요'); }
 }
 
 $('buildBtn').addEventListener('click', () => togglePanel('buildPanel'));
@@ -3834,12 +3868,15 @@ function shovePlayer(dir, dist) {
 
 function hurt(dmg, from = null) {
   if (P.hurtCd > 0 || save.hp <= 0 || fading) return;
+  const sk = skills.onHurt(from); // 🛡️ 받아치기(막고 되받아침) · 🪨 무쇠 몸(덜 아프고 안 밀림)
+  if (sk.block) return;
+  if (sk.firm) from = null;
   if (run.train && P.area === 'dungeon' && drill.onHurt()) { // 훈련장: 체력은 그대로, 맞은 횟수만 센다
     P.hurtCd = 0.75; sfx.hurt(); shake = 0.2; floatText(above(), '💥', '#ff8a6a', 0.9);
     if (from) shovePlayer(player.position.clone().sub(from).setY(0).normalize(), 0.8);
     return;
   }
-  dmg = Math.max(1, Math.round(dmg * (1 - armorDef())));
+  dmg = Math.max(1, Math.round(dmg * (1 - armorDef()) * sk.mul));
   P.hurtCd = 0.75;
   save.hp = Math.max(0, save.hp - dmg);
   sfx.hurt(); shake = 0.3;
@@ -3853,7 +3890,7 @@ function hurt(dmg, from = null) {
     const lost = Math.floor(save.coins * 0.15);
     fadeTo(() => {
       save.coins -= lost; save.day += 1; save.clock = 0.045;
-      if (P.area === 'dungeon') { clearDungeon(); run.id = null; }
+      if (P.area === 'dungeon') { clearDungeon(); run.id = null; run.train = null; updateSkillBar(); }
       wakeAtHome();
       save.hp = Math.round(maxHp() * 0.6); save.energy = Math.max(save.energy, 40);
       newDay(true);
@@ -3867,6 +3904,7 @@ function hurt(dmg, from = null) {
 function rollDamage(mult = 1) {
   let crit = Math.random() < 0.05 + 0.01 * stat('agi') + perk('crit');
   if (P.counter > 0) { crit = true; mult *= 1.5; P.counter = 0; counterFx(false); moveEvent('counter'); } // 회피 직후 반격
+  mult *= skills.atkMul(); // 💢 기합
   return { dmg: Math.max(1, Math.round(atkPower() * mult * (0.9 + Math.random() * 0.2) * (crit ? 1.6 : 1))), crit };
 }
 function nearestMonster(range) {
@@ -4051,7 +4089,7 @@ function updateCharge(dt) {
     const u = player.userData; u.chargePose = c; unsheathe();
   } else player.userData.chargePose = 0;
 }
-// 파쿠르 중에는 기술(구르기·회오리·반딧불 탄)을 끈다. 발판에서 실수로 굴러 떨어지지 않게.
+// 파쿠르 중에는 기술(구르기와 끼운 기술 전부)을 끈다. 발판에서 실수로 굴러 떨어지지 않게.
 // 다른 발판 코스(던전 낭떠러지·섬)도 여기에 조건을 더하면 된다.
 function skillsOff() { // 파쿠르 놀이터·섬 발판·던전 낭떠러지 발판 위 (싸우는 넓은 섬 발판은 빼고), 발판에서 막 뛰어오른 동안
   if (pk.on) return true;
@@ -4064,12 +4102,14 @@ function useSkill(id) {
   const S = SKILLS[id];
   if (!canAct() || ghost) return;
   const trial = run.train && P.area === 'dungeon' && drill.allows(id); // 훈련장에서는 배우기 전에도 체험
-  if (id !== 'dash' && !save.skills.includes(id) && !trial) { toast(`🔒 ${S.icon} ${id === 'spin' ? '🥋 도장' : '📚 도서관'}에서 배워요`); return; }
+  if (id !== 'dash' && !save.skills.includes(id) && !trial) { toast(`🔒 ${S.icon} ${learnAt(id)}에서 배워요`); return; }
   if (P.cd[id] > 0) return;
+  { const why = skills.blocked(id); if (why) { if (elapsed - (useSkill.w ?? -9) > 1.5) { useSkill.w = elapsed; toast(why); } return; } }
   const en = run.train && P.area === 'dungeon' ? 0 : S.en; // 훈련장에서는 기력이 들지 않는다
   if (save.energy < en) { toast('⚡ 부족'); return; }
   P.cd[id] = S.cd * (run.train ? drill.cdMul(id) : 1); save.energy -= en;
   P.work = null;
+  if (skills.cast(id)) return; // v5.27 새 기술 12가지는 js/skills.js에
   if (id !== 'dash') unsheathe();
   if (id === 'dash') {
     // 누르고 있는 방향으로 구른다 (안 누르면 보는 방향). 처음엔 빠르고 끝에서 자연스럽게 걸음으로 이어진다
@@ -4176,6 +4216,7 @@ function clearDungeon() {
   for (const s of shots) s.parent.remove(s.mesh);
   shots.length = 0;
   tele.clear();
+  skills.clear();
   if (D) {
     for (const h of D.hazards) if (h.temp) { dungeon.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
     dungeon.remove(D.root); disposeTree(D.root);
@@ -4240,6 +4281,7 @@ function enterDungeon(id, floor = 1, opts = {}) {
   const T = DUNGEONS[id];
   run.id = id; run.floor = floor; run.kills = 0; run.autoExit = 0;
   run.train = opts.train ?? null;
+  updateSkillBar(); // 훈련장에서는 그 훈련의 기술이 칸에 잠깐 놓인다
   run.arena = id === 'arena' && !run.train ? { wave: 0, total: 3, timer: 2.2, done: false } : null;
   D = buildDungeon(dungeon, id, floor, { avoidShape: run.pitShape }); // 층마다 낭떠러지 길 모양이 바뀐다
   run.pitShape = D.pit?.shape ?? run.pitShape; run.pitCp = D.pit?.entry ?? null;
@@ -4271,6 +4313,7 @@ function leaveDungeon() {
     clearDungeon();
     drill.end();
     run.id = null; run.arena = null; run.train = null;
+    updateSkillBar();
     if (id === 'arena') teleport('city', PLACES.dojo.x, PLACES.dojo.z, PLACES.dojo.yaw);
     else { const g = GATE_SPOT[id] ?? GATE_SPOT.moss; teleport('city', g.x, g.z, g.rot); if (g.y) { player.position.y = g.y + 0.05; P.onGround = true; } }
     persist();
@@ -4469,6 +4512,21 @@ function bossPhase(m) {
   banner(`${'🔥'.repeat(u.phase - 1)} ${u.name}`, u.phase === 2 ? '분노!' : '마지막 힘!');
 }
 
+// v5.27 기술로 적을 멈춰 세운다. 보스와, 이미 큰 공격(돌진·시전)을 시작했거나 예고 중인 무거운 적은 멈추지 않고 느려지기만 한다.
+// 돌려주는 값: 정말 멈췄으면 true
+function stunMonster(m, t, slow = t) {
+  const u = m.userData;
+  if (u.hp <= 0 || u.dummy || u.falling) return false;
+  u.slowT = Math.max(u.slowT ?? 0, slow);
+  if (u.boss || u.state === 'dash' || u.state === 'cast' || u.state === 'roar') return false;
+  if (u.state === 'tele') {
+    if (!(u.kind === 'slime' || u.kind === 'bat' || u.kind === 'wisp')) return false;
+    tele.cancel(m); u.air = 0; m.scale.setScalar(u.sc);
+  }
+  u.timer = u.state === 'stun' ? Math.max(u.timer, t) : t;
+  u.state = 'stun'; u.cdT = Math.max(u.cdT, 0.6); u.aggro = true;
+  return true;
+}
 function updateMonsters(dt) {
   const px = player.position.x - DUNGEON_X; const pz = player.position.z;
   const busy = monsters.reduce((n, o) => n + (!o.userData.boss && (o.userData.state === 'tele' || o.userData.state === 'dash') ? 1 : 0), 0);
@@ -4535,6 +4593,7 @@ function updateMonsters(dt) {
         }
       }
     }
+    if (u.slowT > 0) { u.slowT -= dt; spd *= 0.45; } // v5.27 얼음 고리 등으로 느려진 동안
     let nx = m.position.x + (mvx * spd + u.kb.x) * dt; let nz = m.position.z + (mvz * spd + u.kb.z) * dt;
     u.kb.multiplyScalar(Math.max(0, 1 - dt * 8));
     [nx, nz] = pushOut(nx, nz, u.radius * 0.6, D.colliders, true);
@@ -6357,6 +6416,7 @@ function step(dt) {
   }
   updateShots(dt);
   updateFx(dt);
+  skills.update(dt, elapsed); // v5.27 새 기술 이펙트·버프
   treasure.update(dt, elapsed); // 숨은 보물 반짝임·도감 보상 꾸밈
   torch.position.set(player.position.x, player.position.y + 3, player.position.z);
   sun.target.position.copy(player.position);
@@ -6389,7 +6449,13 @@ function step(dt) {
   updateGhost(dt);
   updateHud();
   // 기술 쿨타임
-  for (const [sk, id] of [['dash', 'skDash'], ['spin', 'skSpin'], ['bolt', 'skBolt']]) $(id).lastElementChild.style.height = `${(P.cd[sk] / SKILLS[sk].cd) * 100}%`;
+  $('skDash').lastElementChild.style.height = `${(P.cd.dash / SKILLS.dash.cd) * 100}%`;
+  for (let i = 0; i < SLOTS; i++) {
+    const sk = skills.slotSkill(i); const k = sk ? Math.min(1, P.cd[sk] / SKILLS[sk].cd) : 0;
+    const pc = Math.round(k * 100);
+    if (cdShown[i] === pc) continue;
+    cdShown[i] = pc; $(SLOT_BTN[i]).lastElementChild.style.height = `${pc}%`; $(SLOT_TBTN[i]).style.setProperty('--cd', k.toFixed(2));
+  }
   document.body.classList.toggle('skills-off', skillsOff());
   mapTimer += dt;
   if (mapTimer > 0.1) { mapTimer = 0; drawMinimap(); if (panelOpen('mapPanel') && Math.floor(elapsed * 2) % 2 === 0) drawBigMap(); }
@@ -6483,6 +6549,29 @@ const treasure = createTreasure({
   isNight: () => isNightNow(), diving: () => dive.on, colliders: () => colliders.city,
 });
 PANELS.push('treasurePanel');
+// 기술 14가지와 ✨ 기술 창 (js/skills.js). 새 기술의 동작·이펙트, 끼운 세 칸 관리
+skills = createSkills({
+  scene, player, P, save, sfx, isTouch, monsters, DUNGEON_X, PANELS, STATS,
+  toast, persist, togglePanel, canAct, burst, floatText, sparkFx, slashFx,
+  damageMonster, rollDamage, strike, landHit, nearestMonster, toLocal, faceTarget, unsheathe, afterImage, maxHp, stat,
+  stun: stunMonster,
+  now: () => elapsed,
+  kick: (sh, stop = 0, fov = 0) => { shake = Math.max(shake, sh); hitStop = Math.max(hitStop, stop); fovKick = Math.max(fovKick, fov); },
+  heal: (n) => { save.hp = Math.min(maxHp(), save.hp + n); },
+  swordColor: () => SWORD_FX[save.tools.sword],
+  inDungeon: () => P.area === 'dungeon' && Boolean(D),
+  training: () => Boolean(run.train),
+  trialSkill: () => (run.train && P.area === 'dungeon' ? TRAINS[run.train].skill ?? null : null),
+  wallAt: (x, z) => Boolean(D) && D.colliders.some((c) => !c.ref && c.h > 2.4 && (c.hw !== undefined ? Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd : Math.hypot(x - c.x, z - c.z) < c.r)),
+  pitAt: (x, z) => Boolean(D?.pit) && D.pit.inPit(x, z) && !D.pit.onIsland(x, z),
+  onLoadout: () => updateSkillBar(),
+  guide: (place, msg) => { // 아직 못 배운 기술을 누르면 배우는 곳까지 길 안내
+    toast(msg);
+    if (P.area !== 'city') return;
+    const it = finderList().find((i) => i.name === PLACES[place].name);
+    if (it) { togglePanel('skillPanel', false); setPin(it); }
+  },
+});
 save.buildings.forEach(addBuildingMesh);
 applyQuality();
 dressPlayer();
@@ -6749,5 +6838,6 @@ window.__game = {
 };
 window.__game.eggs = eggs;
 window.__game.pets = pets;
+window.__game.skills = skills;
 loop();
 setTimeout(() => preloadMonsters(), 2500); // 던전에 가기 전에 몬스터 모델을 미리 받아 둔다

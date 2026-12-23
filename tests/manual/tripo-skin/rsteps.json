@@ -1,0 +1,6 @@
+[
+ ["r1-plaza", "G.setHour(12.6); G.sim(3); const rs = (G.residents.list || G.residents.all || []).filter(r => r.mesh.visible && r.state !== 'inside'); window.__rs = rs; const r = rs[0]; G.teleport('city', r.x + 3, r.z + 4); G.sim(0.5); view(0.4, 9, 3);"],
+ ["r2-close", "const r = window.__rs[0]; G.player.position.set(r.x + 1.6, G.player.position.y, r.z + 1.6); G.sim(0.3); view(0.2, 6, 2.4);"],
+ ["r3-other", "const r = window.__rs[Math.min(5, window.__rs.length - 1)]; G.teleport('city', r.x + 2, r.z + 3); G.sim(0.6); view(0.5, 8, 3);"],
+ ["r4-night", "G.setHour(19); G.sim(2); const rs = (G.residents.list || []).filter(r => r.mesh.visible && r.state !== 'inside'); const r = rs[2] || rs[0]; G.teleport('city', r.x + 2, r.z + 3); G.sim(0.5); view(0.6, 8, 3);"]
+]

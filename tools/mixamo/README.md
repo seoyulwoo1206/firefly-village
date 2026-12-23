@@ -35,7 +35,7 @@ cp <저장소>/tools/mixamo/bake.mjs .
 node bake.mjs <FBX 폴더> <저장소>/assets/chars/hero.glb <저장소>/assets/anims/motions.bin
 ```
 
-동작을 바꾸면 `js/motion.js`의 `MOTION_URL`에 붙은 `?v=` 숫자를 올린다(브라우저가 옛 파일을 쓰지 않게).
+동작 파일을 바꿔도 `?v=` 숫자를 손으로 올릴 필요는 없다. 배포할 때 `tools/build.mjs`가 파일 내용으로 지문을 붙여서 브라우저가 새 파일을 받는다.
 
 ## 게임에서
 

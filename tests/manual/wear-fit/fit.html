@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#789">
+<canvas id="c"></canvas>
+<script type="module">
+// 머리·몸통 기준 좌표의 눈금과 함께 가까이서 본다: ?on=head|torso&view=front|side|back|top&wear={"hat":{"kind":"cap"}}
+const q = new URLSearchParams(location.search);
+const V = q.get('v') || '5.25';
+const THREE = await import('./game/vendor/three.mjs');
+const { makeHumanoid, animateHumanoid, applyWear, drawSword } = await import('./game/js/models.js?v=' + V);
+const { skinHumanoid } = await import('./game/js/skin.js?v=' + V);
+const views = (q.get('view') || 'front,side,back').split(','); const S = +(q.get('s') || 700);
+const cv = document.getElementById('c'); cv.width = S * views.length; cv.height = S;
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); renderer.autoClear = false;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#b9d2ea');
+scene.add(new THREE.HemisphereLight('#ffffff', '#99a', 1.9));
+const sun = new THREE.DirectionalLight('#fff', 1.6); sun.position.set(4, 8, 8); scene.add(sun);
+const g = makeHumanoid(); scene.add(g); const u = g.userData;
+const w = JSON.parse(q.get('wear') || '{}');
+applyWear(g, { shirt: q.get('shirt') || '#4f8fd6', pants: q.get('pants') || '#3b3f58', hat: q.get('nohat') ? null : '#d9a74a', scarf: '#e0574f', band: '#8a4b2e' }, w);
+if (q.get('skin')) await skinHumanoid(g, q.get('skin'));
+if (q.get('drawn')) drawSword(g, true);
+await new Promise((r) => setTimeout(r, 1200));
+if (q.get('nomotion')) u.skin.motion.on = false;
+const sp = q.get('pose') === 'walk' ? 2.5 : q.get('pose') === 'run' ? 9 : 0;
+for (let k = 0; k < +(q.get('t') || 1.5) * 60; k++) animateHumanoid(g, sp, 1 / 60);
+await new Promise((r) => setTimeout(r, 250)); animateHumanoid(g, sp, 1 / 60);
+scene.updateMatrixWorld(true);
+const on = q.get('on') || 'head'; const ref = on === 'head' ? u.head : u.torso;
+const R = +(q.get('r') || (on === 'head' ? 0.55 : 0.75)); const cyc = +(q.get('cy') || (on === 'head' ? 0 : 0.35));
+// 눈금: 기준 좌표로 0.1마다
+const grid = new THREE.Group(); grid.matrixAutoUpdate = false;
+const lm = (c, o) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false });
+const mk = (axisA, axisB, fixed, fv) => { const pts0 = []; const pts1 = []; for (let i = -10; i <= 12; i++) { const t = i / 10; for (const [a, b] of [[axisA, axisB], [axisB, axisA]]) { const p1 = new THREE.Vector3(); const p2 = new THREE.Vector3(); p1[a] = t; p1[b] = -1.2; p2[a] = t; p2[b] = 1.4; p1[fixed] = fv; p2[fixed] = fv; (i === 0 ? pts0 : pts1).push(p1, p2); } } const G = new THREE.Group(); G.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts1), lm('#ffffff', 0.35))); G.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts0), lm('#ff2244', 0.9))); G.renderOrder = 99; return G; };
+const grids = { front: mk('x', 'y', 'z', 0), back: mk('x', 'y', 'z', 0), side: mk('z', 'y', 'x', 0), top: mk('x', 'z', 'y', 0) };
+scene.add(grid);
+const cam = new THREE.OrthographicCamera(-R, R, R, -R, -30, 30); cam.matrixAutoUpdate = false;
+const local = new THREE.Matrix4();
+views.forEach((view, i) => {
+  grid.clear(); if (!q.get('nogrid')) grid.add(grids[view]); grid.matrix.copy(ref.matrixWorld); grid.matrixWorld.copy(ref.matrixWorld); grid.children.forEach((c) => c.updateMatrixWorld(true));
+  const eye = view === 'front' ? [0, cyc, 5] : view === 'back' ? [0, cyc, -5] : view === 'side' ? [5, cyc, 0] : [0, 5, 0];
+  const m = new THREE.Matrix4().lookAt(new THREE.Vector3(...eye), new THREE.Vector3(0, view === 'top' ? 0 : cyc, 0), view === 'top' ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0)); m.setPosition(...eye);
+  // 기준 좌표의 크기는 빼고 방향·자리만 쓴다 (눈금 간격은 기준 좌표 단위)
+  cam.matrixWorld.multiplyMatrices(ref.matrixWorld, m); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  const sc = new THREE.Vector3().setFromMatrixScale(ref.matrixWorld).x; cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.updateProjectionMatrix();
+  renderer.setViewport(i * S, 0, S, S); renderer.setScissor(i * S, 0, S, S); renderer.setScissorTest(true); renderer.clear(); renderer.render(scene, cam);
+});
+window.g = g; window.done = true;
+</script>

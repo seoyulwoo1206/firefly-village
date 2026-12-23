@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#789">
+<canvas id="c" width="1800" height="520"></canvas>
+<script type="module">
+import * as THREE from './game/vendor/three.mjs';
+import { makeHumanoid, animateHumanoid, applyWear, drawSword } from './game/js/models.js';
+import { skinHumanoid } from './game/js/skin.js';
+const q = new URLSearchParams(location.search);
+const W = 1800, Hh = 520;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#8fa3b8');
+scene.add(new THREE.HemisphereLight('#ffffff', '#667788', 1.6));
+const sun = new THREE.DirectionalLight('#fff', 2.2); sun.position.set(4, 8, 6); sun.castShadow = true; sun.shadow.camera.left = -18; sun.shadow.camera.right = 18; sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -4; scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 30), new THREE.MeshStandardMaterial({ color: '#9bb08a' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(30, W / Hh, 0.1, 200);
+const DT = 1 / 60; Math.random = () => 0.37;
+// 시나리오: (g, t) 까지 처음부터 돌린다. 각 함수는 한 프레임을 돌린다
+const G = 38;
+const SC = {
+  idle: { times: [0.1, 1, 2, 3, 4, 5, 6, 7], step: (g, t) => animateHumanoid(g, 0, DT) },
+  start: { times: [0.02, 0.08, 0.15, 0.25, 0.4, 0.6, 0.8, 1.0], step: (g, t) => animateHumanoid(g, 7.6, DT) },
+  walk: { times: [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7], step: (g, t) => animateHumanoid(g, +(q.get('v') || 2.6), DT) },
+  jog: { times: [1.0, 1.07, 1.14, 1.21, 1.28, 1.35, 1.42, 1.49], step: (g, t) => animateHumanoid(g, 7.6, DT) },
+  run: { times: [1.0, 1.06, 1.12, 1.18, 1.24, 1.3, 1.36, 1.42], step: (g, t) => animateHumanoid(g, 11.2, DT) },
+  stop: { times: [1.0, 1.05, 1.1, 1.2, 1.3, 1.4, 1.6, 2.0], step: (g, t) => animateHumanoid(g, t < 1 ? 7.6 : 0, DT) },
+  jump: { times: [0.5, 0.55, 0.65, 0.8, 0.95, 1.1, 1.17, 1.25, 1.4, 1.7], step: (g, t) => {
+    const u = g.userData; const tj = t - 0.5; const sp = +(q.get('v') || 0);
+    if (tj < 0) { animateHumanoid(g, sp, DT); return; }
+    const vy = 12 - G * tj; const y = 12 * tj - 0.5 * G * tj * tj;
+    if (y > 0) { g.position.y = y; animateHumanoid(g, sp, DT, true, { vy }); }
+    else { if (g.position.y > 0) { g.position.y = 0; u.land = 1; } animateHumanoid(g, sp, DT, false, { vy: 0 }); }
+  } },
+  roll: { times: [0.5, 0.54, 0.58, 0.62, 0.66, 0.7, 0.74, 0.78, 0.84, 0.95], step: (g, t) => {
+    const T = +(q.get('T') || 0.28); const r = (t - 0.5) / T;
+    animateHumanoid(g, 7.6, DT, false, { roll: r >= 0 && r < 1 ? r : null });
+  } },
+  swing: { times: [0.5, 0.52, 0.55, 0.58, 0.62, 0.67, 0.75, 0.85, 1.0, 1.2], step: (g, t) => {
+    const u = g.userData; if (!u.drawn) drawSword(g, true);
+    if (Math.abs(t - 0.5) < DT / 2) { u.swing = 1; u.swingKind = +(q.get('k') || 1); u.swingSpd = +(q.get('spd') || 4); }
+    animateHumanoid(g, +(q.get('v') || 0), DT);
+  } },
+  combo: { times: [0.5, 0.55, 0.6, 0.7, 0.8, 0.85, 0.9, 1.0, 1.1, 1.15, 1.2, 1.3], step: (g, t) => {
+    const u = g.userData; if (!u.drawn) drawSword(g, true);
+    [[0.5, 1], [0.8, 2], [1.1, 3]].forEach(([at, k]) => { if (Math.abs(t - at) < DT / 2) { u.swing = 1; u.swingKind = k; u.swingSpd = 4; } });
+    animateHumanoid(g, 0, DT);
+  } },
+  clip: { times: [0], step: () => {} },
+  busy: { times: [0.5, 0.6, 0.7, 0.9, 1.5, 1.6, 1.7, 1.9], step: (g, t) => { animateHumanoid(g, 0, DT); const u = g.userData; if (t > 0.5 && t < 1.5) { u.armR.rotation.x = -1.3; u.armL.rotation.x = -1.2; } }, real: true },
+};
+const sc = SC[q.get('sc') || 'jog']; const times = q.get('sc') === 'clip' ? Array.from({ length: +(q.get('n') || 12) }, () => 0) : q.get('times') ? q.get('times').split(',').map(Number) : sc.times;
+const view = q.get('view') || 'front'; const gap = +(q.get('gap') || 3.4);
+const gs = []; const pend = [];
+times.forEach((T, i) => {
+  const g = makeHumanoid(); const off = (i - (times.length - 1) / 2) * gap;
+  if (view === 'side') { g.position.set(off, 0, 0); g.rotation.y = Math.PI / 2; } else if (view === 'back') { g.position.set(off, 0, 0); g.rotation.y = Math.PI; } else if (view === 'q') { g.position.set(off, 0, 0); g.rotation.y = 0.7; } else g.position.set(off, 0, 0);
+  scene.add(g); pend.push(skinHumanoid(g, q.get('skin') || 'hero', JSON.parse(q.get('o') || '{}'))); gs.push([g, T]);
+});
+const D = +(q.get('d') || (times.length * gap * 0.62)); cam.position.set(0, +(q.get('cy') || 2.4), D); cam.lookAt(0, 1.5, 0);
+await Promise.all(pend);
+const realSleep = sc.real ? (ms) => new Promise((r) => setTimeout(r, ms)) : null;
+for (const [g, T] of gs) {
+  applyWear(g, { shirt: '#4f8fd6', pants: '#3b3f58', hat: q.get('hat') === '0' ? null : '#d9a74a', scarf: '#e0574f', band: '#8a4b2e' }, {});
+  for (let t = 0; t < T; t += DT) { sc.step(g, t); if (realSleep) { renderer.render(scene, cam); await realSleep(16); } }
+}
+if (q.get('sc') === 'clip') { const name = q.get('c'); const n = +(q.get('n') || 12); const c = gs[0][0].userData.skin.motion.set.clips[name]; console.log('clip', name, c.dur, c.n);
+  gs.forEach(([g], i) => { const t0 = +(q.get('t0') || 0); const t1 = q.get('t1') ? +q.get('t1') : c.dur; g.userData.skin.motion.preview = { clip: name, t: t0 + (t1 - t0) * i / (gs.length - 1) }; animateHumanoid(g, 0, DT); }); }
+renderer.render(scene, cam);
+window.done = true; window.gs = gs;
+</script>

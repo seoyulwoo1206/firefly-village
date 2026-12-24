@@ -1198,3 +1198,27 @@ body.ph-land .finder { flex: 1 1 0; width: auto; }
 body.ph .lane.tiny .banner small { display: none; }
 body.ph .lane.tiny:has(.banner:not(.hidden)) .toasts { display: none; }
 body.ph-land.bag-open #dunHud { visibility: hidden; }
+/* 가로 폰: 위쪽 줄(상태 창·미션 줄·☰)을 같은 높이에 맞추고 6px을 번다 */
+body.ph-land .hud, body.ph-land .top-right { top: 6px; }
+body.ph-land .chips.row { justify-content: flex-start; }
+body.ph-land .chips.row > * { max-width: min(200px, 100%); }
+/* 알림 줄: 가장 새 알림이 맨 위(조작 안내는 그 위). 높이는 js가 막아 두고, 넘치면 오래된 것부터 잘린다 */
+body.ph .lane { overflow-y: clip; }
+body.ph .lane .toasts { flex-direction: column-reverse; }
+body.ph .lane .toasts .toast.coach { order: 1; }
+/* 가로 폰에서 큰 창이 떴을 때: 아래 알림은 한 줄로만 (창이 그만큼 더 길어진다) */
+body.ph-land .side-panel:not(.bag-panel) { top: 4px; max-height: calc(var(--vh) - 40px); }
+body.ph-land #ferryPanel { max-height: calc(var(--vh) - 40px); }
+body.ph-land.modal-open .lane { bottom: 4px !important; }
+body.ph-land.modal-open .lane :is(.toast, .banner) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding-top: 3px; padding-bottom: 3px; }
+body.ph-land .map-main canvas { width: calc(var(--vh) - 104px); }
+body.ph-land .finder-list { max-height: calc(var(--vh) - 144px); }
+/* 가로 폰 대화창: 선택 단추를 한 줄에, 여백을 줄여 아래 단추 줄까지 보이게 */
+body.ph-land .dialog { padding: 6px 10px; gap: 8px; }
+body.ph-land .d-line { margin: 2px 0 5px; }
+body.ph-land .d-quest { margin-bottom: 5px; }
+body.ph-land .d-choices { gap: 5px; margin-bottom: 5px; }
+body.ph-land .dialog .d-choices button { flex: 1 1 auto; font-size: .86rem; padding: 6px 8px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+body.ph .train-hud { min-width: 0; padding: 5px 10px; }
+/* 폰 가방은 물건 목록과 메뉴만 (장비 요약은 성장 창에 있다. 그 자리만큼 물건이 더 보인다) */
+body.ph .bag-panel .tool-info { display: none; }

@@ -22,6 +22,7 @@ node --test --test-reporter=spec tests/smoke/03-dungeon.test.js   # 하나만
 | `05-battle` | 대난투 봇전: 방 만들기 → 뛰어내리기 → 봇을 잡아 1등, 봇끼리 두어도 경기가 끝나는지 |
 | `06-version` | 코드에 손으로 적은 `?v=`가 없는지, 같은 모듈을 두 번 받지 않는지, 배포용 폴더에서 모든 파일이 맞는 지문으로 나가는지 |
 | `07-first-start` | 처음 온 사람: 첫 화면 "바로 시작"(로그인은 작은 단추), 조작 안내를 하나씩, 주민 등록 → 이끼 동굴 → 슬라임 3마리, 가입 권유 한 번. 이미 로그인한 사람·로그인 없이 하던 사람·로그아웃한 기기의 기록이 그대로인지 |
+| `08-phone-layout` | 폰 화면(가로 725x280, 세로 360x672): 상태 창·미션·지도·알림·조작 단추·가방·대화창·가게 창·보스 체력이 서로 겹치거나 화면 밖으로 나가지 않는지 |
 
 - `tests/lib/game.js`의 `openGame()`·`openBattle()`이 서버와 크롬을 띄운다. 게임 안은 `window.__game`·`window.__battle` 훅으로 움직인다.
 - 화면 그리기 루프를 멈추고 `sim(초)`로만 시간을 돌려서 빠르고 결과가 늘 같다. 단, 화면 전환(`fadeTo`)과 대난투의 칼 닿는 순간·승자 확인은
@@ -43,7 +44,7 @@ node --test --test-reporter=spec tests/smoke/03-dungeon.test.js   # 하나만
 |---|---|
 | `battle` | 대난투 레벨·능력·몬스터·막기, 두 탭 동기화, 폰 화면, 조작 |
 | `skills` | 기술 14가지 (피해·이펙트·기술 창) |
-| `overlap-audit` | 화면 크기별 HUD 겹침 검사 |
+| `overlap-audit` | 화면 크기별 HUD 겹침 검사 (`audit.js`), USB로 꽂은 진짜 폰에서 같은 장면 돌리기 (`phone.mjs`) |
 | `mixamo` · `tripo-skin` · `wear-fit` | 캐릭터 동작·모델·꾸미기 맞춤을 사진으로 확인 |
 | `lock` | 시험 기간 잠금(lock.js) 지킴이 |
 | `shared-claude` | 모두의 Claude 중계 서버(worker/) |

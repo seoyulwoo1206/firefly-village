@@ -227,15 +227,17 @@ export function createScreen(G) {
     // --- 왼쪽 줄: 상태 창 → (세로) 던전 표시 → 훈련 목표 → 알림 칩
     let ly = hudR.bottom + 6;
     if (!talking) {
+      // 세로: 옆에 지도·미션 창이 내려와 있으면 그 왼쪽까지만 (글이 길면 줄을 바꾼다)
+      const fit = (e) => {
+        const r0 = e.getBoundingClientRect(); let lim = vw - 8;
+        for (const o of [mapE, q]) { if (!shown(o)) continue; const r = o.getBoundingClientRect(); if (r.top < r0.bottom + 30 && r.bottom > r0.top) lim = Math.min(lim, r.left - 6); }
+        e.style.maxWidth = px(Math.max(120, lim - r0.left));
+      };
       if (!land && shown(dh)) { dh.style.top = px(ly); dh.style.left = px(hudR.left); ly = dh.getBoundingClientRect().bottom + 6; }
-      if (!land && shown(th)) { th.style.top = px(ly); th.style.left = px(hudR.left); ly = th.getBoundingClientRect().bottom + 6; }
+      if (!land && shown(th)) { th.style.top = px(ly); th.style.left = px(hudR.left); fit(th); ly = th.getBoundingClientRect().bottom + 6; }
       chips.style.top = px(ly); chips.style.left = px(hudR.left);
-      let cr = chips.getBoundingClientRect();
-      if (!land && cr.height > 2) { // 세로: 옆에 지도·미션 창이 내려와 있으면 그 왼쪽까지만 (글이 길면 줄을 바꾼다)
-        let lim = vw - 8;
-        for (const e of [mapE, q]) { if (!shown(e)) continue; const r = e.getBoundingClientRect(); if (r.top < cr.bottom + 30 && r.bottom > cr.top) lim = Math.min(lim, r.left - 6); }
-        chips.style.maxWidth = px(Math.max(120, lim - cr.left)); cr = chips.getBoundingClientRect();
-      }
+      if (!land && chips.getBoundingClientRect().height > 2) fit(chips);
+      const cr = chips.getBoundingClientRect();
       if (cr.height > 2) ly = cr.bottom + 6;
     }
     const leftBottom = ly - 6;
@@ -295,7 +297,7 @@ export function createScreen(G) {
     if (talking) {
       // 대화 중: 알림은 가장 새 것 하나만 작게. 대화창은 알림(세로는 상태 창도) 아래까지만 커지고, 넘치면 안에서 스크롤
       lane.classList.add('tight');
-      const lb = laneBox(); const top = Math.max(land ? 40 : hudR.bottom, lb.height > 2 ? lb.bottom : 0);
+      const lb = laneBox(); const top = Math.max(land ? 34 : hudR.bottom, lb.height > 2 ? lb.bottom : 0);
       dlg.style.maxHeight = px(vh - 8 - top - 8);
     } else if (land && bagOpen) {
       // 가로 + 가방: 알림은 조이스틱과 가방 사이 아래쪽에 하나만
@@ -309,6 +311,10 @@ export function createScreen(G) {
       else if (hits(inv)) lane.style.left = px(inv.getBoundingClientRect().right + 8);
       if (hits(inv) || hits(tb) || hits(joyE)) lane.classList.add('tight');
       if (hits(inv) || hits(tb) || hits(joyE)) lane.classList.add('tiny'); // 그래도 닿으면 큰 알림은 제목만
+      // 그 뒤에 알림이 더 길어져도 아래 단추를 덮지 못하게 높이를 막아 둔다 (넘치면 오래된 알림부터 잘린다)
+      const lb = laneBox(); let cap = vh - 6 - lb.top;
+      for (const e of [inv, tb, joyE]) { if (!shown(e)) continue; const r = e.getBoundingClientRect(); if (lb.left < r.right && lb.right > r.left && r.bottom > lb.top) cap = Math.min(cap, r.top - 6 - lb.top); }
+      lane.style.maxHeight = px(Math.max(30, cap));
     }
     // --- 가방: 가로는 오른쪽 서랍(위에서 잡음), 세로는 알림 두 줄 자리 아래 오른쪽 구석(조이스틱은 안 가린다)
     if (bagOpen && !land) {

@@ -1,4 +1,4 @@
-// 여러 도형을 재질별로 한 덩어리로 합쳐서 그리는 횟수를 줄인다 (도시 전체, 나무, 주민 몸통 등).
+// 여러 도형을 재질별로 한 덩어리로 합쳐서 그리는 횟수를 줄인다 (마을 전체, 나무, 주민 몸통 등).
 import * as THREE from '../vendor/three.mjs';
 
 const _m = new THREE.Matrix4();
@@ -92,7 +92,7 @@ export function compact(group) {
   return group;
 }
 
-// 움직이지 않는 큰 묶음(도시)을 구역×재질별로 합친다. 간판·불빛처럼 keep 표시된 것은 그대로 옮긴다.
+// 움직이지 않는 큰 묶음(마을)을 구역×재질별로 합친다. 간판·불빛처럼 keep 표시된 것은 그대로 옮긴다.
 export function mergeStatic(root, cell = 70) {
   root.updateMatrixWorld(true);
   const out = new THREE.Group();

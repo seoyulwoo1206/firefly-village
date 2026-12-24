@@ -154,7 +154,7 @@ export function createStarDome(scene) {
   scene.add(points);
   return {
     points,
-    // show: 바깥(도시·섬)에 있을 때만 / night 0~1 / hour 게임 시각 / px 화면 배율
+    // show: 바깥(마을·섬)에 있을 때만 / night 0~1 / hour 게임 시각 / px 화면 배율
     update(dt, show, night, center, hour, px = 1) {
       points.visible = show && night > 0.01;
       if (!points.visible) return;

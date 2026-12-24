@@ -52,7 +52,7 @@ test('옛 저장 읽기', async (t) => {
     } finally { await g.close(); }
   });
 
-  await t.test('마을 시절(v2) 저장은 도시 저장으로 옮겨진다', async () => {
+  await t.test('작은 마을 시절(v2) 저장은 지금 저장으로 옮겨진다', async () => {
     const g = await openGame({ storage: { fv3d_save_v2: JSON.stringify({ v: 2, day: 9, coins: 100, level: 6, inventory: { 나무: 4 }, tools: { axe: 3, sword: 1 }, buildings: [], npcs: {} }) } });
     try {
       const s = await g.page.evaluate(() => { const s = window.__game.save; return { v: s.v, day: s.day, coins: s.coins, level: s.level, wood: s.inventory['나무'], axe: s.tools.axe }; });

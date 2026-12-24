@@ -781,7 +781,7 @@ export function createPets(A) {
       body.appendChild(r);
       if (s.list.length) body.appendChild(el('p', 'hint', '쉼터에 가면 새 친구를 입양하고 🦴 펫 간식을 살 수 있어요.'));
     }
-    if (!save.eggs?.cat?.adopted && s.list.length) body.appendChild(el('p', 'hint', '도시 어딘가에는 사람을 가리는 길고양이도 산대요…'));
+    if (!save.eggs?.cat?.adopted && s.list.length) body.appendChild(el('p', 'hint', '마을 어딘가에는 사람을 가리는 길고양이도 산대요…'));
   }
 
   // 가방 메뉴에 🐾 펫 단추

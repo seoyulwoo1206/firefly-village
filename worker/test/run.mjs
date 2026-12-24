@@ -39,7 +39,7 @@ export async function startWorker(vars = {}, { dir = mkdtempSync(join(tmpdir(), 
   return { dir, stop, log: () => out };
 }
 
-const sys = '"반딧불 시"는 바다 위 작은 섬에 있는 도시다.';
+const sys = '"반딧불 마을"은 바다 위 작은 섬에 있는 마을이다.';
 const schema = { type: 'object', properties: { line: { type: 'string' } }, required: ['line'], additionalProperties: false };
 export const good = (extra = {}) => ({ model: 'claude-opus-5-5', max_tokens: 100000, system: [{ type: 'text', text: sys }], output_config: { effort: 'max', format: { type: 'json_schema', schema } }, messages: [{ role: 'user', content: '안녕' }], ...extra });
 let seq = 0;

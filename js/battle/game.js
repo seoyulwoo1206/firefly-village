@@ -19,7 +19,7 @@ let isTouch = window.matchMedia('(pointer: coarse)').matches || (navigator.maxTo
 if (isTouch) document.body.classList.add('is-touch');
 const params = new URLSearchParams(location.search);
 
-// ================= 내 정보 (이름, 반딧불 시에서 입은 옷) =================
+// ================= 내 정보 (이름, 반딧불 마을에서 입은 옷) =================
 function myLook() {
   try {
     const s = JSON.parse(store.get('fv3d_save_v3') ?? 'null');

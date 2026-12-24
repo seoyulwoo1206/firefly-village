@@ -17,7 +17,7 @@ export const store = {
 
 const newStats = () => Object.fromEntries(Object.keys(STATS).map((k) => [k, { lv: 1, xp: 0 }]));
 export function freshSave() {
-  // clock 0.126 = 아침 9시: 첫 미션인 시청(9시에 연다)이 처음부터 열려 있게 (v5.31까지는 8시에 시작해서 30초쯤 기다려야 했다)
+  // clock 0.126 = 아침 9시: 첫 미션인 마을 회관(9시에 연다)이 처음부터 열려 있게 (v5.31까지는 8시에 시작해서 30초쯤 기다려야 했다)
   return {
     v: 3, name: '', day: 1, clock: 0.126, hp: 100, energy: 100, coins: 30, xp: 0, level: 1,
     inventory: { 나무: 2, 도토리빵: 1 },
@@ -33,7 +33,7 @@ export function freshSave() {
     npcs: Object.fromEntries(RESIDENTS.map((n) => [n.id, { friendship: 0, history: [], quest: null }])),
   };
 }
-// 예전(마을 시절) 저장을 도시 저장으로 옮긴다. 지도가 바뀌어서 지어 둔 건물은 재료로 돌려준다.
+// 예전(v2, 작은 마을 시절) 저장을 지금 저장으로 옮긴다. 지도가 바뀌어서 지어 둔 건물은 재료로 돌려준다.
 export function migrateV2(o) {
   const s = freshSave();
   s.day = o.day ?? 1; s.coins = (o.coins ?? 0) + 20; s.level = Math.max(1, Math.min(o.level ?? 1, 30));

@@ -54,7 +54,7 @@ if (process.env.DRAIN) {
   const n = await page.evaluate(async (SH) => {
     const dev = localStorage.getItem('fv_device'); let n = 0;
     for (let i = 0; i < 40; i++) {
-      const r = await fetch(`${SH}/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fv-device': dev, 'x-fv-kind': 'npc' }, body: JSON.stringify({ system: '반딧불 시', output_config: { format: { type: 'json_schema', schema: { type: 'object' } } }, messages: [{ role: 'user', content: 'x' }] }) });
+      const r = await fetch(`${SH}/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fv-device': dev, 'x-fv-kind': 'npc' }, body: JSON.stringify({ system: '반딧불 마을', output_config: { format: { type: 'json_schema', schema: { type: 'object' } } }, messages: [{ role: 'user', content: 'x' }] }) });
       if (r.status === 429) break; n++;
     }
     return n;

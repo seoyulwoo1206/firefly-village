@@ -64,7 +64,7 @@ test('처음 온 사람: 바로 시작해서 첫 전투까지', async (t) => {
     assert.ok(moved > 1, 'W를 누르면 바로 걸어야 해요');
   });
 
-  await t.test('새 게임은 아침 9시라 첫 미션인 시청이 열려 있다', async () => {
+  await t.test('새 게임은 아침 9시라 첫 미션인 마을 회관이 열려 있다', async () => {
     const h = await G(() => 6 + window.__game.save.clock * 24);
     assert.ok(h >= 9 && h < 9.5, `시작 시각이 ${h.toFixed(2)}시예요`);
   });
@@ -75,12 +75,12 @@ test('처음 온 사람: 바로 시작해서 첫 전투까지', async (t) => {
     await G(() => { const g2 = window.__game; g2.keys.add('w'); g2.sim(0.8); g2.keys.delete('w'); g2.sim(3); });
     assert.match(await coachText(page), /E.*말 걸기/);
     assert.deepEqual(await G(() => window.__game.save.tips), ['move']);
-    // 시청 문 앞에서 E
+    // 마을 회관 문 앞에서 E
     await G(() => { const g2 = window.__game; const p = g2.PLACES.cityhall; g2.closeDialog(); g2.teleport('city', p.x, p.z + 1.2, Math.PI); g2.sim(0.3); });
     await page.keyboard.press('e');
     assert.deepEqual(await G(() => window.__game.save.tips), ['move', 'talk']);
     await G(() => { window.__game.closeDialog(); window.__game.togglePanel('placePanel', false); window.__game.sim(4); });
-    assert.equal(await coachText(page), '', '도시에서는 이동과 말 걸기만 알려 줘요');
+    assert.equal(await coachText(page), '', '마을에서는 이동과 말 걸기만 알려 줘요');
   });
 
   await t.test('첫 미션 줄은 주민 등록 → 이끼 동굴 → 슬라임 3마리', async () => {
@@ -210,7 +210,7 @@ test('전부터 하던 사람의 기록', async (t) => {
       const { page } = g; await ready(page);
       assert.equal((await ui(page)).open, false, '하던 사람에게는 첫 화면을 띄우지 않아요');
       assert.equal(await fp(page), fpOf(sv));
-      assert.deepEqual(await page.evaluate(() => window.__game.save.tips), ['move', 'talk'], '도시 조작은 아는 것으로, 전투 안내는 첫 던전에서');
+      assert.deepEqual(await page.evaluate(() => window.__game.save.tips), ['move', 'talk'], '마을 조작은 아는 것으로, 전투 안내는 첫 던전에서');
       assert.equal(await page.evaluate(() => window.__game.mainOpen()[0]?.id), 'cave', '다음 미션은 이끼 동굴');
       await page.evaluate(() => { window.__game.save.played = 1190; window.__game.sim(2); });
       assert.equal((await ui(page)).open, false, '20분 전에는 권유하지 않아요');

@@ -112,7 +112,7 @@
   function show() {
     if (document.getElementById('examLock')) return;
     if (!document.body) return; // 본문이 아직 없으면 DOMContentLoaded 때 다시 불려요
-    document.title = '운영 중단 안내 · 반딧불 시';
+    document.title = '운영 중단 안내 · 반딧불 마을';
 
     var wrap = el('div');
     wrap.id = 'examLock';
@@ -129,9 +129,9 @@
     var paper = el('div', 'el-paper');
     paper.appendChild(el('span', 'el-tag', '📢 공고'));
     paper.appendChild(el('h1', '', '시험 기간 운영 중단 안내'));
-    paper.appendChild(el('p', 'el-sub', '반딧불 시 · 별똥섬 대난투'));
+    paper.appendChild(el('p', 'el-sub', '반딧불 마을 · 별똥섬 대난투'));
     paper.appendChild(el('p', 'el-body',
-      '안녕하세요, 반딧불 시 주민 여러분. 운영자의 시험 기간 동안 반딧불 시와 별똥섬 대난투의 운영을 잠시 중단합니다. ' +
+      '안녕하세요, 반딧불 마을 주민 여러분. 운영자의 시험 기간 동안 반딧불 마을과 별똥섬 대난투의 운영을 잠시 중단합니다. ' +
       '이 기간에는 누구도 접속할 수 없으며, 아래 시각이 되면 자동으로 다시 열립니다.'));
 
     var dl = el('dl');
@@ -144,7 +144,7 @@
       return dd;
     }
     var period = row('중단 기간', openText() + '까지 (한국 시간)');
-    row('중단 대상', '반딧불 시 전체, 별똥섬 대난투(온라인 대전)');
+    row('중단 대상', '반딧불 마을 전체, 별똥섬 대난투(온라인 대전)');
     row('저장 기록', '그대로 남아 있으며, 다시 열리면 이어서 할 수 있습니다.');
     paper.appendChild(dl);
 
@@ -157,7 +157,7 @@
     var sign = el('p', 'el-sign');
     sign.appendChild(document.createTextNode(NOTICE_DATE));
     sign.appendChild(el('br'));
-    sign.appendChild(el('b', '', '반딧불 시 운영자'));
+    sign.appendChild(el('b', '', '반딧불 마을 운영자'));
     paper.appendChild(sign);
     wrap.appendChild(paper);
     document.body.appendChild(wrap);

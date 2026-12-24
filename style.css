@@ -295,7 +295,7 @@ body.is-touch #runBtn, body.is-touch #camBtn { display: none; }
 .account { font-size: .8rem; font-weight: 800; background: #fff; color: #1f1f1f; border: 2px solid #4285f4; }
 .account.in { background: #e8f0fe; }
 
-/* ===== v3: 도시 RPG ===== */
+/* ===== v3: 마을 RPG ===== */
 .hud { width: 262px; }
 .hud-rank { margin-top: 6px; font-size: .78rem; display: flex; gap: 6px; align-items: center; color: #ffe68a; font-weight: 800; }
 .buffs { margin-left: auto; display: flex; gap: 3px; font-size: .95rem; }

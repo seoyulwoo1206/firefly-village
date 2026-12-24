@@ -41,7 +41,7 @@ export const BONDS = {
   ben: { gifts: [['나무', 2], ['고대 목재', 1]], treat: ['고대 목재', 3], keep: { name: '벤의 손때 묻은 숫돌', icon: '🪚', perk: 'chop', val: 1 }, special: ['gather:나무*12', 'fetch:고대 목재*3', 'fetch:돌*8'] },
   lumi: { gifts: [['빛나는 수정', 1], ['이끼', 1]], treat: ['달빛 조각', 1], keep: { name: '루미의 반딧불 병', icon: '🫙', perk: 'xp', val: 0.08 }, special: ['gather:반딧불 병*6', 'star*1', 'gather:빛나는 수정*4'] },
   toto: { gifts: [['회복 물약', 1]], treat: ['회복 물약', 3], keep: { name: '토토의 단골 도장', icon: '🔖', perk: 'sell', val: 0.12 }, special: ['sell*100', 'fetch:빛나는 수정*3', 'fetch:낡은 톱니*3'] },
-  momo: { gifts: [['꿀 도넛', 1], ['꼬치', 1]], treat: ['귀환 깃털', 2], keep: { name: '명예 시민 훈장', icon: '🎖️', perk: 'pay', val: 0.15 }, special: ['talk*5', 'favor*2', 'visit:mount*1'] },
+  momo: { gifts: [['꿀 도넛', 1], ['꼬치', 1]], treat: ['귀환 깃털', 2], keep: { name: '명예 주민 훈장', icon: '🎖️', perk: 'pay', val: 0.15 }, special: ['talk*5', 'favor*2', 'visit:mount*1'] },
   daram: { gifts: [['coins', 6]], treat: ['coins', 40], keep: { name: '황금 도토리 통장', icon: '📗', perk: 'interest', val: 0.02 }, special: ['deposit*80', 'sell*80'] },
   bogeul: { gifts: [['꼬치', 1], ['당근', 2]], treat: ['꼬치', 3], keep: { name: '보글의 국자', icon: '🥄', perk: 'en', val: 20 }, special: ['job:cook*2', 'fetch:통통 새우*3', 'fetch:무지개 붕어*2'] },
   kung: { gifts: [['돌', 2], ['낡은 톱니', 1]], treat: ['불씨 광석', 2], keep: { name: '쿵의 강철 숫돌', icon: '⚒️', perk: 'atk', val: 0.06 }, special: ['gather:돌*10', 'fetch:불씨 광석*3', 'gather:낡은 톱니*4', 'kill:beetle*5'] },

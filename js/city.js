@@ -1,4 +1,4 @@
-// 반딧불 시: 도로, 건물, 소품, 던전 입구, 길 찾기 그래프
+// 반딧불 마을: 도로, 건물, 소품, 던전 입구, 길 찾기 그래프
 import * as THREE from '../vendor/three.mjs';
 import { box, mat, makeTree, makeRock, makeBush, makeLabel } from './models.js';
 import { mergeStatic } from './merge.js';
@@ -11,7 +11,7 @@ const rot = (yaw, lx, lz) => [lx * Math.cos(yaw) + lz * Math.sin(yaw), -lx * Mat
 // ================= 건물 목록 =================
 // about: 그곳에서 하는 일 한마디. 주민의 길 안내(js/guide.js)에 그대로 들어간다 (파는 물건·여는 시각·기술은 데이터에서 따로 읽는다)
 export const BUILDINGS = [
-  { id: 'cityhall', name: '시청', about: '주민 등록·칭호 승급', emoji: '🏛️', x: 0, z: -16, w: 15, d: 10, h: 6.6, face: 'S', wall: '#f6ecd4', trim: '#c9a85a', roof: { t: 'dome', c: '#2fa39a' }, open: [9, 18], keeper: 'momo', floors: 2, civic: true, mat: 'stone', arch: true },
+  { id: 'cityhall', name: '마을 회관', about: '주민 등록·칭호 승급', emoji: '🏛️', x: 0, z: -16, w: 15, d: 10, h: 6.6, face: 'S', wall: '#f6ecd4', trim: '#c9a85a', roof: { t: 'dome', c: '#2fa39a' }, open: [9, 18], keeper: 'momo', floors: 2, civic: true, mat: 'stone', arch: true },
   { id: 'bank', name: '도토리 은행', about: '저금', emoji: '🏦', x: -15.5, z: -9.25, w: 9, d: 7.5, h: 5.6, face: 'S', wall: '#e4ecf2', trim: '#3d5a80', roof: { t: 'flat', c: '#3d5a80' }, prop: 'coin', open: [9, 17], keeper: 'daram', floors: 2, civic: true, mat: 'stone' },
   { id: 'guild', name: '모험가 길드', about: '날마다 바뀌는 의뢰', emoji: '⚔️', x: 15.5, z: -9.25, w: 9, d: 7.5, h: 5.6, face: 'S', wall: '#9a4a3a', trim: '#f2d9a8', roof: { t: 'gable', c: '#2f3a5a' }, prop: 'swords', open: [8, 22], keeper: 'byeol', floors: 2, awning: '#2f3a5a', mat: 'brick', upper: '#f3e6c8' },
   { id: 'library', name: '부엉이 도서관', about: '지혜 공부', emoji: '📚', x: -15, z: -18, w: 11, d: 7, h: 6, face: 'N', wall: '#d9b382', trim: '#6b3aa0', roof: { t: 'gable', c: '#6b3aa0', dir: 'x' }, prop: 'book', open: [9, 21], keeper: 'bueong', floors: 2, mat: 'brick', plain: true },
@@ -880,7 +880,7 @@ export function buildCity(parent, rng) {
 
   // ---- 던전 입구 ----
   for (const id of ['moss', 'sewer', 'ember', 'frost']) gateArch(root, id, st, rng);
-  { let sd = 5161; const rng2 = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646; for (const id of ['root', 'crystal']) gateArch(root, id, st, rng2); } // 새 입구는 따로 난수를 써서 예전 도시 배치가 그대로
+  { let sd = 5161; const rng2 = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646; for (const id of ['root', 'crystal']) gateArch(root, id, st, rng2); } // 새 입구는 따로 난수를 써서 예전 마을 배치가 그대로
 
   // ---- 합치기 ----
   const merged = mergeStatic(root);

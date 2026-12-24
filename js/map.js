@@ -88,11 +88,11 @@ export function createMap(G) {
     drawMapShapes(g);
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  // 길·숲·도시·건물을 미터 좌표 그대로 그린다 (어떤 배율에서도 또렷하게)
+  // 길·숲·마을·건물을 미터 좌표 그대로 그린다 (어떤 배율에서도 또렷하게)
   function drawMapShapes(g) {
     g.lineCap = 'round'; g.lineJoin = 'round';
     const circle = (x, z, r) => { g.beginPath(); g.arc(x, z, r, 0, Math.PI * 2); };
-    // 숲과 바위 (도시 밖)
+    // 숲과 바위 (마을 밖)
     for (const n of nodes) {
       if (n.area !== 'city') continue;
       if (n.type === 'tree') { g.fillStyle = 'rgba(20,60,30,.35)'; circle(n.x + 0.5, n.z + 0.6, 1.5); g.fill(); g.fillStyle = '#3f8f45'; circle(n.x, n.z, 1.5); g.fill(); g.fillStyle = '#5fb05a'; circle(n.x - 0.4, n.z - 0.4, 0.8); g.fill(); }
@@ -131,7 +131,7 @@ export function createMap(G) {
     for (const p of G.isles.plats) { g.fillStyle = 'rgba(40,30,20,.3)'; circle(p.x + 0.3, p.z + 0.4, Math.max(0.8, p.r ?? p.hw)); g.fill(); g.fillStyle = p.bounce ? '#3fa9ff' : '#f0c27a'; circle(p.x, p.z, Math.max(0.8, p.r ?? p.hw)); g.fill(); }
     for (const gate of G.isles.race.gates) { g.fillStyle = '#ffffff'; circle(gate.x, gate.z, 1.6); g.fill(); g.fillStyle = '#3fa9ff'; circle(gate.x, gate.z, 1.0); g.fill(); }
     for (const D of ALL_DOCKS) { g.fillStyle = '#fff'; g.save(); g.translate(D.boat.x, D.boat.z); g.rotate(-D.boat.yaw); g.beginPath(); g.ellipse(0, 0, 1.3, 3.2, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
-    // 도시: 도로, 차선, 인도 블록, 광장
+    // 마을: 도로, 차선, 인도 블록, 광장
     g.fillStyle = '#5c5a70'; g.fillRect(CITY.x1 - 0.5, CITY.z1 - 0.5, CITY.x2 - CITY.x1 + 1, CITY.z2 - CITY.z1 + 1);
     g.fillStyle = '#77748a'; g.fillRect(CITY.x1, CITY.z1, CITY.x2 - CITY.x1, CITY.z2 - CITY.z1);
     g.strokeStyle = '#f4e9b8'; g.lineWidth = 0.28; g.setLineDash([1.6, 1.6]);

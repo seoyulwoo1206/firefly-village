@@ -1,4 +1,4 @@
-// 도시 안내: 주민이 길·물건·방법을 답할 때 근거로 삼는 사실을 게임 데이터에서 만든다.
+// 마을 안내: 주민이 길·물건·방법을 답할 때 근거로 삼는 사실을 게임 데이터에서 만든다.
 // 던전(data.js DUNGEONS + world.js GATES)·섬(world.js ISLANDS)·가게(city.js BUILDINGS, data.js GOODS·MEALS)·
 // 행사(events.js EVENTS)·펫(pets.js PET_KINDS)·기술(skills.js SKILLS)을 늘리면 여기는 고치지 않아도 안내에 들어간다.
 // 플레이어 레벨에 맞는 곳만 자세히 적고, 아직 먼 곳은 이름과 레벨만 적어서 길이를 줄인다.
@@ -82,10 +82,10 @@ export function worldText() {
   const shops = PLACE_GUIDE.filter((p) => p.zone !== '달맞이 공원' && p.id !== 'home').map((p) => p.name);
   const lands = MAP_LABELS.map((l) => l[0]).filter((n) => !['반딧불 광장', '내 집터'].includes(n) && !/거리|주택가|상점가/.test(n));
   const main = DUNGEON_GUIDE.filter((d) => !d.isle).length;
-  return `"반딧불 시"는 바다 위 섬에 있는 아기자기한 판타지 도시다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
-도시에는 ${shops.join(', ')}이(가) 있고, 도시 둘레에는 ${lands.join(', ')}이(가) 있다.
+  return `"반딧불 마을"은 바다 위 섬에 있는 아기자기한 판타지 마을이다. 밤이면 반딧불과 가로등이 거리를 밝히고, 노란 전차가 순환로를 돈다.
+마을에는 ${shops.join(', ')}이(가) 있고, 마을 둘레에는 ${lands.join(', ')}이(가) 있다.
 큰 섬에 던전이 ${main}곳 있고, 바다 건너에는 배로 가는 섬 ${ISLANDS.length}곳과 비행기로 가는 ${SKY.name}이 있다. 던전마다 3층에 보스가 산다.
-플레이어는 이 도시에 막 이사 온 새내기 주민으로, 알바하고 운동하고 공부하며 자라고, 던전과 섬을 탐험하고, "내 집터"에 원하는 건물을 짓는다. 화폐는 "별조각"이다.
+플레이어는 이 마을에 막 이사 온 새내기 주민으로, 알바하고 운동하고 공부하며 자라고, 던전과 섬을 탐험하고, "내 집터"에 원하는 건물을 짓는다. 화폐는 "별조각"이다.
 기존 게임이나 작품의 캐릭터·지명·이름은 쓰지 않는다.`;
 }
 
@@ -104,14 +104,14 @@ function isleLine(I) {
   return `${I.name}(${bits.join(', ')})`;
 }
 
-// 플레이어 레벨에 맞춘 도시 안내. 레벨 숫자를 글에 적지 않아서, 내용이 같은 레벨끼리는 글자 하나 다르지 않다(프롬프트 캐시가 그대로 맞는다)
+// 플레이어 레벨에 맞춘 마을 안내. 레벨 숫자를 글에 적지 않아서, 내용이 같은 레벨끼리는 글자 하나 다르지 않다(프롬프트 캐시가 그대로 맞는다)
 const textCache = new Map();
 // full: 레벨로 거르지 않고 다 적는다 (평가 도구가 "거르지 않으면 얼마나 긴지" 잴 때만 쓴다)
 export function guideText(level = 1, full = false) {
   const lv = full ? Infinity : Math.max(1, Math.floor(level) || 1);
   if (textCache.has(lv)) return textCache.get(lv);
   const L = [];
-  L.push('[도시 안내] 길·물건·방법을 물으면 아래 사실로만 답해. 여기 없는 건 지어내지 말고 "잘 모르겠어, 지도(M)에서 찾아봐"처럼 말해. 플레이어 레벨에 맞는 곳만 자세히 적혀 있어. "아직 이른" 곳은 이름과 레벨만 알려 주고 레벨을 올리고 오라고 해.');
+  L.push('[마을 안내] 길·물건·방법을 물으면 아래 사실로만 답해. 여기 없는 건 지어내지 말고 "잘 모르겠어, 지도(M)에서 찾아봐"처럼 말해. 플레이어 레벨에 맞는 곳만 자세히 적혀 있어. "아직 이른" 곳은 이름과 레벨만 알려 주고 레벨을 올리고 오라고 해.');
 
   // 가게와 시설: 동네별로 묶는다. 숫자는 값(별조각)
   const zones = uniq(PLACE_GUIDE.map((p) => p.zone));
@@ -150,7 +150,7 @@ export function guideText(level = 1, full = false) {
   L.push(`- 행사(달력은 O): 날마다 낮 행사와 밤 행사가 하나씩 열려. 종류는 ${EVENTS.map((E) => E.name).join(', ')}. 오늘과 내일 것만 [오늘의 행사]에 적혀 있으니 다른 날 것은 행사 달력을 보라고 해.`);
 
   // 아래 세 줄은 데이터에 없는 요령이라 손으로 적어 둔다
-  L.push('- 놀 거리: 파쿠르 놀이터(도시 남서쪽), 연못과 부두 낚시, 내 집터에 건물 짓기(B), 내 집터 옆 빨간 차, 도시를 도는 전차, 밤에 달맞이 공원 망원경으로 별자리 잇기, 숨은 보물 찾기(도감은 G).');
+  L.push('- 놀 거리: 파쿠르 놀이터(마을 남서쪽), 연못과 부두 낚시, 내 집터에 건물 짓기(B), 내 집터 옆 빨간 차, 마을을 도는 전차, 밤에 달맞이 공원 망원경으로 별자리 잇기, 숨은 보물 찾기(도감은 G).');
   L.push('- 돈 벌기: 우체국 배달, 식당 주방 알바, 물고기와 던전 재료 팔기, 길드 의뢰.');
   L.push('- 친해지기: 자주 말 걸기, 선물하기(꽃다발이 최고), 부탁 들어주기.');
   const text = L.join('\n');
@@ -192,7 +192,7 @@ function findEntry(message) {
   let best = null; let score = 0;
   for (const e of all) {
     if (message.includes(e.name)) { if (e.name.length + 10 > score) { best = e; score = e.name.length + 10; } continue; }
-    for (const w of e.name.split(' ')) if (w.length >= 2 && !/^(섬|굴|집|탑|동굴)$/.test(w) && message.includes(w) && w.length > score) { best = e; score = w.length; }
+    for (const w of e.name.split(' ')) if (w.length >= 2 && !/^(섬|굴|집|탑|동굴|마을)$/.test(w) && message.includes(w) && w.length > score) { best = e; score = w.length; }
     // "놀이공원 같은 섬"처럼 섬 이름의 앞머리만 말해도 알아듣는다
     if (e.kind === 'isle' && message.includes('섬')) for (const w of e.name.split(' ')) { const stem = w.replace(/섬$/, ''); if (stem !== w && stem.length >= 2 && message.includes(stem) && stem.length > score) { best = e; score = stem.length; } }
   }

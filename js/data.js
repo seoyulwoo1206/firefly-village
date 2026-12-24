@@ -7,7 +7,7 @@ import { inCity, inPark, inFarm, islandZone } from './world.js';
 export const RESIDENTS = [
   { id: 'pori', kind: 'hedgehog', emoji: '👵', name: '포리 할머니', job: '빵집 주인', cloth: '#e88fa5', acc: ['glasses'], home: 'bakery', work: 'bakery', workAnim: 'sweep',
     persona: '빵 굽는 걸 좋아하는 다정한 할머니. 흰머리에 동그란 안경을 쓰고 털실 모자를 썼다. "~구나", "~란다" 말투. 손주처럼 플레이어를 챙긴다. 포리 빵집 주인.',
-    lines: ['어머, 왔구나! 갓 구운 도토리빵 냄새 나지?', '밥은 먹고 다니니? 식당 정식이 든든하단다.', '젊은이 덕분에 도시가 환해지는구나.'],
+    lines: ['어머, 왔구나! 갓 구운 도토리빵 냄새 나지?', '밥은 먹고 다니니? 식당 정식이 든든하단다.', '젊은이 덕분에 마을이 환해지는구나.'],
     sched: [[6.5, 'work'], [12.5, 'spot', 'plaza_bench3'], [13.5, 'work'], [18.2, 'spot', 'terrace1'], [20, 'home']] },
   { id: 'ben', kind: 'otter', emoji: '👷', name: '목수 벤', job: '목수', cloth: '#5c88b8', acc: ['hammer'], home: 'h2', work: null,
     persona: '말수 적고 무뚝뚝하지만 속은 따뜻한 목수. 갈색 머리에 작업 모자, 파란 작업복 차림. 아주 짧게 말한다. 건물과 나무 이야기를 좋아한다. 플레이어의 "내 집터" 옆 작업대에서 일한다.',
@@ -21,9 +21,9 @@ export const RESIDENTS = [
     persona: '수다스럽고 셈이 빠른 상인. 회색 머리에 금빛 나비넥타이를 맸다. 존댓말에 "헤헤". 토토 상회에서 물약과 도구를 팔고, 물고기와 수정을 사고 싶어 한다.',
     lines: ['어서 와요, 손님! 오늘은 뭘 팔러 왔어요?', '던전 재료는 언제나 환영이에요, 헤헤.', '은행에 넣어 두면 이자가 붙는대요. 저도 넣었어요!'],
     sched: [[8.5, 'work'], [13, 'spot', 'plaza_e'], [13.8, 'work'], [20, 'spot', 'terrace3'], [21.5, 'home']] },
-  { id: 'momo', kind: 'bear', emoji: '🤵', name: '모모 시장', job: '시장', cloth: '#2fa39a', acc: ['sash:#ffd23f'], home: 'h3', work: 'cityhall', workAnim: 'wave',
-    persona: '느긋하고 호탕한 시장. 덩치가 크고 노란 어깨띠를 둘렀다. "허허" 웃고 도시 자랑을 좋아한다. 새 주민인 플레이어가 성장하는 걸 응원한다.',
-    lines: ['허허, 우리 반딧불 시에 온 걸 환영하네!', '체육관이랑 도서관은 가 봤나? 꾸준함이 제일일세.', '칭호가 오르면 시청에 들르게. 선물이 있네!'],
+  { id: 'momo', kind: 'bear', emoji: '🤵', name: '모모 촌장', job: '촌장', cloth: '#2fa39a', acc: ['sash:#ffd23f'], home: 'h3', work: 'cityhall', workAnim: 'wave',
+    persona: '느긋하고 호탕한 촌장. 덩치가 크고 노란 어깨띠를 둘렀다. "허허" 웃고 마을 자랑을 좋아한다. 새 주민인 플레이어가 성장하는 걸 응원한다.',
+    lines: ['허허, 우리 반딧불 마을에 온 걸 환영하네!', '체육관이랑 도서관은 가 봤나? 꾸준함이 제일일세.', '칭호가 오르면 마을 회관에 들르게. 선물이 있네!'],
     sched: [[8.5, 'work'], [12, 'loop', 'stroll'], [13.5, 'work'], [18, 'spot', 'park_bench1'], [20, 'home']] },
   { id: 'daram', kind: 'squirrel', emoji: '🤓', name: '은행원 다람', job: '은행원', cloth: '#3d5a80', acc: ['glasses'], home: 'apt', work: 'bank', workAnim: 'idle',
     persona: '꼼꼼하고 숫자를 좋아하는 은행원. 키가 작고 동그란 안경을 썼다. 또박또박 존댓말. 저축과 도토리 이야기를 좋아한다.',
@@ -54,8 +54,8 @@ export const RESIDENTS = [
     lines: ['검은 팔이 아니라 발로 쓰는 것이다.', '구르기를 익혀라. 피하는 것도 실력이다.', '수련장은 언제든 열려 있다.'],
     sched: [[6, 'spot', 'gazebo2', 'exercise'], [8, 'work'], [12, 'spot', 'plaza_bench2'], [13, 'work'], [20, 'home']] },
   { id: 'kkang', kind: 'rabbit', emoji: '🙋', name: '집배원 깡총', job: '집배원', cloth: '#d6423a', acc: ['cap:#d6423a', 'bag'], home: 'apt', work: 'post', workAnim: 'idle', speed: 3.8,
-    persona: '바쁘고 명랑한 집배원. 빨간 모자에 우편 가방을 멨고, 늘 뛰어다녀서 별명이 "깡총"이다. 말이 빠르고 "깡총!" 하고 뛴다. 도시 소식을 제일 먼저 안다. 배달 알바를 소개해 준다.',
-    lines: ['깡총! 편지 왔어요... 는 아니고, 안녕!', '배달 알바 할래요? 우체국으로 와요!', '오늘도 도시 한 바퀴 돌았어요. 숨차!'],
+    persona: '바쁘고 명랑한 집배원. 빨간 모자에 우편 가방을 멨고, 늘 뛰어다녀서 별명이 "깡총"이다. 말이 빠르고 "깡총!" 하고 뛴다. 마을 소식을 제일 먼저 안다. 배달 알바를 소개해 준다.',
+    lines: ['깡총! 편지 왔어요... 는 아니고, 안녕!', '배달 알바 할래요? 우체국으로 와요!', '오늘도 마을 한 바퀴 돌았어요. 숨차!'],
     sched: [[7.5, 'work'], [8.5, 'loop', 'mail'], [12.5, 'spot', 'terrace3'], [13.2, 'loop', 'mail'], [17.5, 'work'], [18.5, 'home']] },
   { id: 'byeol', kind: 'cat', emoji: '💁', name: '접수원 별이', job: '모험가 길드 접수원', cloth: '#e2533f', acc: ['scarf:#ffd23f'], home: 'apt', work: 'guild', workAnim: 'wave',
     persona: '새침하지만 모험가를 아끼는 길드 접수원. 고양이 귀 머리띠에 노란 목도리를 둘렀다. "~라구" 말투. 던전 정보와 의뢰를 알려 준다.',
@@ -75,7 +75,7 @@ export const RESIDENTS = [
     sched: [[5.5, 'spot', 'pier_end', 'work'], [9, 'work'], [21, 'home']] },
   { id: 'bori', kind: 'cow', emoji: '🧑‍🌾', name: '농부 보리', job: '농부', cloth: '#3f9a5a', acc: ['straw'], home: 'barn', work: null,
     persona: '순박하고 느긋한 농부. 밀짚모자를 썼다. "~구먼" 말투. 날씨와 농사 이야기를 좋아하고 인심이 좋다.',
-    lines: ['오늘 당근이 실하게 컸구먼.', '도시 사람들은 바쁘게도 사는구먼, 허허.', '비가 좀 와야 할 텐데 말이여.'],
+    lines: ['오늘 당근이 실하게 컸구먼.', '마을 사람들은 바쁘게도 사는구먼, 허허.', '비가 좀 와야 할 텐데 말이여.'],
     sched: [[5.5, 'spot', 'farm_field', 'work'], [11, 'spot', 'street_w', 'wave'], [14, 'spot', 'farm_field', 'work'], [18.5, 'spot', 'terrace2'], [20, 'home']] },
   { id: 'kong', kind: 'chick', emoji: '🧒', name: '꼬마 콩이', job: '동네 꼬마', cloth: '#e2533f', acc: [], home: 'h2', work: null, speed: 4.6,
     persona: '호기심 많은 동네 꼬마. 노란 방울 모자를 썼고 동네에서 키가 제일 작다. 짧은 반말, "우와!"를 자주 한다. 플레이어를 "언니/형"이 아니라 "모험가님"이라 부르며 던전 이야기를 듣고 싶어 한다.',
@@ -136,8 +136,8 @@ export const GIFT_POWER = { 별사탕: 2, 달떡: 3, 바람꽃: 2, '모래 장�
 export const NPC_QUEST_ITEMS = ['나무', '돌', '빛나는 수정', '고대 목재', '이끼', '은빛 송어', '무지개 붕어', '달빛 메기', '끈적 젤리', '도토리빵', '꼬치', '꿀 도넛', '꽃다발', '통통 새우'];
 // 물건을 어디서 구하는지 (주민의 안내, 할 일 목록의 힌트). go: 지도에서 안내할 곳 이름
 export const ITEM_SOURCE = {
-  나무: { how: '도시 밖 나무를 베면 나와요', go: '속삭임 숲' },
-  돌: { how: '도시 밖 바위를 캐면 나와요', go: '돌무지 언덕' },
+  나무: { how: '마을 밖 나무를 베면 나와요', go: '속삭임 숲' },
+  돌: { how: '마을 밖 바위를 캐면 나와요', go: '돌무지 언덕' },
   '고대 목재': { how: '나무를 베다 보면 가끔 나와요', go: '속삭임 숲' },
   이끼: { how: '이끼 동굴 몬스터가 떨어뜨려요', go: '이끼 동굴' },
   '빛나는 수정': { how: '이끼 동굴에서 빛나는 수정을 캐요', go: '이끼 동굴' },
@@ -182,8 +182,8 @@ export const STATS = {
 };
 export const statNeed = (lv) => 24 + (lv - 1) * 16;
 export const RANKS = [
-  { name: '새내기 주민', need: 0 }, { name: '성실한 시민', need: 12 }, { name: '동네 유명인', need: 22 },
-  { name: '도시의 별', need: 36 }, { name: '반딧불 영웅', need: 52 },
+  { name: '새내기 주민', need: 0 }, { name: '성실한 주민', need: 12 }, { name: '동네 유명인', need: 22 },
+  { name: '마을의 별', need: 36 }, { name: '반딧불 영웅', need: 52 },
 ];
 export const SWORDS = [
   { name: '나무 검', dmg: 10 },
@@ -249,7 +249,7 @@ export const WEARS = [
   // v5.23 단짝(♥4)이 된 주민만 주는 전용 꾸미기. bond: 주는 주민
   ...[
     ['pori', 'hat', 'beanie', '#f6e6c8', '포리의 털실 모자', '🧶'], ['ben', 'hat', 'cap', '#8a5a2b', '목수 벤의 작업 모자', '🧢'], ['lumi', 'back', 'wings', '#d9b8ff', '루미의 보랏빛 날개', '🧚'],
-    ['toto', 'neck', 'bow', '#e8b93a', '상인의 금빛 나비넥타이', '🎀'], ['momo', 'neck', 'sash', '#ffd23f', '명예 시민 어깨띠', '🎗️'], ['daram', 'neck', 'lamp', '#ffb02e', '황금 도토리 목걸이', '🌰'],
+    ['toto', 'neck', 'bow', '#e8b93a', '상인의 금빛 나비넥타이', '🎀'], ['momo', 'neck', 'sash', '#ffd23f', '명예 주민 어깨띠', '🎗️'], ['daram', 'neck', 'lamp', '#ffb02e', '황금 도토리 목걸이', '🌰'],
     ['bogeul', 'hat', 'chef', '#ffffff', '보글의 요리사 모자', '👨‍🍳'], ['kung', 'back', 'cape', '#a3402a', '대장장이의 불꽃 망토', '🔥'], ['silbi', 'hat', 'ribbon', '#ff8fc0', '실비의 분홍 리본', '🎀'],
     ['teun', 'neck', 'sash', '#ff7a2f', '챔피언 어깨띠', '🏆'], ['bueong', 'back', 'cape', '#3a2a6a', '부엉의 별밤 망토', '🌌'], ['baram', 'hat', 'band', '#e2533f', '사범의 붉은 머리띠', '🥋'],
     ['kkang', 'back', 'satchel', '#d6423a', '집배원 가방', '📮'], ['byeol', 'neck', 'long', '#ffd23f', '길드 금빛 목도리', '🧣'], ['nari', 'neck', 'lei', '#ff9ec4', '나리의 꽃목걸이', '🌺'],
@@ -371,7 +371,7 @@ export function zoneAt(x, z) {
   if (inCity(x, z)) {
     if (x < -24) return z < 0 ? '단련 거리' : '별빛 주택가';
     if (x > 24) return z < 0 ? '노을 상점가' : '내 집터';
-    return z < 0 ? '시청 앞' : '냠냠 골목';
+    return z < 0 ? '마을 회관 앞' : '냠냠 골목';
   }
   if (Math.hypot(x + 40, z - 50) < 19) return '파쿠르 놀이터';
   if (inPark(x, z)) return '달맞이 공원';
@@ -388,18 +388,18 @@ export const MAP_LABELS = [
 ];
 
 // ================= 퀘스트 =================
-// v5.32: 처음 5분 안에 짧은 전투를 해 보게 순서를 바꿨다 (주민 등록 → 이끼 동굴 → 슬라임, 그다음에 도시 생활).
+// v5.32: 처음 5분 안에 짧은 전투를 해 보게 순서를 바꿨다 (주민 등록 → 이끼 동굴 → 슬라임, 그다음에 마을 생활).
 // 끝낸 미션은 id로 기억하므로(save.quest.done) 순서를 바꿔도 하던 기록은 그대로다.
 export const QUESTS = [
-  { id: 'hall', title: '시청에서 주민 등록하기', desc: '광장 북쪽 🏛️ 시청 문 앞에서 E', type: 'do', target: 'register', need: 1, reward: { coins: 20, xp: 10 }, goal: 'cityhall' },
-  { id: 'cave', title: '이끼 동굴 들어가기', desc: '시청 뒤 북쪽 길 끝 동굴 입구에서 E (폰은 ✋)', type: 'enter', target: 'moss', need: 1, reward: { coins: 5, xp: 15 }, goal: 'gate:moss' },
+  { id: 'hall', title: '마을 회관에서 주민 등록하기', desc: '광장 북쪽 🏛️ 마을 회관 문 앞에서 E', type: 'do', target: 'register', need: 1, reward: { coins: 20, xp: 10 }, goal: 'cityhall' },
+  { id: 'cave', title: '이끼 동굴 들어가기', desc: '마을 회관 뒤 북쪽 길 끝 동굴 입구에서 E (폰은 ✋)', type: 'enter', target: 'moss', need: 1, reward: { coins: 5, xp: 15 }, goal: 'gate:moss' },
   { id: 'slime', title: '슬라임 3마리 물리치기', desc: '동굴 1층의 슬라임을 공격! 빨간 바닥은 피해요', type: 'kill', target: 'slime', need: 3, reward: { coins: 15, xp: 30, items: { '회복 물약': 1 } }, goal: 'gate:moss' },
   { id: 'hello', title: '이웃 3명과 인사하기', desc: '거리의 주민에게 다가가 E (폰은 ✋)', type: 'meet', need: 3, reward: { coins: 10, xp: 15 } },
   { id: 'eat', title: '식당에서 밥 사 먹기', desc: '광장 남서쪽 🍜 달그락 식당', type: 'eat', need: 1, reward: { coins: 10, xp: 10 }, goal: 'restaurant' },
   { id: 'job', title: '배달 알바 한 번 하기', desc: '📮 우체국에서 소포를 받아 배달', type: 'job', need: 1, reward: { coins: 15, xp: 20 }, goal: 'post' },
   { id: 'bank', title: '은행에 30 저금하기', desc: '🏦 도토리 은행. 저금한 돈은 쓰러져도 안전!', type: 'deposit', need: 30, reward: { coins: 10, xp: 15 }, goal: 'bank' },
   { id: 'gym', title: '체육관에서 운동하기', desc: '💪 튼튼 체육관에서 힘이나 체력 훈련', type: 'train', need: 1, reward: { coins: 10, xp: 20 }, goal: 'gym' },
-  { id: 'wood', title: '나무 6개 모으기', desc: '도시 밖 숲에서 나무를 클릭 (폰은 ⚔️)', type: 'gather', target: '나무', need: 6, reward: { coins: 10, xp: 15 } },
+  { id: 'wood', title: '나무 6개 모으기', desc: '마을 밖 숲에서 나무를 클릭 (폰은 ⚔️)', type: 'gather', target: '나무', need: 6, reward: { coins: 10, xp: 15 } },
   { id: 'smith', title: '대장간에서 장비 사기', desc: '⚒️ 쿵쿵 대장간에서 검이나 갑옷', type: 'buy', target: 'smith', need: 1, reward: { coins: 15, xp: 20 }, goal: 'smith' },
   { id: 'floor2', title: '이끼 동굴 2층 내려가기', desc: '몬스터를 잡으면 아래층 계단이 열려요', type: 'floor', target: 'moss', need: 2, reward: { coins: 20, xp: 30 }, goal: 'gate:moss' },
   { id: 'study', title: '도서관에서 공부하기', desc: '📚 부엉이 도서관에서 지혜 훈련', type: 'train', target: 'int', need: 1, reward: { coins: 10, xp: 20 }, goal: 'library' },
@@ -410,7 +410,7 @@ export const QUESTS = [
   { id: 'skill', title: '기술 하나 배우기', desc: '도장(힘 3)이나 도서관(지혜 3)에서', type: 'learn', need: 1, reward: { coins: 20, xp: 40 } },
   { id: 'sewer', title: '옛 수로의 왕 슬라임 물리치기', desc: '공원 동쪽 수로 입구 (Lv 3부터)', type: 'kill', target: 'slime:king', need: 1, reward: { coins: 90, xp: 150 }, goal: 'gate:sewer' },
   { id: 'custom', title: '나만의 건물 짓기', desc: 'B → Claude에게 설계 부탁 → 짓기', type: 'buildCustom', need: 1, reward: { coins: 20, xp: 40 } },
-  { id: 'rank', title: '"동네 유명인" 칭호 받기', desc: '레벨과 능력치를 올리고 시청에서 승급', type: 'rank', need: 2, reward: { coins: 40, xp: 60 }, goal: 'cityhall' },
+  { id: 'rank', title: '"동네 유명인" 칭호 받기', desc: '레벨과 능력치를 올리고 마을 회관에서 승급', type: 'rank', need: 2, reward: { coins: 40, xp: 60 }, goal: 'cityhall' },
   { id: 'ember', title: '불씨 광산의 용암 골렘 물리치기', desc: '동쪽 언덕 광산 입구 (Lv 6부터)', type: 'kill', target: 'golem:magma', need: 1, reward: { coins: 140, xp: 220 }, goal: 'gate:ember' },
   { id: 'friends', title: '이웃 6명과 친해지기', desc: '친밀도 ♥♥ 이상 (대화·선물·부탁)', type: 'friends', need: 6, reward: { coins: 60, xp: 100 } },
   { id: 'frost', title: '서리 굴의 여왕거미 물리치기', desc: '북서쪽 산 서리 굴 (Lv 9부터)', type: 'kill', target: 'spider:queen', need: 1, reward: { coins: 200, xp: 320 }, goal: 'gate:frost' },

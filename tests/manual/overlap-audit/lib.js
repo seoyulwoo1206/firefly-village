@@ -1,9 +1,9 @@
 // 겹침 점검 도구: 폰·패드 화면에서 게임을 띄우고, 보이는 HUD 상자끼리 겹치는지 잰다
-const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8765';
 
 async function launch() {
+  const { chromium } = require('playwright'); // phone.mjs는 Playwright 없이 COLLECT만 쓴다
   return chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 }
 
@@ -84,4 +84,4 @@ const COLLECT = () => {
 
 async function collect(page) { return page.evaluate(COLLECT); }
 
-module.exports = { launch, openGame, collect, BASE };
+module.exports = { launch, openGame, collect, COLLECT, BASE };

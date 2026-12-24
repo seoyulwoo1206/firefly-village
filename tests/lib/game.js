@@ -43,7 +43,7 @@ async function openPage(o = {}) {
   return { server, browser, ctx, page, errors, blocked, close };
 }
 
-// 반딧불 시 본게임을 열고 window.__game 훅이 준비될 때까지 기다린다.
+// 반딧불 마을 본게임을 열고 window.__game 훅이 준비될 때까지 기다린다.
 // (테스트 서버 주소는 127.0.0.1이라 첫 화면 "바로 시작"·로그인·가입 권유가 안 뜬다. 보려면 path에 ?login=1)
 async function openGame(o = {}) {
   const t = await openPage(o);

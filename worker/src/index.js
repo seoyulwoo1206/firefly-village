@@ -1,11 +1,11 @@
-// 반딧불 시 "모두의 Claude" 중계 서버 (Cloudflare Worker)
+// 반딧불 마을 "모두의 Claude" 중계 서버 (Cloudflare Worker)
 //
 // 게임(공개 사이트)에는 API 키를 둘 수 없어서, 키는 이 서버의 비밀 값(ANTHROPIC_API_KEY)에만 둔다.
 // 게임은 키 없이 이 서버로 요청을 보내고, 서버가 키를 붙여 Claude에 대신 물어본다.
 // 크레딧이 금방 바닥나지 않게 지키는 것들:
 //   · 허용한 사이트(ALLOWED_ORIGINS)에서 온 요청만 받는다
 //   · 모델·최대 길이·생각 깊이는 서버가 정한다 (보낸 쪽이 못 바꾼다)
-//   · 반딧불 시의 요청 모양(시스템 글 + 한 마디 + 답 형식)만 받는다
+//   · 반딧불 마을의 요청 모양(시스템 글 + 한 마디 + 답 형식)만 받는다
 //   · 사람(기기 또는 로그인 계정)마다, 인터넷 주소(IP)마다 하루 횟수 제한
 //   · 하루에 쓸 돈(DAILY_USD)과 전체 예산(TOTAL_USD)을 넘으면 멈춘다
 //     (부르기 전에 넉넉한 값을 먼저 잡아 두고, 답이 오면 진짜 쓴 값으로 고친다. 한꺼번에 몰려도 안 넘게)
@@ -32,7 +32,7 @@ const TRIP_MS = 10 * 60e3; // Claude가 키·크레딧 문제로 거절한 뒤 �
 const MAX_SYSTEM = 24000; // 글자 수
 const MAX_USER = 12000;
 const MAX_SCHEMA = 16000;
-const MARK = '반딧불 시'; // 게임이 보내는 시스템 글에는 꼭 들어 있다
+const MARK = /반딧불 (마을|시)/; // 게임이 보내는 시스템 글에는 꼭 들어 있다 ("반딧불 시"는 이름을 바꾸기 전 화면이 아직 열려 있는 사람)
 
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
 function limits(env) {
@@ -109,7 +109,7 @@ async function whoIs(request, env, meter, day, ipk) {
 // 게임이 보낸 몸통에서 필요한 것만 골라 새로 만든다. 모양이 다르면 null.
 function cleanBody(body, kind, model) {
   const sys = typeof body?.system === 'string' ? body.system : Array.isArray(body?.system) && body.system.length === 1 && body.system[0]?.type === 'text' ? body.system[0].text : null;
-  if (typeof sys !== 'string' || sys.length > MAX_SYSTEM || !sys.includes(MARK)) return null;
+  if (typeof sys !== 'string' || sys.length > MAX_SYSTEM || !MARK.test(sys)) return null;
   const m = Array.isArray(body.messages) && body.messages.length === 1 ? body.messages[0] : null;
   if (!m || m.role !== 'user' || typeof m.content !== 'string' || !m.content || m.content.length > MAX_USER) return null;
   const fmt = body.output_config?.format;
@@ -141,8 +141,8 @@ export default {
     const url = new URL(request.url);
     const origin = allowedOrigin(request, env);
     if (request.method === 'OPTIONS') return origin ? new Response(null, { status: 204, headers: cors(origin, request) }) : new Response(null, { status: 403 });
-    if (url.pathname === '/' && request.method === 'GET') return new Response('반딧불 시 · 모두의 Claude 중계 서버예요. 게임 안에서만 쓸 수 있어요.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
-    if (!origin) return refuse(403, 'bad', '반딧불 시 게임 안에서만 쓸 수 있어요.');
+    if (url.pathname === '/' && request.method === 'GET') return new Response('반딧불 마을 · 모두의 Claude 중계 서버예요. 게임 안에서만 쓸 수 있어요.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (!origin) return refuse(403, 'bad', '반딧불 마을 게임 안에서만 쓸 수 있어요.');
     const H = cors(origin, request);
     const L = limits(env);
     const model = env.MODEL || 'claude-haiku-5-5';
@@ -169,7 +169,7 @@ export default {
     let parsed;
     try { parsed = JSON.parse(raw); } catch { return refuse(400, 'bad', '요청을 읽지 못했어요.', H); }
     const body = cleanBody(parsed, kind, model);
-    if (!body) return refuse(400, 'bad', '반딧불 시의 요청 모양이 아니에요.', H);
+    if (!body) return refuse(400, 'bad', '반딧불 마을의 요청 모양이 아니에요.', H);
 
     const ipk = await ipKey(request, day);
     const who = await whoIs(request, env, meter, day, ipk);

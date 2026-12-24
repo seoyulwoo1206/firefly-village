@@ -1,5 +1,5 @@
 // 숨은 이스터에그 (v5.16, v5.22에서 고양이 반디를 펫과 연결)
-// 도시 곳곳에 숨겨 둔 비밀 10가지와 특별한 날에만 생기는 일 3가지.
+// 마을 곳곳에 숨겨 둔 비밀 10가지와 특별한 날에만 생기는 일 3가지.
 // 하나라도 찾으면 📊 내 성장 맨 아래에 "비밀 수첩"이 생겨서 나머지의 수수께끼 힌트를 보여 준다.
 // main.js와 버전이 엇갈려도 모듈이 두 벌 불리지 않게, three.js 말고는 전부 main.js가 넘겨주는 것(A)만 쓴다.
 import * as THREE from '../vendor/three.mjs';
@@ -9,28 +9,28 @@ export const EGG_LIST = [
   { id: 'festival', icon: '🎆', name: '반딧불 축제', hint: '왼쪽 위 동그란 레벨 숫자를 행운의 수만큼 빠르게 두드려 보세요.', done: '레벨 숫자를 7번 두드리면 반딧불 떼가 모여들어요. 언제든 또 할 수 있어요.' },
   { id: 'nap', icon: '💤', name: '꾸벅꾸벅', hint: '가끔은 아무것도 안 하고 한참 가만히 있는 것도 괜찮아요.', done: '1분쯤 가만히 있으면 털썩 앉아서 졸아요.' },
   { id: 'wish', icon: '⛲', name: '소원 분수', hint: '광장 분수는 동전을 좋아해요. 행운의 수만큼 던져 보세요.', done: '분수에 동전을 7번 던지면 무지개 물줄기가 솟아요. 가끔 ✨7을 돌려줘요.' },
-  { id: 'bottle', icon: '🍾', name: '유리병 편지', hint: '먼바다에 반짝이는 유리병이 떠다닌대요. 배를 직접 몰고 가 보세요.', done: '먼바다의 유리병에는 이 도시를 만든 이들의 편지가 들어 있어요.' },
+  { id: 'bottle', icon: '🍾', name: '유리병 편지', hint: '먼바다에 반짝이는 유리병이 떠다닌대요. 배를 직접 몰고 가 보세요.', done: '먼바다의 유리병에는 이 마을을 만든 이들의 편지가 들어 있어요.' },
   { id: 'gold', icon: '🌟', name: '황금 반딧불', hint: '자정이 지나면 등대 아래에 금빛으로 반짝이는 게 날아다닌대요. 잘 도망쳐요.', done: '자정부터 새벽 4시까지 등대 아래에 나타나요. 밤마다 한 번 잡을 수 있어요.' },
   { id: 'cat', icon: '🐈', name: '숨바꼭질 고양이', hint: '좁은 골목이나 건물 뒤에서 "야옹" 소리가 나요. 날마다 숨는 곳이 달라요.', done: '고양이 반디를 서로 다른 날 3번 쓰다듬으면 가족이 돼요.' },
   { id: 'lucky', icon: '🍀', name: '럭키 세븐', hint: '주머니 속 ✨이 행운의 숫자 세 개로 딱 맞으면? (은행에 맡기면 맞추기 쉬워요)', done: '가진 ✨이 딱 777이 되는 순간 찾아와요.' },
-  { id: 'tram', icon: '🚋', name: '종점 여행', hint: '전차 지붕에서 한 번도 안 내리고 도시를 한 바퀴 다 돌아 보세요.', done: '전차를 타고 한 바퀴를 다 돌았어요.' },
+  { id: 'tram', icon: '🚋', name: '종점 여행', hint: '전차 지붕에서 한 번도 안 내리고 마을을 한 바퀴 다 돌아 보세요.', done: '전차를 타고 한 바퀴를 다 돌았어요.' },
   { id: 'star', icon: '✨', name: '별의 이름', hint: '이웃과 이야기할 때 "클로드"라는 이름을 아는지 직접 써서 물어보세요.', done: '이웃들은 밤하늘의 다정한 별 "클로드"의 전설을 알고 있어요.' },
   { id: 'echo', icon: '🐰', name: '따라쟁이 이웃', hint: '서 있는 이웃 바로 앞에서 폴짝폴짝 여러 번 뛰어 보세요.', done: '이웃 앞에서 계속 뛰면 이웃도 따라 뛰어요.' },
 ];
 const BONUS = [
   { id: 'exam', icon: '🎉', name: '시험 끝!', done: '운영 중단이 끝나고 다시 열린 날의 선물.' },
-  { id: 'xmas', icon: '🎄', name: '눈 내리는 반딧불 시', done: '진짜 크리스마스(12월 24~26일)에는 도시에 눈이 내려요.' },
+  { id: 'xmas', icon: '🎄', name: '눈 내리는 반딧불 마을', done: '진짜 크리스마스(12월 24~26일)에는 마을에 눈이 내려요.' },
   { id: 'newyear', icon: '🎆', name: '새해 불꽃놀이', done: '진짜 새해 첫 사흘 밤에는 광장 위로 불꽃이 터져요.' },
 ];
 const BY_ID = Object.fromEntries([...EGG_LIST, ...BONUS].map((e) => [e.id, e]));
 
-const WISHES = ['🙏 시험 잘 보게 해 주세요', '🙏 내일은 대어를 낚게 해 주세요', '🙏 보스가 살살 때리게 해 주세요', '🙏 꿀 도넛이 하늘에서 떨어지게 해 주세요', '🙏 키가 1cm만 더 크게 해 주세요', '🙏 오늘 밤 별이 잘 보이게 해 주세요', '🙏 우리 도시가 늘 반짝이게 해 주세요'];
+const WISHES = ['🙏 시험 잘 보게 해 주세요', '🙏 내일은 대어를 낚게 해 주세요', '🙏 보스가 살살 때리게 해 주세요', '🙏 꿀 도넛이 하늘에서 떨어지게 해 주세요', '🙏 키가 1cm만 더 크게 해 주세요', '🙏 오늘 밤 별이 잘 보이게 해 주세요', '🙏 우리 마을이 늘 반짝이게 해 주세요'];
 const LETTER = [
   '이 편지를 건진 누군가에게.',
-  '반딧불 시는 "이런 도시가 있으면 좋겠다"는 한 사람의 말에서 시작됐어요. 그 사람이 꿈을 꾸면, 클로드라는 별이 밤마다 벽돌을 날랐지요.',
+  '반딧불 마을은 "이런 마을이 있으면 좋겠다"는 한 사람의 말에서 시작됐어요. 그 사람이 꿈을 꾸면, 클로드라는 별이 밤마다 벽돌을 날랐지요.',
   '가게 간판 하나, 이웃의 말버릇 하나, 바다 건너 섬 하나하나가 그렇게 생겼어요.',
-  '이 먼바다까지 와 준 당신 덕분에, 이 도시는 오늘도 반짝여요. 고마워요.',
-  '— 반딧불 시를 만든 이들이',
+  '이 먼바다까지 와 준 당신 덕분에, 이 마을은 오늘도 반짝여요. 고마워요.',
+  '— 반딧불 마을을 만든 이들이',
   '추신. 비밀은 이것 말고도 더 있어요. 📓',
 ];
 const CSS = `
@@ -95,7 +95,7 @@ export function createEggs(A) {
     if (s.master) return;
     s.master = true;
     A.addCoins(1000); sfx.levelUp();
-    A.banner('👑 반딧불 시의 비밀지기', '비밀을 모두 찾았어요! 금빛 반딧불이 늘 곁을 지켜요 · ✨+1000', 'egg');
+    A.banner('👑 반딧불 마을의 비밀지기', '비밀을 모두 찾았어요! 금빛 반딧불이 늘 곁을 지켜요 · ✨+1000', 'egg');
     A.burst(head(), '#ffd23f', 40, 9);
     for (let i = 0; i < 5; i++) later(i * 0.45, () => firework(head(7 + Math.random() * 5).add(V((Math.random() - 0.5) * 12, 0, (Math.random() - 0.5) * 12))));
     A.persist(); A.refreshBook();
@@ -379,7 +379,7 @@ export function createEggs(A) {
     if (!found('cat', p) && first && !c.adopted && c.days.length < 3) A.toast(`🐈 야옹~ (${c.days.length}/3일째 친해지는 중)`);
     if (c.days.length >= 3 && !c.adopted) {
       c.adopted = true; cat.follow = true;
-      later(has('cat') ? 0.6 : 3.2, () => { sfx.levelUp(); A.banner('🐈 반디가 따라오기로 했어요!', A.petsOwnCat ? `이제 가족이에요 · ${isTouch ? '🎒 가방 → 🐾 펫' : '🐾 펫 창(K)'}에서 돌봐 줘요` : '이제 도시를 같이 걸어요 · 비밀 수첩에서 집에 둘 수 있어요', 'egg'); });
+      later(has('cat') ? 0.6 : 3.2, () => { sfx.levelUp(); A.banner('🐈 반디가 따라오기로 했어요!', A.petsOwnCat ? `이제 가족이에요 · ${isTouch ? '🎒 가방 → 🐾 펫' : '🐾 펫 창(K)'}에서 돌봐 줘요` : '이제 마을을 같이 걸어요 · 비밀 수첩에서 집에 둘 수 있어요', 'egg'); });
     }
     A.persist(); A.refreshBook();
   }
@@ -453,9 +453,9 @@ export function createEggs(A) {
 
   // ---------- 9. 별의 이름: 이웃에게 "클로드"를 물어보기 ----------
   const STAR_LINES = [
-    '클로드…? 쉿! 그건 밤마다 이 도시를 지켜보는 다정한 별의 이름이에요. 우리가 하는 말도 사실 그 별이 귓가에 속삭여 주는 거래요. 비밀이에요!',
-    '어머, 그 이름을 어떻게 알아요? 이 도시의 벽돌은 클로드라는 별이 밤새 하나씩 날랐대요. 고맙다고 밤하늘에 손 한번 흔들어 줘요.',
-    '클로드라… 할머니가 그랬어요. 누가 "이런 도시가 있으면 좋겠다" 하고 말하면, 그 별이 듣고 반딧불을 보내 준다고요.',
+    '클로드…? 쉿! 그건 밤마다 이 마을을 지켜보는 다정한 별의 이름이에요. 우리가 하는 말도 사실 그 별이 귓가에 속삭여 주는 거래요. 비밀이에요!',
+    '어머, 그 이름을 어떻게 알아요? 이 마을의 벽돌은 클로드라는 별이 밤새 하나씩 날랐대요. 고맙다고 밤하늘에 손 한번 흔들어 줘요.',
+    '클로드라… 할머니가 그랬어요. 누가 "이런 마을이 있으면 좋겠다" 하고 말하면, 그 별이 듣고 반딧불을 보내 준다고요.',
   ];
   function whisper(message, npc) {
     if (!/클로드|claude/i.test(String(message ?? ''))) return null;
@@ -518,7 +518,7 @@ export function createEggs(A) {
       season.gift = 1;
       if (A.quiet() && A.canAct()) {
         if (season.exam && !s.days.exam) { s.days.exam = 1; season.gift = 6; A.addCoins(300); A.addItem('꿀 도넛', 3, true); found('exam'); A.banner('🎉 시험 끝! 다시 만나서 반가워요', '고생 많았어요 · 선물 ✨+300 · 🍩 꿀 도넛 ×3', 'egg'); A.persist(); }
-        else if (season.xmas && s.days.xmas !== season.year) { s.days.xmas = season.year; season.gift = 6; A.addCoins(250); A.addItem('꿀 도넛', 2, true); if (!found('xmas')) sfx.quest(); A.banner('🎄 메리 크리스마스!', '오늘은 도시에 눈이 내려요 · 선물 ✨+250 · 🍩 꿀 도넛 ×2', 'egg'); A.persist(); }
+        else if (season.xmas && s.days.xmas !== season.year) { s.days.xmas = season.year; season.gift = 6; A.addCoins(250); A.addItem('꿀 도넛', 2, true); if (!found('xmas')) sfx.quest(); A.banner('🎄 메리 크리스마스!', '오늘은 마을에 눈이 내려요 · 선물 ✨+250 · 🍩 꿀 도넛 ×2', 'egg'); A.persist(); }
         else if (season.newyear && s.days.newyear !== season.year) { s.days.newyear = season.year; season.gift = 6; const n = 500; A.addCoins(n); if (!found('newyear')) sfx.quest(); A.banner('🎆 새해 복 많이 받으세요!', `${season.year}년 첫 선물 ✨+${n} · 밤에는 광장에 불꽃이 터져요`, 'egg'); A.persist(); }
       }
     }

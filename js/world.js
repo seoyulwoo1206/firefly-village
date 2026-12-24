@@ -26,7 +26,7 @@ export const BLOCKS = [
   { id: 'SC', x1: 3.5, x2: 21.5, z1: 3.5, z2: 23.5 },
   { id: 'SD', x1: 26.5, x2: 45.5, z1: 3.5, z2: 23.5, lawn: true },
 ];
-// 내 집터: 여기와 도시 바깥에만 건물을 지을 수 있다
+// 내 집터: 여기와 마을 바깥에만 건물을 지을 수 있다
 export const LOT = { x1: 27.5, x2: 44.5, z1: 4.5, z2: 22.5 };
 export const PIER = { x1: 17.6, x2: 22.4, z1: 107, z2: 133, y: 0.5 };
 // v5.8 큰 섬 항구: 남쪽(PIER) 말고도 동·서·북쪽에 배 타는 곳이 있다. dock은 나무 부두, boat는 배가 서는 곳(yaw는 바다 쪽), land는 내리면 서는 곳
@@ -47,7 +47,7 @@ export const GATES = {
   root: { x: -85, z: -31, rot: 0.36 },
   crystal: { x: 85, z: 55, rot: Math.PI },
 };
-// 흙길 (도시 밖으로 나가는 길)
+// 흙길 (마을 밖으로 나가는 길)
 export const TRAILS = [
   [[0, -26], [0, -46], [0, -63]],
   [[-48, -26], [-54, -46], [-55.5, -66]],
@@ -478,7 +478,7 @@ export function createGrass(parent, isFree, count = 7000) {
   let n = 0;
   for (let tries = 0; n < count && tries < count * 5; tries++) {
     let x; let z;
-    if (tries % 2) { // 절반은 사람이 많이 다니는 도시 둘레와 공원에
+    if (tries % 2) { // 절반은 사람이 많이 다니는 마을 둘레와 공원에
       x = (Math.random() - 0.5) * 150; z = -50 + Math.random() * 125;
     } else {
       const a = Math.random() * Math.PI * 2; const d = Math.sqrt(Math.random()) * (WORLD_R - 14);

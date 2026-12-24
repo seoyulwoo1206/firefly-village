@@ -1,7 +1,7 @@
 {
   "name": "firefly-village",
   "private": true,
-  "description": "반딧불 시. 게임 자체는 빌드 없이 돌고, 여기 적힌 것은 자동 테스트에만 쓴다.",
+  "description": "반딧불 마을. 게임 자체는 빌드 없이 돌고, 여기 적힌 것은 자동 테스트에만 쓴다.",
   "scripts": {
     "test": "node --test --test-concurrency=2 --test-reporter=spec \"tests/*.test.mjs\" \"tests/smoke/*.test.js\"",
     "build": "node tools/build.mjs build",

@@ -89,7 +89,7 @@ L.push(cell('그때그때 보내는 글 길이', (s) => `${s.prompt.all.user.toL
 L.push(cell('답 모양 설명(스키마) 길이', (s) => `${s.prompt.all.schema.toLocaleString()}자`));
 if (after.guideText) {
   const len = (t) => `${[...t].length.toLocaleString()}자`;
-  L.push('', '### [도시 안내] 길이 (레벨에 맞는 곳만 넣은 효과)', '', '| 무엇 | 길이 |', '|---|---|');
+  L.push('', '### [마을 안내] 길이 (레벨에 맞는 곳만 넣은 효과)', '', '| 무엇 | 길이 |', '|---|---|');
   if (has) L.push(`| 수정 전 (손으로 적은 안내) | ${len(guidePart(sets.before.prompt[0].req.system))} |`);
   for (const lv of [1, 5, 10, 15, 20]) L.push(`| 수정 후 Lv ${lv} | ${len(after.guideText(lv))} |`);
   L.push(`| 수정 후, 레벨로 거르지 않고 다 적으면 | ${len(after.guideText(1, true))} |`);

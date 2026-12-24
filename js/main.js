@@ -186,7 +186,7 @@ window.addEventListener('resize', resize);
 function seeded(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
 
 // ================= 세계 =================
-const village = new THREE.Group(); // 섬 전체 (도시 + 바깥)
+const village = new THREE.Group(); // 섬 전체 (마을 + 바깥)
 const dungeon = new THREE.Group(); // 지금 들어가 있는 던전
 scene.add(village, dungeon);
 const DUNGEON_X = 800;
@@ -749,7 +749,7 @@ function renderStats() {
   pb.appendChild(recs);
   body.appendChild(pb);
   const rb = el('div', 'rank-box');
-  rb.append(el('b', null, `🏅 ${RANKS[save.rank].name}`), document.createTextNode(nr ? `성장 점수 ${tot} / ${nr.need} → 다음 칭호 "${nr.name}"${tot >= nr.need ? ' (시청에서 받을 수 있어요!)' : ''}` : `성장 점수 ${tot} · 최고 칭호예요!`));
+  rb.append(el('b', null, `🏅 ${RANKS[save.rank].name}`), document.createTextNode(nr ? `성장 점수 ${tot} / ${nr.need} → 다음 칭호 "${nr.name}"${tot >= nr.need ? ' (마을 회관에서 받을 수 있어요!)' : ''}` : `성장 점수 ${tot} · 최고 칭호예요!`));
   if (nr) { const bar = el('div', 'sbar'); const f = el('div'); f.style.width = `${Math.min(1, tot / nr.need) * 100}%`; bar.appendChild(f); rb.appendChild(bar); }
   body.appendChild(rb);
   const wd = el('details', 'ward-fold'); wd.open = ward.open ?? false;
@@ -1397,17 +1397,17 @@ function renderPlace() {
   } else if (id === 'cityhall') {
     if (!save.registered) {
       h3('📝 주민 등록');
-      body.appendChild(itemRow({ icon: '📝', name: '반딧불 시 주민으로 등록하기', desc: '환영 선물로 별조각을 드려요', right: '무료', onClick: () => { save.registered = true; sfx.quest(); banner('🎉 반딧불 시 주민이 됐어요!', `모모 시장: "환영해요, ${save.name ? callName(save.name) : '새내기 주민님'}!"`); questEvent('do', 'register'); afterBuy(); } }));
+      body.appendChild(itemRow({ icon: '📝', name: '반딧불 마을 주민으로 등록하기', desc: '환영 선물로 별조각을 드려요', right: '무료', onClick: () => { save.registered = true; sfx.quest(); banner('🎉 반딧불 마을 주민이 됐어요!', `모모 촌장: "환영해요, ${save.name ? callName(save.name) : '새내기 주민님'}!"`); questEvent('do', 'register'); afterBuy(); } }));
     }
     h3('🏅 칭호');
     const nr = nextRank(); const tot = totalScore();
     const rb = el('div', 'rank-box');
-    rb.append(el('b', null, RANKS[save.rank].name), document.createTextNode(nr ? `성장 점수 ${tot} / ${nr.need} (레벨 + 능력치 레벨 합)` : '최고 칭호예요! 반딧불 시의 자랑이에요.'));
+    rb.append(el('b', null, RANKS[save.rank].name), document.createTextNode(nr ? `성장 점수 ${tot} / ${nr.need} (레벨 + 능력치 레벨 합)` : '최고 칭호예요! 반딧불 마을의 자랑이에요.'));
     body.appendChild(rb);
     if (nr) {
       body.appendChild(itemRow({
         icon: '🏅', name: `"${nr.name}" 칭호 받기`, desc: tot >= nr.need ? '축하해요! 받을 수 있어요' : `성장 점수가 ${nr.need - tot} 더 필요해요`, right: `✨ +${Math.round((save.rank + 1) * 50 * placeBonus('cityhall'))}`, disabled: tot < nr.need,
-        onClick: () => { if (totalScore() < nr.need) return; save.rank += 1; const rc = Math.round(save.rank * 50 * placeBonus('cityhall')); save.coins += rc; sfx.levelUp(); banner(`🏅 ${RANKS[save.rank].name}!`, `시청에서 새 칭호를 받았어요 · ✨+${rc}`); burst(above(1.5), '#ffe68a', 30, 7); checkQuestDone(); afterBuy(); },
+        onClick: () => { if (totalScore() < nr.need) return; save.rank += 1; const rc = Math.round(save.rank * 50 * placeBonus('cityhall')); save.coins += rc; sfx.levelUp(); banner(`🏅 ${RANKS[save.rank].name}!`, `마을 회관에서 새 칭호를 받았어요 · ✨+${rc}`); burst(above(1.5), '#ffe68a', 30, 7); checkQuestDone(); afterBuy(); },
       }));
     }
     body.appendChild(el('p', 'hint', '운동·공부·수련으로 능력치를 올리고, 던전에서 레벨을 올리면 칭호가 올라가요.'));
@@ -1831,7 +1831,7 @@ function placeCar(dt = 1) {
 let honkCd = 0;
 function driveCar(dt, mx, mz) {
   honkCd = Math.max(0, honkCd - dt);
-  const top = inCity(car.x, car.z) ? 24 : 15; // 도시 길에서 더 빠르다
+  const top = inCity(car.x, car.z) ? 24 : 15; // 마을 길에서 더 빠르다
   if (mz > 0.1) car.v += (car.v < 0 ? 26 : 13) * mz * dt;
   else if (mz < -0.1) car.v += (car.v > 0 ? 28 : 9) * mz * dt;
   else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 6 * dt);
@@ -1893,7 +1893,7 @@ function startRide(kind) {
   } else {
     city.tramSt.boost = 1.7;
     sfx.bell();
-    toast('🚋 전차 지붕에 탔어요. 도시를 한 바퀴 돌아요.');
+    toast('🚋 전차 지붕에 탔어요. 마을을 한 바퀴 돌아요.');
   }
   seatRider(0.016);
 }
@@ -1942,7 +1942,7 @@ function renderFerry() {
   // 큰 섬 항구들은 한 줄짜리 작은 단추로 (목록이 길어지지 않게). 섬에서는 돌아가는 줄이 맨 위, 큰 섬에서는 맨 아래
   const secsTo = (T) => Math.round(voyagePath(D, T).getLength() / SAIL_SPEED);
   const ports = el('div', 'port-row');
-  ports.appendChild(el('span', 'port-label', D.main ? '⚓ 다른 항구' : '🏙️ 반딧불 시'));
+  ports.appendChild(el('span', 'port-label', D.main ? '⚓ 다른 항구' : '🏘️ 반딧불 마을'));
   for (const { T, secs } of HARBORS.filter((T) => T.id !== D.id).map((T) => ({ T, secs: secsTo(T) })).sort((p, q) => p.secs - q.secs)) {
     const pb = el('button', 'port-btn'); pb.type = 'button'; pb.title = `${T.name} · 큰 섬 ${T.side}`;
     pb.append(el('b', '', T.side), el('span', '', `${secs}초`));
@@ -2015,7 +2015,7 @@ function arriveAt(to) {
   const L = to.land; const face = to.boat.yaw + Math.PI;
   player.position.set(L.x, heightAt(L.x, L.z), L.z);
   P.facing = face; player.rotation.y = face; cam.yaw = face; P.snapCam = true; P.onGround = true;
-  if (to.main) banner(`⚓ ${to.name}`, to.id === 'main' ? '반딧불 시에 돌아왔어요' : `반딧불 시 ${to.side} 바닷가`);
+  if (to.main) banner(`⚓ ${to.name}`, to.id === 'main' ? '반딧불 마을에 돌아왔어요' : `반딧불 마을 ${to.side} 바닷가`);
   else if (!save.isles.seen.includes(to.id)) {
     save.isles.seen.push(to.id);
     sfx.quest(); banner(`${to.emoji} ${to.name}`, to.stars ? `새 섬 발견! · 난이도 ${'⭐'.repeat(to.stars)} (던전 Lv ${to.lv})` : `새 섬 발견! · ${to.desc}`);
@@ -2200,7 +2200,7 @@ function planeFloor(x, z, y) {
   if (overSky(x, z, -1) && y > SKY.y - 3) return SKY.y + 0.75; // 하늘섬 위
   const h = heightAt(x, z);
   if (h < SEA_Y - 0.4) return SEA_Y + 0.55;
-  return h + (Math.hypot(x, z) < WORLD_R + 16 ? 32 : 9); // 도시 위는 건물보다 높이
+  return h + (Math.hypot(x, z) < WORLD_R + 16 ? 32 : 9); // 마을 위는 건물보다 높이
 }
 function startPlane(from) {
   if (!canAct() || P.ride) return;
@@ -3374,7 +3374,7 @@ function openDialog(npc) {
   $('dShopBtn').classList.toggle('hidden', !(wp && isOpen(wp) && Math.hypot(npc.x - wp.kx, npc.z - wp.kz) < 4));
   const first = !save.met.includes(npc.id);
   if (first) { save.met.push(npc.id); gainStat('cha', 3, true); questEvent('meet', npc.id); }
-  let opener = first ? '(도시에 막 이사 온 플레이어가 다가와 처음 인사한다)' : '(플레이어가 다가와 말을 건다)';
+  let opener = first ? '(마을에 막 이사 온 플레이어가 다가와 처음 인사한다)' : '(플레이어가 다가와 말을 건다)';
   if (save.talkDay?.day !== save.day) save.talkDay = { day: save.day, ids: [] };
   if (!save.talkDay.ids.includes(npc.id)) { save.talkDay.ids.push(npc.id); questEvent('talk', npc.id); } // "이웃 n명과 이야기"는 하루에 한 사람 한 번
   questEvent('talkto', npc.id);
@@ -3824,7 +3824,7 @@ function startGhost(bp, moving = null) {
   if (moving) { moving.mesh.visible = false; moving.col.off = true; }
   showBuildHint(moving ? 'move' : 'place');
   const p = lp();
-  if (!moving && inCity(p.x, p.z, 2) && !inRect(p.x, p.z, LOT, 3)) toast('🏗️ 도시 안에서는 동쪽 "내 집터"(울타리 친 잔디밭)에만 지을 수 있어요.');
+  if (!moving && inCity(p.x, p.z, 2) && !inRect(p.x, p.z, LOT, 3)) toast('🏗️ 마을 안에서는 동쪽 "내 집터"(울타리 친 잔디밭)에만 지을 수 있어요.');
   updateGhost(0);
 }
 // dir: +1 왼쪽(시계 반대), -1 오른쪽(시계). step 단위에 딱 맞춘다
@@ -3879,7 +3879,7 @@ function updateGhost(dt = 0.016) {
 }
 function placeGhost() {
   if (!ghost) return;
-  if (!ghost.valid) { sfx.fail(); toast(onVillaIsle(ghost.x, ghost.z) ? '여기엔 지을 수 없어요. 별장·마당 시설 자리와 길을 피해 평평한 땅에 지어요.' : '여기엔 지을 수 없어요. 동쪽 "내 집터"나 도시 밖 평평한 빈 땅, 무인도에 지어요.'); return; }
+  if (!ghost.valid) { sfx.fail(); toast(onVillaIsle(ghost.x, ghost.z) ? '여기엔 지을 수 없어요. 별장·마당 시설 자리와 길을 피해 평평한 땅에 지어요.' : '여기엔 지을 수 없어요. 동쪽 "내 집터"나 마을 밖 평평한 빈 땅, 무인도에 지어요.'); return; }
   const { bp, moving, x, z, rot } = ghost;
   const gy = heightAt(x, z);
   if (moving) { // 옮기기: 값은 그대로, 자리만 바꾼다
@@ -4327,7 +4327,7 @@ function step(dt) {
   const wasGround = P.onGround; P.lowCeil = ceil - y0 < 0.25; // 머리 바로 위가 막혀 있으면 뛰지 않는다
   if (dive.on) { P.vy -= (P.vy > -2.6 ? 7 : 0) * dt; player.position.y += P.vy * dt; } else {
     // v5.13: 화면이 느려도(프레임이 낮아도) 점프 높이·거리가 같게, 한 프레임 안의 움직임을 정확히 계산한다 (오르다 꼭대기를 지나면 그 뒤는 내려가는 중력으로).
-    // 도시: 뛰는 속도 12, 중력 오를 때 38 / 내려올 때 56 → 높이 1.89, 체공 0.58초. 던전: 12.5, 36/52 → 높이 2.17
+    // 마을: 뛰는 속도 12, 중력 오를 때 38 / 내려올 때 56 → 높이 1.89, 체공 0.58초. 던전: 12.5, 36/52 → 높이 2.17
     const dun = P.area === 'dungeon'; const gUp = dun ? 36 : 38; const gDn = dun ? (P.plunge ? 0 : 52) : 56;
     let t = dt;
     if (P.vy > 0) { const tu = Math.min(t, P.vy / gUp); player.position.y += P.vy * tu - 0.5 * gUp * tu * tu; P.vy -= gUp * tu; t -= tu; if (t > 0) P.vy = 0; }
@@ -4704,7 +4704,7 @@ skills = createSkills({
     if (it) { togglePanel('skillPanel', false); setPin(it); }
   },
 });
-// 조작 안내 (js/coach.js): 도시에서는 이동·말 걸기만, 전투 기술은 던전에서 하나씩
+// 조작 안내 (js/coach.js): 마을에서는 이동·말 걸기만, 전투 기술은 던전에서 하나씩
 coach = createCoach({
   save, isTouch, persist, sfx,
   box: () => $('toasts'),
@@ -4743,7 +4743,7 @@ const { joinTick, gatePaused } = createAccount({
 });
 $('loading').style.opacity = '0';
 setTimeout(() => $('loading').remove(), 600);
-if (save.migrated) { delete save.migrated; setTimeout(() => banner('🏙️ 마을이 도시로 자랐어요!', '레벨·가방·도구는 그대로, 지었던 건물은 재료로 돌려드렸어요'), 1200); persist(); }
+if (save.migrated) { delete save.migrated; setTimeout(() => banner('🏘️ 마을이 훨씬 커졌어요!', '레벨·가방·도구는 그대로, 지었던 건물은 재료로 돌려드렸어요'), 1200); persist(); }
 if (store.get(Q_KEY)) toggleQuests(true);
 // 테스트용
 window.__game = {

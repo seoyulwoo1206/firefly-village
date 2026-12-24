@@ -64,8 +64,8 @@ async function readText(url) {
   if (url.startsWith('file:')) { const { readFile } = await import('node:fs/promises'); return readFile(new URL(url), 'utf8'); }
   return (await fetch(url)).text();
 }
-// 보내는 글에서 [도시 안내] 부분만 (수정 전에는 뒤에 규칙이 이어졌고, 지금은 맨 끝에 있다)
-export const guidePart = (system) => { const i = system.indexOf('[도시 안내]'); if (i < 0) return ''; const j = system.indexOf('\n\n', i); return system.slice(i, j < 0 ? undefined : j); };
+// 보내는 글에서 [마을 안내] 부분만 (수정 전에는 뒤에 규칙이 이어졌고, 지금은 맨 끝에 있다. 이름을 바꾸기 전 baseline은 [도시 안내])
+export const guidePart = (system) => { const i = system.search(/\[(마을|도시) 안내\]/); if (i < 0) return ''; const j = system.indexOf('\n\n', i); return system.slice(i, j < 0 ? undefined : j); };
 
 // 정해진 씨앗으로 도는 난수 (체험 모드 답이 돌릴 때마다 같게)
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

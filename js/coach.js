@@ -1,5 +1,5 @@
 // v5.32 조작 안내: 처음 온 사람에게 조작을 한꺼번에 보여 주지 않고, 필요한 때에 하나씩 알려 준다.
-// 도시에서는 이동 → 말 걸기만. 전투 기술은 첫 던전에서 하나를 해 보면 다음 것을 알려 준다.
+// 마을에서는 이동 → 말 걸기만. 전투 기술은 첫 던전에서 하나를 해 보면 다음 것을 알려 준다.
 // 알려 준 것은 save.tips에 적어 둔다 (전부터 하던 사람은 main.js normalize가 미리 채워 둔다).
 export const CITY_TIPS = ['move', 'talk'];
 export const FIGHT_TIPS = ['atk', 'roll', 'hold', 'plunge', 'stab'];

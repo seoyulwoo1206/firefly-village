@@ -18,7 +18,7 @@ const JOIN_AFTER = 20 * 60; // 로그인 없이 이만큼(초) 하면 가입을 
 const stashKey = (id) => `fv_save_stash_${id}`;
 
 // G: toast · banner · setText · autoCamLock · refreshShared (main.js의 함수 그대로)
-//    joinDue() 첫 던전을 끝냈나 · idle() 지금 한가한가(도시에서 서 있고 창이 없다) · stopMoving() 걷던 것을 멈춘다
+//    joinDue() 첫 던전을 끝냈나 · idle() 지금 한가한가(마을에서 서 있고 창이 없다) · stopMoving() 걷던 것을 멈춘다
 export function createAccount(G) {
   const { toast, banner, setText, autoCamLock, refreshShared } = G;
   const qs = new URLSearchParams(location.search);
@@ -153,7 +153,7 @@ export function createAccount(G) {
     let remote = null;
     try { remote = await cloud.load(); } catch (e) { console.warn('cloud load', e); if (!e.network) throw e; u.offline = true; }
     if (u.offline) return; // 서버에 못 닿으면 이 기기 기록으로 계속하고, 다음에 닿을 때 맞춘다
-    // 예전 마을(v2) 저장만 계정에 있으면 도시 저장으로 옮겨서 본다
+    // 예전(v2, 작은 마을 시절) 저장만 계정에 있으면 지금 저장으로 옮겨서 본다
     if (remote?.v === 2) { remote = migrateV2(remote); remote.savedAt = 1; } else if (remote?.v !== 3) remote = null;
     let owner = store.get(OWNER_KEY);
     if (!owner && !fresh) { owner = u.id; store.set(OWNER_KEY, owner); } // 이번 판 전부터 로그인해 둔 기기: 이 기록은 이미 이 계정 것

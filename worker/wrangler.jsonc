@@ -1,4 +1,4 @@
-// 반딧불 시 "모두의 Claude" 중계 서버 설정.
+// 반딧불 마을 "모두의 Claude" 중계 서버 설정.
 // 진짜 API 키는 여기에 적지 않아요. Cloudflare 대시보드의 비밀 값(ANTHROPIC_API_KEY)으로만 넣어요.
 {
   "name": "firefly-claude",

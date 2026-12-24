@@ -247,7 +247,7 @@ export function buildDungeon(group, id, floor, opts = {}) {
   const portal = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.25, 12, 36), new THREE.MeshStandardMaterial({ color: '#9bf', emissive: '#6af', emissiveIntensity: 2 }));
   portal.position.set(D.start.x, 2.4, D.start.z + 3.4); portal.userData.keep = true; root.add(portal);
   const pl = new THREE.PointLight('#8cf', 4, 16); pl.position.set(D.start.x, 2.5, D.start.z + 2.4); root.add(pl);
-  const exitLabel = makeLabel(floor > 1 && T.layout !== 'arena' ? '↩ 밖으로' : '↩ 도시로', '#bfe3ff'); exitLabel.position.set(D.start.x, 5.4, D.start.z + 3.4); exitLabel.scale.set(3, 0.75, 1); root.add(exitLabel);
+  const exitLabel = makeLabel(floor > 1 && T.layout !== 'arena' ? '↩ 밖으로' : '↩ 마을로', '#bfe3ff'); exitLabel.position.set(D.start.x, 5.4, D.start.z + 3.4); exitLabel.scale.set(3, 0.75, 1); root.add(exitLabel);
   D.exit = { x: D.start.x, z: D.start.z + 2.2 };
 
   // 아래층 계단 (또는 보스 자리)

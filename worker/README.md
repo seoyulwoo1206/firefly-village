@@ -2,7 +2,7 @@
 
 > **지금 상태: 준비 중.** 서버를 아직 올리지 않았고 `js/ai-config.js`의 주소도 비어 있어서, 게임은 키가 없으면 체험 모드로 돌아가요. 켜는 순서는 아래 "처음 한 번 설치하기"에 있어요. 이 줄은 서버를 켠 뒤에 지워요.
 
-키가 없는 플레이어도 Claude와 이야기할 수 있게, 반딧불 시가 대신 Claude에 물어봐 주는 작은 서버예요(Cloudflare Worker, 무료 요금제).
+키가 없는 플레이어도 Claude와 이야기할 수 있게, 반딧불 마을이 대신 Claude에 물어봐 주는 작은 서버예요(Cloudflare Worker, 무료 요금제).
 
 게임은 누구나 코드를 볼 수 있는 공개 사이트라서 API 키를 게임 안에 넣으면 바로 도둑맞아요. 그래서 키는 이 서버의 **비밀 값**에만 두고, 게임은 키 없이 이 서버로 요청을 보내요.
 
@@ -16,7 +16,7 @@
 | 이 주소의 게임에서 온 요청만 받기 | `https://seoyulwoo1206.github.io` | `ALLOWED_ORIGINS` |
 | 모델은 서버가 정함 (보낸 쪽이 못 바꿈) | Claude Haiku 5.5 | `MODEL` |
 | 답 길이·생각 깊이도 서버가 정함 | 대화·이야기 3,000토큰 / 설계 10,000토큰 | `src/index.js`의 `KINDS` |
-| 반딧불 시의 요청 모양만 받기 | 시스템 글 + 한 마디 + 답 형식, 길이 제한 | `src/index.js` |
+| 반딧불 마을의 요청 모양만 받기 | 시스템 글 + 한 마디 + 답 형식, 길이 제한 | `src/index.js` |
 | 로그인 안 한 기기 하루 횟수 | 30번 | `PER_DEVICE_DAY` |
 | 로그인한 계정 하루 횟수 | 50번 | `PER_USER_DAY` |
 | 같은 인터넷 주소(학교·집 와이파이) 하루 횟수 | 200번 | `PER_IP_DAY` |
@@ -46,7 +46,7 @@
    - **Workers & Pages** → **Create application** → **GitHub** → `firefly-village` 저장소 고르기
    - 프로젝트 이름은 꼭 `firefly-claude`(`wrangler.jsonc`의 `name`과 다르면 올리다 실패해요), **Root directory**는 `worker`, 나머지는 그대로 두고 **Save and Deploy**
 3. 만들어진 Worker → **Settings** → **Variables and Secrets** → **Add** → Type을 **Secret**, 이름 `ANTHROPIC_API_KEY`, 값에 1번의 키 → **Deploy**
-4. Worker 주소(`https://firefly-claude.<내 이름>.workers.dev`)를 브라우저로 열어 "반딧불 시 · 모두의 Claude 중계 서버예요."가 보이는지 확인해요.
+4. Worker 주소(`https://firefly-claude.<내 이름>.workers.dev`)를 브라우저로 열어 "반딧불 마을 · 모두의 Claude 중계 서버예요."가 보이는지 확인해요.
 5. 그 주소를 `js/ai-config.js`의 `url`에 적고(`index.html`·`main.js`의 `?v=` 숫자도 올려요) main에 합치면 끝. 이 주소는 공개돼도 괜찮아요.
 6. 켠 뒤: 이 파일 맨 위의 "준비 중" 줄과 큰 `README.md`의 "준비 중"을 지우고, 게임에서 주민에게 말을 걸어 ✨ 배지와 남은 횟수가 보이는지 확인해요. 며칠 동안 [Billing](https://platform.claude.com/spending/billing)의 남은 크레딧이 하루 0.6달러(`DAILY_USD`)보다 빨리 줄지 않는지 봐요. 더 빨리 줄면 서버가 세는 값이 실제보다 적은 거니 `src/index.js`의 `PRICE`를 확인해요.
 

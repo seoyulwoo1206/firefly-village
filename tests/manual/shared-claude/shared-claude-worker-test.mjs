@@ -1,7 +1,7 @@
 // "모두의 Claude" 중계 서버(worker/) 시험. 먼저 가짜 Claude(upstream.mjs, 9911)와 wrangler dev(8787)를 켜 둔다.
 // node shared-claude-worker-test.mjs
 const W = 'http://localhost:8787'; const O = 'http://localhost:8000';
-const sys = '"반딧불 시"는 바다 위 작은 섬에 있는 도시다.';
+const sys = '"반딧불 마을"은 바다 위 작은 섬에 있는 마을이다.';
 const schema = { type: 'object', properties: { line: { type: 'string' } }, required: ['line'], additionalProperties: false };
 const good = (extra = {}) => ({ model: 'claude-opus-5-5', max_tokens: 100000, system: [{ type: 'text', text: sys }], output_config: { effort: 'max', format: { type: 'json_schema', schema } }, messages: [{ role: 'user', content: '안녕' }], ...extra });
 const call = (body, h = {}) => fetch(`${W}/v1/messages`, { method: 'POST', headers: { origin: O, 'content-type': 'application/json', 'x-fv-device': 'dev-aaaa-0001', 'x-fv-kind': 'npc', ...h }, body: JSON.stringify(body) });

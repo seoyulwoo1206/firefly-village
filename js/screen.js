@@ -329,6 +329,9 @@ export function createScreen(G) {
       const limit = (land ? vh : (tbR ? tbR.top : vh)) - 8 - combo.offsetHeight;
       combo.style.top = px(Math.max(40, Math.min(limit, Math.max(vh * (land ? 0.34 : 0.4), laneBottom + 6))));
       if (land && tbR) combo.style.right = px(vw - tbR.left + 14);
+      // 알림 줄이 거기까지 내려와 있으면 알림 줄을 숫자 왼쪽까지만
+      const c = combo.getBoundingClientRect(); const l = laneBox();
+      if (l.height > 2 && l.left < c.right && l.right > c.left && l.top < c.bottom && l.bottom > c.top && c.left - 6 - l.left >= 150) lane.style.right = px(vw - c.left + 6);
     }
     // --- 건물 놓기 안내: 조이스틱과 단추 사이에 들어가면 거기, 아니면 그 위
     if (shown(hint)) {

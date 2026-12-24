@@ -90,7 +90,7 @@ async function sweep(t, page, measure, land) {
       G.enterDungeon('sewer', 3); G.sim(0.5);
       G.monsters.find((m) => m.userData.boss).userData.aggro = true;
       G.P.hits = 12; G.P.hitChainT = 30; c.textContent = '12'; c.dataset.big = '2'; c.classList.remove('hidden');
-      window.__toasts(2);
+      window.__toasts(2); G.gainXp(99999); // 레벨 업 큰 알림까지 같이
     });
     const r = await clean('던전');
     for (const id of ['#dunHud', '#bossBar', '#comboHud']) assert.ok(r.boxes.some((b) => b.name === id), `${id}이(가) 보여야 해요`);

@@ -3432,9 +3432,18 @@ function enterDungeon(id, floor = 1, opts = {}) {
   if (id === 'moss' && floor === 1 && !run.train && !save.dun.moss && !save.tips.includes('atk')) {
     let edge = 0; while (D.pit?.inPit(0, edge) && edge < 20) edge += 0.5; // 낭떠러지 끝 (동굴 모양은 들어올 때마다 다르다)
     const clear = (x, z) => !D.colliders.some((c) => (c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 1.6 && Math.abs(z - c.z) < c.hd + 1.6 : Math.hypot(x - c.x, z - c.z) < c.r + 1.6)) && !D.nodeSpots.some(([nx, nz]) => Math.hypot(x - nx, z - nz) < 2.4);
-    const spots = [[-7, edge + 4], [7, edge + 4], [-15, edge + 7], [15, edge + 7], [-11, sz + 3], [11, sz + 3], [-19, sz], [19, sz], [0, edge + 3]].filter(([x, z]) => clear(D.start.x + x, z)).slice(0, 3).map(([x, z]) => ({ spec: 'slime', x: D.start.x + x, z }));
-    const rest = D.plan.filter((s) => !s.pit && !s.boss).sort((a, b2) => Math.hypot(a.x - D.start.x, a.z - sz) - Math.hypot(b2.x - D.start.x, b2.z - sz)); // 자리가 모자라면 원래 자리 가운데 가까운 곳
-    D.plan = [...spots, ...rest.map((s) => ({ ...s, spec: 'slime' }))].slice(0, 3);
+    const picked = [[-7, edge + 4], [7, edge + 4], [-15, edge + 7], [15, edge + 7], [-11, sz + 3], [11, sz + 3], [-19, sz], [19, sz], [0, edge + 3]].filter(([x, z]) => clear(D.start.x + x, z)).slice(0, 3);
+    // 바위·광석에 가려 세 자리가 안 나오면 입구 쪽(낭떠러지 앞)에서 빈자리를 더 찾는다. 서로, 그리고 들어오는 자리와 너무 붙지 않게
+    for (let z = edge + 4; picked.length < 3 && z <= sz + 3; z += 1.5) {
+      for (const x of [-9, 9, -5, 5, -13, 13, -17, 17, -3, 3, -11, 11, -15, 15, -7, 7, -19, 19, 0]) {
+        if (picked.length >= 3) break;
+        if (Math.hypot(x, z - sz) > 5 && clear(D.start.x + x, z) && picked.every(([px, pz]) => Math.hypot(px - x, pz - z) > 4)) picked.push([x, z]);
+      }
+    }
+    const spots = picked.map(([x, z]) => ({ spec: 'slime', x: D.start.x + x, z }));
+    const byNear = (a, b2) => Math.hypot(a.x - D.start.x, a.z - sz) - Math.hypot(b2.x - D.start.x, b2.z - sz);
+    const rest = D.plan.filter((s) => !s.pit && !s.boss).sort(byNear); // 그래도 모자라면 원래 자리 가운데 가까운 곳 (낭떠러지 앞쪽 먼저)
+    D.plan = [...spots, ...[...rest.filter((s) => s.z > edge + 2), ...rest.filter((s) => s.z <= edge + 2)].map((s) => ({ ...s, spec: 'slime' }))].slice(0, 3);
     D.needKills = D.plan.length;
     run.firstFight = true;
   } else run.firstFight = false;

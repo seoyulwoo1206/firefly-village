@@ -135,6 +135,7 @@ Claude가 하는 일:
 - `js/save.js` 이 기기 저장(새 저장 만들기, 예전 저장 옮기기), `js/account.js` 첫 화면·로그인 창과 계정 기록 맞추기, `js/dom.js` 화면 도우미 (main.js에서 떼어 냄)
 - `js/quests.js` 미션(장 미션·오늘의 이야기·이웃의 부탁·길드 의뢰)을 세고 미션 창에 보여 주기 (main.js에서 떼어 냄. 미션 내용은 `js/chapters.js`·`js/missions.js`·`js/data.js`)
 - `js/combat.js` 전투(몬스터 내보내기·피해 계산·내 공격과 기술 쓰기·모으기와 내려찍기·몬스터와 보스의 공격) (main.js에서 떼어 냄. 던전 드나들기는 main.js, 기술 목록은 `js/skills.js`)
+- `js/screen.js` 화면에 겹쳐 그리는 것(알림·배너, HUD 숫자, 가방과 단축 칸, 창 여닫기, HUD 자리 잡기), `js/map.js` 미니맵과 큰 지도, `js/settings.js` 설정 창과 Claude 모드 표시 (main.js에서 떼어 냄)
 - `js/keystore.js` Claude API 키를 두는 곳(기본은 탭에만, 예전 localStorage 키는 옮기고 지움)
 - `tests/` 브라우저 없이 도는 확인: `node --test "tests/*.test.mjs"` (키 보관, 계정 "나만 보기" 다시 시도)
 - `js/names.js` 플레이어 이름 다듬기와 부르는 말("민준아" · "민준 님")

@@ -91,7 +91,7 @@ test('처음 온 사람: 바로 시작해서 첫 전투까지', async (t) => {
   await t.test('처음 들어간 이끼 동굴 1층은 입구 쪽에 슬라임 3마리만 (동굴 모양이 달라도)', async () => {
     const rows = await G(() => {
       const g2 = window.__game; const out = [];
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 40; i++) { // 바위·광석이 입구 쪽 자리를 가리는 동굴은 열에 하나쯤이라 넉넉히 지어 본다
         delete g2.save.dun.moss;
         g2.enterDungeon('moss', 1);
         let edge = 0; while (g2.D.pit.inPit(0, edge)) edge += 0.5;

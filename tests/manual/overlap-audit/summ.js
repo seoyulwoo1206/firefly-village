@@ -4,7 +4,7 @@ const tag = process.argv[2] || 'before';
 const dir = path.join(__dirname, 'shots', tag);
 const files = fs.readdirSync(dir).filter((f) => f.startsWith('report-') && (process.argv.length < 4 || process.argv.slice(3).some((v) => f.includes(v))));
 // 큰 창(모달)이 위에 뜬 겹침은 정상이라 뺀다
-const MODAL = /^(#placePanel|#statPanel|#buildPanel|#mapPanel|#ferryPanel|#villaPanel|#settings|#loginDlg|\.mini-card|\.pv-card|#help|\.sv)/;
+const MODAL = /^(#placePanel|#statPanel|#buildPanel|#mapPanel|#ferryPanel|#villaPanel|#settings|#loginDlg|\.mini-card|\.pv-card|#help|\.sv|#menuRow|#skillPanel|#petPanel|#treasurePanel|#eventPanel|#eventShopPanel|#eggLetter)/;
 for (const f of files) {
   const rep = JSON.parse(fs.readFileSync(path.join(dir, f)));
   console.log(`\n===== ${f}`);

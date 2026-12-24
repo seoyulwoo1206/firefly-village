@@ -15,11 +15,12 @@ const HELPERS = () => {
   const g = window.__game; const s = g.save; const $ = (id) => document.getElementById(id);
   window.__t = {
     rich() {
-      localStorage.setItem('fv_help_seen_v3', '1'); $('help').classList.add('hidden');
+      $('help')?.classList.add('hidden');
       s.level = 14; s.coins = 123456; s.registered = true; s.skills = ['spin', 'bolt']; s.xp = 40; s.day = 12; s.hp = 180; s.energy = 120;
       Object.assign(s.inventory, { 나무: 120, 돌: 88, '빛나는 수정': 14, '고대 목재': 9, 이끼: 21, '끈적 젤리': 33, '낡은 톱니': 12, '불씨 광석': 7, '서리 결정': 5, '은빛 송어': 4, '무지개 붕어': 2, '회복 물약': 6, 도토리빵: 12, '꿀 도넛': 3, 꼬치: 2, 꽃다발: 2, '귀환 깃털': 1, 당근: 5, 방울버섯: 8, 진주: 3 });
       s.buffs = { atk: { id: 'atk', val: 0.2, until: s.day + 5, icon: '💪' }, xp: { id: 'xp', val: 0.2, until: s.day + 5, icon: '📖' } };
       for (const k of Object.keys(s.stats)) s.stats[k].lv = 6;
+      s.intro = { ...(s.intro || {}), pet: true, event: true, treasure: true, stars: true }; // 새 재미(펫·행사·보물)도 열린 상태로
       s.tools.sword = 2; s.tools.axe = 1; s.tools.armor = 1;
       // 이웃 부탁 3개
       const ids = Object.keys(s.npcs);
@@ -39,7 +40,7 @@ const HELPERS = () => {
       if ($('menuRow').classList.contains('open')) $('menuBtn').click();
       try { g.cancelGhost(); } catch (e) { /* */ }
       try { if (g.pv.open) g.closePreview(); } catch (e) { /* */ }
-      $('help').classList.add('hidden');
+      $('help')?.classList.add('hidden');
       $('toasts').replaceChildren(); $('banner').classList.add('hidden');
       g.sim(0.1); g.layoutHud();
     },
@@ -77,7 +78,7 @@ sc('16-dialog-toast-banner', async (p) => { await ev(p, () => { __t.toasts(2); _
 sc('17-dialog-type', async (p) => { await ev(p, () => { document.getElementById('toasts').replaceChildren(); document.getElementById('banner').classList.add('hidden'); document.getElementById('dTypeBtn').click(); __game.sim(0.1); }); });
 sc('18-settings', async (p) => { await ev(p, () => { __t.closeAll(); document.getElementById('settingsBtn').click(); document.getElementById('keysBox').open = true; }); });
 sc('19-login', async (p) => { await ev(p, () => { __t.closeAll(); document.getElementById('loginDlg').showModal(); }); });
-sc('20-help', async (p) => { await ev(p, () => { __t.closeAll(); document.getElementById('help').classList.remove('hidden'); }); });
+sc('20-help', async (p) => { await ev(p, () => { __t.closeAll(); document.getElementById('help')?.classList.remove('hidden'); }); });
 sc('21-night-quests', async (p) => { await ev(p, () => { const g = __game; __t.closeAll(); g.teleport('city', 0, 2); g.setHour(22); g.sim(0.2); g.renderQuests(); g.layoutHud(); }); });
 sc('22-preview', async (p) => { await ev(p, () => { const g = __game; __t.closeAll(); g.setHour(12); document.getElementById('buildBtn').click(); g.sim(0.1); const b = document.querySelector('#buildList .build-item'); b && b.click(); g.sim(0.1); }); await sleep(600); });
 sc('23-build-ghost', async (p) => { await ev(p, () => { const g = __game; if (g.pv.open) g.closePreview(true); g.sim(0.2); g.layoutHud(); }); await sleep(300); });
@@ -103,6 +104,15 @@ sc('46-starview', async (p) => { await ev(p, () => { __t.closeAll(); const g = _
 sc('47-dive', async (p) => { await ev(p, () => { __t.closeAll(); const g = __game; g.setHour(12); const D = g.ALL_DOCKS.find((d) => d.id === 'main') || g.ALL_DOCKS[0]; g.startSail(D); g.sim(0.3); g.sail.x = g.REEF.x; g.sail.z = g.REEF.z; g.sim(0.2); g.startDive(); }); await sleep(1800); await ev(p, () => { __game.sim(0.5); __game.layoutHud(); }); }, { fresh2: true, reload: true });
 sc('48-funride', async (p) => { await ev(p, () => { __t.closeAll(); const g = __game; const r = g.isles.rides[0]; g.teleport('city', r.board.x, r.board.z); g.sim(0.1); g.startFunRide(r); g.sim(2); g.layoutHud(); }); await sleep(300); }, { reload: true });
 sc('49-dialog-long-offer', async (p) => { await ev(p, () => { __t.closeAll(); const g = __game; const $ = (id) => document.getElementById(id); g.setHour(12); const n = g.residents.list[1]; g.teleport('city', n.x + 1.5, n.z + 1.5); g.sim(0.1); g.openDialog(n); g.sim(0.3); }); await sleep(1500); await ev(p, () => { const $ = (id) => document.getElementById(id); $('dLine').textContent = '어머, 마침 잘 왔구나! 요즘 빵집 오븐이 말썽이라 걱정이 이만저만이 아니란다. 불씨 광석이 조금만 있으면 고칠 수 있을 텐데, 혹시 구해다 줄 수 있겠니? 답례는 넉넉히 하마.'; $('dQuest').classList.remove('hidden'); $('dQuest').classList.add('offer'); $('dQuestText').textContent = '📋 부탁: 불씨 광석 4개 구해다 주기 → ✨40 (광산 던전에서 캘 수 있어요)'; document.querySelector('.d-ask').classList.remove('hidden'); __game.sim(0.1); __game.layoutHud(); __t.toasts(1); }); }, { reload: true });
+
+// 나중에 들어온 창들: 기술·펫·보물 도감·행사 달력, 편지, 던전 조작 안내
+sc('50-skill-panel', async (p) => { await ev(p, () => { __t.rich(); __t.closeAll(); __game.skills.toggle(true); __game.sim(0.1); }); }, { reload: true });
+sc('51-pet-panel', async (p) => { await ev(p, () => { __t.closeAll(); __game.pets.open(); __game.sim(0.1); }); });
+sc('52-treasure-panel', async (p) => { await ev(p, () => { __t.closeAll(); __game.treasure.toggle(true); __game.sim(0.1); }); });
+sc('53-event-panel', async (p) => { await ev(p, () => { __t.closeAll(); __game.events.toggle(true); __game.sim(0.1); }); });
+sc('54-egg-letter', async (p) => { await ev(p, () => { __t.closeAll(); __game.eggs.openLetter(); __game.sim(0.1); __t.toasts(1); }); }, { after: (p) => ev(p, () => { try { __game.eggs.closeLetter(); } catch (e) { /* */ } }) });
+sc('55-dungeon-coach', async (p) => { await ev(p, () => { __t.closeAll(); const g = __game; g.save.tips = ['move', 'talk']; g.enterDungeon(Object.keys(g.save.dun)[0] || 'cave', 1); g.sim(3); g.layoutHud(); }); await sleep(400); await ev(p, () => { __game.sim(0.3); __t.toasts(2); }); }, { reload: true });
+sc('56-dungeon-boss-coach-banner', async (p) => { await ev(p, () => { const g = __game; const $ = (id) => document.getElementById(id); $('bossBar').classList.remove('hidden'); $('bossName').textContent = '👑 불씨 광산의 주인 이글이글 대장'; $('comboHud').classList.remove('hidden'); $('comboHud').textContent = '12'; g.gainXp(99999); g.sim(0.05); g.layoutHud(); }); }, { reload: true });
 
 (async () => {
   const b = await launch();

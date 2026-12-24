@@ -33,6 +33,7 @@ export function createScreen(G) {
     b.classList.remove('hidden');
     // 큰 알림은 대화창 위쪽으로, 좁은 화면에서는 미션 창 아래로 (글자끼리 겹치지 않게)
     b.style.top = '';
+    if (document.body.classList.contains('ph')) { clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.add('hidden'), ms); queueLayout(); return; } // 폰은 알림 줄 안에서 차례로 놓인다
     const bw = b.offsetWidth; const bh = b.offsetHeight; const bx = innerWidth / 2 - bw / 2; const by = b.offsetTop;
     const hits = (e) => { if (!shown(e)) return null; const r = e.getBoundingClientRect(); return r.left < bx + bw - 2 && r.right > bx + 2 && r.top < by + bh && r.bottom > by ? r : null; };
     const d = hits($('dialog')); const qr = d ? null : hits($('quests'));
@@ -187,7 +188,9 @@ export function createScreen(G) {
   const panelOpen = (id) => !$(id).classList.contains('hidden');
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $(b.dataset.close).classList.add('hidden')));
   // 왼쪽 알림 칩(길 안내·화면 고정·파쿠르·배달)은 언제나 상태 창 바로 아래에 둔다. 상태 창 높이가 화면마다 달라서 직접 잰다.
+  let layoutQueued = false;
   function placeChips() {
+    if (document.body.classList.contains('ph')) { queueLayout(); return; } // 폰은 layoutHud가 왼쪽 줄을 한꺼번에 정한다
     const r = $('hud').getBoundingClientRect();
     if (!r.height) return;
     $('chips').style.top = `${Math.round(r.bottom + 6)}px`;
@@ -201,11 +204,151 @@ export function createScreen(G) {
   // 미션 창·가방·던전 표시는 크기가 그때그때 달라서, 서로 닿으면 자리를 비켜 준다.
   const hitBox = (a, b, pad = 2) => a.width > 0 && b.width > 0 && a.left < b.right - pad && a.right > b.left + pad && a.top < b.bottom - pad && a.bottom > b.top + pad;
   const shown = (e) => e && !e.classList.contains('hidden') && e.getClientRects().length > 0;
-  let layoutQueued = false;
   function queueLayout() { if (layoutQueued) return; layoutQueued = true; requestAnimationFrame(() => { layoutQueued = false; layoutHud(); }); }
+  // 폰 전용: 화면이 좁아서 CSS 고정 자리로는 서로 닿는다. 보이는 것들을 직접 재서 왼쪽 줄·오른쪽 줄·알림 줄로 나눠 놓는다.
+  const PHONE_OWN = ['left', 'right', 'top', 'bottom', 'width', 'maxWidth', 'maxHeight', 'transform'];
+  const clearBox = (e) => { if (e) for (const k of PHONE_OWN) e.style[k] = ''; };
+  const px = (n) => `${Math.round(n)}px`;
+  const phoneBoxes = () => [$('quests'), $('dunHud'), $('bossBar'), $('trainHud'), $('chips'), $('lane'), $('comboHud'), $('buildHint'), $('toasts'), $('dialog'), $('invPanel')];
+  function layoutPhone(vw, vh) {
+    const B = document.body; const land = vw > vh;
+    B.classList.toggle('ph-land', land); B.classList.toggle('ph-port', !land);
+    const hud = $('hud'); const q = $('quests'); const qb = $('qBody'); const tb = document.querySelector('.tbtns'); const joyE = $('joy');
+    const dlg = $('dialog'); const bag = $('invPanel'); const dh = $('dunHud'); const bb = $('bossBar'); const th = $('trainHud');
+    const chips = $('chips'); const lane = $('lane'); const combo = $('comboHud'); const hint = $('buildHint'); const ts = $('toasts');
+    const mapE = document.querySelector('.map-wrap'); const menuB = $('menuBtn');
+    for (const e of phoneBoxes()) clearBox(e);
+    qb.style.maxHeight = ''; q.classList.remove('squeezed', 'tucked'); ts.style.minWidth = ''; ts.classList.remove('few');
+    chips.classList.remove('row'); lane.classList.remove('tight', 'tiny');
+    const modal = B.classList.contains('modal-open'); const talking = shown(dlg); const bagOpen = shown(bag);
+    if (modal) { lane.style.top = 'auto'; lane.style.bottom = '6px'; return; } // 큰 창 아래 한 줄
+    const hudR = hud.getBoundingClientRect(); const menuR = menuB.getBoundingClientRect();
+    const joyR = shown(joyE) ? joyE.getBoundingClientRect() : null; const tbR = shown(tb) ? tb.getBoundingClientRect() : null;
+    // --- 왼쪽 줄: 상태 창 → (세로) 던전 표시 → 훈련 목표 → 알림 칩
+    let ly = hudR.bottom + 6;
+    if (!talking) {
+      // 세로: 옆에 지도·미션 창이 내려와 있으면 그 왼쪽까지만 (글이 길면 줄을 바꾼다)
+      const fit = (e) => {
+        const r0 = e.getBoundingClientRect(); let lim = vw - 8;
+        for (const o of [mapE, q]) { if (!shown(o)) continue; const r = o.getBoundingClientRect(); if (r.top < r0.bottom + 30 && r.bottom > r0.top) lim = Math.min(lim, r.left - 6); }
+        e.style.maxWidth = px(Math.max(120, lim - r0.left));
+      };
+      if (!land && shown(dh)) { dh.style.top = px(ly); dh.style.left = px(hudR.left); ly = dh.getBoundingClientRect().bottom + 6; }
+      if (!land && shown(th)) { th.style.top = px(ly); th.style.left = px(hudR.left); fit(th); ly = th.getBoundingClientRect().bottom + 6; }
+      chips.style.top = px(ly); chips.style.left = px(hudR.left);
+      if (!land && chips.getBoundingClientRect().height > 2) fit(chips);
+      const cr = chips.getBoundingClientRect();
+      if (cr.height > 2) ly = cr.bottom + 6;
+    }
+    const leftBottom = ly - 6;
+    const colRight = () => bag.getBoundingClientRect().left;
+    let laneTop; let laneL = 8; let laneR = 8;
+    if (land) {
+      // --- 가로: 상태 창 오른쪽이 가운데 줄 (미션 줄 → 던전 표시 → 보스 체력 → 알림)
+      let colL = hudR.right + 8; let colR = vw - 8;
+      let y = 6;
+      if (!talking) {
+        // 가방은 오른쪽에 위아래로 꽉 차게 뜬다 (☰·지도·미션 줄·조작 단추는 그동안 숨는다)
+        if (bagOpen) { bag.style.bottom = '8px'; bag.style.right = '8px'; bag.style.maxHeight = px(vh - 14); }
+        colR = (bagOpen ? bag.getBoundingClientRect().left : Math.min(menuR.left, mapE.getBoundingClientRect().left)) - 8;
+        if (shown(q) && !bagOpen) {
+          if (!q.classList.contains('closed')) {
+            q.style.left = px(colL); q.style.right = px(vw - menuR.left + 8);
+            if (q.getBoundingClientRect().bottom > mapE.getBoundingClientRect().top - 2) q.style.right = px(vw - colR); // 두 줄이 되면 지도 왼쪽까지만
+          } else q.style.left = px(colL);
+          y = q.getBoundingClientRect().bottom + 6;
+        }
+        // 알림 칩이 조이스틱까지 내려오면 가운데 줄로 올려 가로로 늘어놓는다
+        if (joyR && chips.getBoundingClientRect().height > 2 && chips.getBoundingClientRect().bottom > joyR.top - 4) {
+          chips.classList.add('row'); chips.style.top = px(y); chips.style.left = px(colL); chips.style.maxWidth = px(colR - colL);
+          y = chips.getBoundingClientRect().bottom + 6;
+        }
+        // 훈련 목표는 가운데 줄 왼쪽에 세우고, 나머지는 그 오른쪽에
+        if (shown(th)) { th.style.top = px(y); th.style.left = px(colL); colL = th.getBoundingClientRect().right + 8; }
+        if (shown(dh)) { dh.style.top = px(y); dh.style.left = px((colL + colR) / 2); y = dh.getBoundingClientRect().bottom + 6; }
+        if (shown(bb)) { bb.style.top = px(y); bb.style.left = px(colL); bb.style.width = px(colR - colL); bb.style.transform = 'none'; y = bb.getBoundingClientRect().bottom + 6; }
+      } else {
+        // 대화창은 상태 창 오른쪽에. 위에 알림 한 줄 자리는 남긴다 (자리는 아래에서 알림 높이에 맞춘다)
+        dlg.style.left = px(colL); dlg.style.right = '8px';
+      }
+      laneTop = y; laneL = colL; laneR = vw - colR;
+    } else {
+      // --- 세로: 오른쪽 줄은 ☰ → 지도 → 미션. 그 아래가 보스 체력과 알림 줄
+      if (talking) {
+        // 대화 중엔 상태 창만 남는다. 알림은 상태 창 오른쪽, 대화창은 상태 창 아래까지만
+        laneTop = hudR.top; laneL = hudR.right + 8;
+      } else {
+        let rb = mapE.getBoundingClientRect().bottom;
+        if (shown(q) && !bagOpen) {
+          // 미션 창이 조작 단추까지 내려오면 창 안에서 스크롤
+          const lim = (tbR ? tbR.top : vh) - 8 - 80;
+          const room = Math.round(lim - qb.getBoundingClientRect().top - 10);
+          if (!q.classList.contains('closed')) { if (room < 60) q.classList.add('squeezed'); else qb.style.maxHeight = px(room); }
+          rb = q.getBoundingClientRect().bottom;
+        }
+        let stack = Math.max(leftBottom, rb);
+        if (shown(bb)) { bb.style.top = px(stack + 6); bb.style.left = '12px'; bb.style.width = px(vw - 24); bb.style.transform = 'none'; stack = bb.getBoundingClientRect().bottom; }
+        laneTop = stack + 6;
+      }
+    }
+    lane.style.top = px(laneTop); lane.style.left = px(laneL); lane.style.right = px(laneR);
+    // 가로: 알림 줄이 길어져 오른쪽 조작 단추까지 내려오면 단추 왼쪽으로 좁히고, 그래도 가방 단추에 닿으면 가장 새 알림 하나만
+    const laneBox = () => lane.getBoundingClientRect();
+    if (talking) {
+      // 대화 중: 알림은 가장 새 것 하나만 작게. 대화창은 알림(세로는 상태 창도) 아래까지만 커지고, 넘치면 안에서 스크롤
+      lane.classList.add('tight');
+      const lb = laneBox(); const top = Math.max(land ? 34 : hudR.bottom, lb.height > 2 ? lb.bottom : 0);
+      dlg.style.maxHeight = px(vh - 8 - top - 8);
+    } else if (land && bagOpen) {
+      // 가로 + 가방: 알림은 조이스틱과 가방 사이 아래쪽에 하나만
+      lane.classList.add('tight'); lane.style.top = 'auto'; lane.style.bottom = '8px';
+      lane.style.left = px((joyR ? joyR.right : 0) + 8); lane.style.right = px(vw - colRight() + 8);
+    } else {
+      // 알림 줄이 길어져 조작 단추(세로는 가방 단추)까지 내려오면 그 옆으로 좁히고, 그래도 닿으면 가장 새 알림 하나만
+      const hits = (e, pad = 4) => { if (!shown(e)) return false; const a = laneBox(); const b = e.getBoundingClientRect(); return a.height > 2 && a.left < b.right && a.right > b.left && a.bottom > b.top - pad && a.top < b.bottom; };
+      const inv = $('invBtn');
+      if (land) { if (hits(tb) && tbR.left - 8 - laneBox().left >= 180) lane.style.right = px(vw - tbR.left + 8); }
+      else if (hits(inv)) lane.style.left = px(inv.getBoundingClientRect().right + 8);
+      if (hits(inv) || hits(tb) || hits(joyE)) lane.classList.add('tight');
+      if (hits(inv) || hits(tb) || hits(joyE)) lane.classList.add('tiny'); // 그래도 닿으면 큰 알림은 제목만
+      // 그 뒤에 알림이 더 길어져도 아래 단추를 덮지 못하게 높이를 막아 둔다 (넘치면 오래된 알림부터 잘린다)
+      const lb = laneBox(); let cap = vh - 6 - lb.top;
+      for (const e of [inv, tb, joyE]) { if (!shown(e)) continue; const r = e.getBoundingClientRect(); if (lb.left < r.right && lb.right > r.left && r.bottom > lb.top) cap = Math.min(cap, r.top - 6 - lb.top); }
+      lane.style.maxHeight = px(Math.max(30, cap));
+    }
+    // --- 가방: 가로는 오른쪽 서랍(위에서 잡음), 세로는 알림 두 줄 자리 아래 오른쪽 구석(조이스틱은 안 가린다)
+    if (bagOpen && !land) {
+      bag.style.bottom = '8px'; bag.style.right = '8px';
+      bag.style.width = px(Math.max(200, Math.min(270, vw - 16, vw - 8 - ((joyR ? joyR.right : 0) + 8))));
+      const lh = lane.getBoundingClientRect().height; // 알림 두 줄 자리는 늘 비워 두고, 큰 알림이 뜨면 그만큼 더 비킨다
+      bag.style.maxHeight = px(Math.max(170, vh - 8 - (laneTop + Math.max(64, lh + 6))));
+    }
+    // --- 연속 타격 숫자: 세로는 오른쪽 가장자리, 가로는 조작 단추 바로 왼쪽. 알림 줄 아래
+    if (shown(combo)) {
+      const lb = laneBox(); const laneBottom = lb.height > 2 && lane.style.top !== 'auto' ? lb.bottom : laneTop;
+      const limit = (land ? vh : (tbR ? tbR.top : vh)) - 8 - combo.offsetHeight;
+      combo.style.top = px(Math.max(40, Math.min(limit, Math.max(vh * (land ? 0.34 : 0.4), laneBottom + 6))));
+      if (land && tbR) combo.style.right = px(vw - tbR.left + 14);
+      // 알림 줄이 거기까지 내려와 있으면 알림 줄을 숫자 왼쪽까지만
+      const c = combo.getBoundingClientRect(); const l = laneBox();
+      if (l.height > 2 && l.left < c.right && l.right > c.left && l.top < c.bottom && l.bottom > c.top && c.left - 6 - l.left >= 150) lane.style.right = px(vw - c.left + 6);
+    }
+    // --- 건물 놓기 안내: 조이스틱과 단추 사이에 들어가면 거기, 아니면 그 위
+    if (shown(hint)) {
+      const gapL = joyR ? joyR.right + 8 : 8; const gapR = tbR ? tbR.left - 8 : vw - 8;
+      hint.style.left = px((gapL + gapR) / 2);
+      if (gapR - gapL < 150) { hint.style.left = '50%'; hint.style.bottom = px(vh - Math.min(joyR ? joyR.top : vh, tbR ? tbR.top : vh) + 8); }
+      else hint.style.maxWidth = px(gapR - gapL);
+      if (hint.getBoundingClientRect().height > 150) { hint.style.left = '50%'; hint.style.maxWidth = ''; hint.style.bottom = px(vh - Math.min(joyR ? joyR.top : vh, tbR ? tbR.top : vh) + 8); }
+    }
+  }
+  let wasPhone = false;
   function layoutHud() {
     const vw = window.innerWidth; const vh = window.innerHeight;
     const phone = isTouch && (vh <= 500 || vw <= 640);
+    document.body.classList.toggle('ph', phone);
+    if (phone) { wasPhone = true; layoutPhone(vw, vh); return; }
+    if (wasPhone) { wasPhone = false; document.body.classList.remove('ph-land', 'ph-port'); for (const e of phoneBoxes()) clearBox(e); placeChips(); }
     const q = $('quests'); const qb = $('qBody'); const tb = document.querySelector('.tbtns');
     const dlg = $('dialog'); const bag = $('invPanel'); const dh = $('dunHud');
     const hudR = $('hud').getBoundingClientRect(); const mapR = document.querySelector('.map-wrap').getBoundingClientRect(); const menuR = $('menuBtn').getBoundingClientRect();
@@ -290,7 +433,7 @@ export function createScreen(G) {
       if (hitBox(b, o)) bag.style.maxHeight = `${Math.max(150, Math.round(b.bottom - o.bottom - 8))}px`;
     }
   }
-  if (window.ResizeObserver) { const ro = new ResizeObserver(queueLayout); for (const e of [$('quests'), $('qBody'), $('hud'), $('chips'), $('invPanel'), $('dunHud'), $('bossBar'), $('dialog'), document.querySelector('.tbtns'), document.querySelector('.map-wrap')]) if (e) ro.observe(e); }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(queueLayout); for (const e of [$('quests'), $('qBody'), $('hud'), $('chips'), $('invPanel'), $('dunHud'), $('bossBar'), $('dialog'), $('lane'), $('toasts'), $('banner'), $('comboHud'), $('buildHint'), document.querySelector('.tbtns'), document.querySelector('.map-wrap')]) if (e) ro.observe(e); }
   window.addEventListener('resize', queueLayout);
   queueLayout();
   return {

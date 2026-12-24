@@ -2846,9 +2846,21 @@ function nearestInteractable() {
 let currentTarget = null;
 const _promptV = new THREE.Vector3();
 let _avoid = []; let _avoidT = 0;
-function promptAvoid() { // 말풍선이 피해 갈 위쪽 창들 (가끔만 다시 잰다)
+let _avoidLow = [];
+const seen = (e) => shown(e) && getComputedStyle(e).visibility !== 'hidden';
+function promptAvoid() { // 말풍선이 피해 갈 위쪽 창들 (가끔만 다시 잰다). 폰에서는 알림·칩·던전 표시와 아래쪽 조작 단추도 피한다
   const now = performance.now();
-  if (now - _avoidT > 400) { _avoidT = now; _avoid = [$('hud'), $('quests'), document.querySelector('.map-wrap'), $('menuBtn')].filter(shown).map((e) => e.getBoundingClientRect()); }
+  if (now - _avoidT > 400) {
+    _avoidT = now;
+    const top = [$('hud'), $('quests'), document.querySelector('.map-wrap'), $('menuBtn')];
+    const low = [];
+    if (isTouch) {
+      top.push($('dunHud'), $('bossBar'), $('trainHud'), $('banner'), ...$('chips').children, ...$('toasts').children);
+      low.push($('joy'), document.querySelector('.tbtns'), $('invBtn'), $('buildHint'));
+    }
+    _avoid = top.filter(seen).map((e) => e.getBoundingClientRect());
+    _avoidLow = low.filter(seen).map((e) => e.getBoundingClientRect());
+  }
   return _avoid;
 }
 function placePrompt(pos) {
@@ -2864,6 +2876,7 @@ function placePrompt(pos) {
   x = Math.min(innerWidth - w / 2 - 8, Math.max(w / 2 + 8, x));
   y = Math.min(innerHeight - 8, Math.max(h + 8, y));
   for (const o of promptAvoid()) if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) y = o.bottom + h + 4; // 위쪽 창에 가리지 않게
+  for (const o of _avoidLow) if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) y = o.top - 4; // 아래쪽 조작 단추 위로
   const bag = $('invPanel'); // 열린 가방 밑으로 들어가면 가방 왼쪽으로 비킨다
   if (shown(bag)) { const o = bag.getBoundingClientRect(); if (x + w / 2 > o.left && x - w / 2 < o.right && y > o.top && y - h < o.bottom) x = Math.max(w / 2 + 8, o.left - w / 2 - 6); }
   el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
@@ -3149,6 +3162,7 @@ const drill = createTraining({
     updateDunHud(); persist();
   },
 });
+if (window.ResizeObserver && $('trainHud')) new ResizeObserver(queueLayout).observe($('trainHud')); // 훈련 목표 창 크기가 바뀌면 폰 자리 다시 재기
 function enterTraining(id) {
   togglePanel('placePanel', false);
   fadeTo(() => { enterDungeon('arena', 1, { train: id }); });
@@ -4399,8 +4413,13 @@ function step(dt) {
     placePrompt(targetMark.position);
   }
   // 가방은 오른쪽 구석의 작은 목록이라 화면을 어둡게 하지 않는다
-  document.body.classList.toggle('panel-open', PANELS.some((id) => id !== 'invPanel' && panelOpen(id)));
+  const bigOpen = PANELS.some((id) => id !== 'invPanel' && panelOpen(id));
+  document.body.classList.toggle('panel-open', bigOpen);
   $('invBtn').classList.toggle('on', panelOpen('invPanel'));
+  { // 폰 자리 정리용 표시: 큰 창·미니게임·미리보기·편지가 떠 있는지, 가방이 열렸는지 (바뀌면 자리를 다시 잰다)
+    const B = document.body; const m = bigOpen || pv.open || !$('mini').classList.contains('hidden') || Boolean($('eggLetter')); const bo = panelOpen('invPanel');
+    if (m !== B.classList.contains('modal-open') || bo !== B.classList.contains('bag-open')) { B.classList.toggle('modal-open', m); B.classList.toggle('bag-open', bo); layoutHud(); }
+  }
   autoCamLock();
   if (dialogNpc && Math.hypot(dialogNpc.x - lx, dialogNpc.z - lz) > 6.5) closeDialog();
   if (panelOpen('placePanel') && placeId && (P.area !== 'city' || Math.hypot(PLACES[placeId].x - lx, PLACES[placeId].z - lz) > 6)) $('placePanel').classList.add('hidden');

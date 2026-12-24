@@ -49,13 +49,13 @@ const CSS = `
 .egg-opts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .egg-opts button { font-size: .82rem; padding: 6px 10px; }
 .egg-letter { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(8,6,16,.55); padding: 16px; }
-.egg-paper { width: min(460px, 100%); max-height: 86vh; overflow: auto; background: linear-gradient(#fff6dc, #f3e2b4); color: #4a3520; border: 3px solid #c9a85a; border-radius: 18px; padding: 18px 20px 16px; box-shadow: 0 16px 48px rgba(0,0,0,.55); transform: rotate(-.6deg); }
+.egg-paper { width: min(460px, 100%); max-height: calc(var(--vh, 100vh) * .86); overflow: auto; background: linear-gradient(#fff6dc, #f3e2b4); color: #4a3520; border: 3px solid #c9a85a; border-radius: 18px; padding: 18px 20px 16px; box-shadow: 0 16px 48px rgba(0,0,0,.55); transform: rotate(-.6deg); }
 .egg-paper h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .egg-paper p { margin: 0 0 9px; font-size: .95rem; line-height: 1.55; font-weight: 600; }
 .egg-paper p.sign { text-align: right; font-weight: 800; }
 .egg-paper p.ps { font-size: .84rem; color: #7a5a30; }
 .egg-paper button { display: block; margin: 6px auto 0; }
-@media (max-height: 500px) { .egg-letter { padding: 8px; } .egg-paper { width: min(640px, 100%); max-height: 94vh; padding: 10px 16px; transform: none; } .egg-paper h2 { font-size: 1rem; margin-bottom: 4px; } .egg-paper p { font-size: .8rem; line-height: 1.4; margin-bottom: 4px; } .egg-paper button { margin-top: 2px; padding: 6px 14px; } }
+@media (max-height: 500px) { .egg-letter { padding: 8px; } .egg-paper { width: min(640px, 100%); max-height: calc(var(--vh, 100vh) * .94); padding: 10px 16px; transform: none; } .egg-paper h2 { font-size: 1rem; margin-bottom: 4px; } .egg-paper p { font-size: .8rem; line-height: 1.4; margin-bottom: 4px; } .egg-paper button { margin-top: 2px; padding: 6px 14px; } }
 `;
 
 export function createEggs(A) {
